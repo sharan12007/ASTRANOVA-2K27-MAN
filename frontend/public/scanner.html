@@ -214,11 +214,34 @@ main{max-width:640px}
   }
 
   function render(d) {
+    if (d.mode === 'gate' && d.team_scanned_at) {
+      // ONE gate scan per team per day: a second scan of the same team QR is refused.
+      buzz(false);
+      const canUndo = ME.role === 'admin' || (ME.role === 'coordinator' && ME.gate);
+      const inside = d.people.filter(p => p.entered_at);
+      $('result').innerHTML = header(d) + `
+        <div class="big-status bad">✗ TEAM ALREADY SCANNED TODAY AT ${esc(time(d.team_scanned_at))} · ONE SCAN PER TEAM</div>
+        <div class="who">${d.people.map(p => `<label class="done"><input type="checkbox" disabled${p.entered_at ? ' checked' : ''}> ${esc(p.name || p.email)}<small>${p.entered_at ? 'ENTERED ' + esc(time(p.entered_at)) : 'NOT LET IN'}</small></label>`).join('')}</div>
+        <p class="hint">Scanned by ${esc(d.team_scanned_by || 'staff')}. ${canUndo ? 'If this was a mistake, UNDO and scan the team again.' : 'Ask a gate coordinator or admin if this is a mistake.'}</p>
+        ${canUndo ? '<button class="small-btn danger" type="button" id="btnGateUndo">UNDO TEAM GATE SCAN</button>' : ''}
+        <p class="msg" id="resMsg" hidden></p>`;
+      const u = $('btnGateUndo');
+      if (u) u.onclick = async () => {
+        if (!confirm('Undo the gate scan for the whole team?')) return;
+        u.disabled = true;
+        for (const p of inside) {
+          const r = await Api.call('/api/scan/undo-gate', { method: 'POST', body: { email: p.email, day: d.day } });
+          if (!r.ok) { u.disabled = false; return msg($('resMsg'), upper(r.data.error), 'err'); }
+        }
+        await lookup(current);
+      };
+      return;
+    }
     if (d.mode === 'gate') {
       const left = d.people.filter(p => !p.entered_at);
       buzz(left.length > 0);
       $('result').innerHTML = header(d) + `
-        <div class="big-status ${left.length ? 'ok' : 'warn'}">${left.length ? '✓ VALID TEAM · CHECK ID CARDS' : 'EVERYONE ALREADY ENTERED TODAY'}</div>
+        <div class="big-status ${left.length ? 'ok' : 'warn'}">${left.length ? '✓ VALID TEAM · TICK WHO IS HERE · ONE SCAN PER TEAM' : 'EVERYONE ALREADY ENTERED TODAY'}</div>
         <div class="who">${d.people.map(p => p.entered_at
           ? `<label class="done"><input type="checkbox" disabled checked> ${esc(p.name || p.email)} · ${esc(p.college || '')}<small>ENTERED ${esc(time(p.entered_at))}${p.entered_with ? ' WITH ' + esc(p.entered_with) : ''}</small></label>`
           : `<label><input type="checkbox" value="${esc(p.email)}" checked> ${esc(p.name || p.email)} · ${esc(p.college || '')}<small>${p.role === 'captain' ? 'CAPTAIN' : ''}</small></label>`).join('')}</div>
@@ -230,9 +253,9 @@ main{max-width:640px}
         if (!emails.length) return msg($('resMsg'), 'TICK WHO IS HERE', 'err');
         b.disabled = true;
         const r = await Api.call('/api/scan/gate', { method: 'POST', body: { ...current, day: d.day, emails } });
-        if (!r.ok) { b.disabled = false; return msg($('resMsg'), upper(r.data.error), 'err'); }
+        if (!r.ok) { b.disabled = false; return msg($('resMsg'), upper(r.data.error) + (r.data.at ? ' AT ' + time(r.data.at) : ''), 'err'); }
         buzz(true);
-        await lookup(current);
+        $('result').innerHTML = header(d) + '<div class="big-status ok">✓ LET IN · ' + emails.length + ' OF ' + d.people.length + ' · NEXT TEAM</div>';
       };
       return;
     }

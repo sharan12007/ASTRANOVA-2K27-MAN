@@ -92,9 +92,14 @@ async function lookup(staffCtx, body) {
       `select g.email, g.checked_in_at, g.team_id, t.name as team_name
          from gate_checkins g join teams t on t.id = g.team_id
         where g.day = $1 and g.email = any($2)`, [day, people.map(p => p.email)])).rows;
+    const teamScan = (await db.query(
+      `select min(checked_in_at) as at, (array_agg(checked_in_by order by checked_in_at))[1] as by
+         from gate_checkins where team_id = $1 and day = $2`, [team.id, day])).rows[0];
     return {
       ...base,
       day,
+      team_scanned_at: teamScan.at, // set: this team already went through the gate today
+      team_scanned_by: teamScan.by,
       people: people.map(p => {
         const hit = g.find(x => x.email === p.email);
         return {
@@ -162,15 +167,27 @@ async function gateCheckIn(staffCtx, body) {
   const people = new Set((await accepted(team.id)).map(p => p.email));
   const emails = [...new Set((Array.isArray(body.emails) ? body.emails : []).map(e => String(e).toLowerCase()))];
   if (!emails.length) throw new HttpError(400, 'tick at least one person');
-  const out = [];
-  for (const email of emails) {
-    if (!people.has(email)) throw new HttpError(400, `${email} is not in this team`);
-    const r = await db.query(
-      `insert into gate_checkins (email, day, team_id, checked_in_by) values ($1, $2, $3, $4)
-       on conflict (email, day) do nothing returning checked_in_at`, [email, day, team.id, staffCtx.user.email]);
-    out.push({ email, entered_now: !!r.rows[0] });
-  }
-  return { team_id: team.id, day, results: out };
+  for (const email of emails) if (!people.has(email)) throw new HttpError(400, `${email} is not in this team`);
+  // ONE gate scan per team per day: whoever is ticked at that scan goes in; a second scan of the
+  // same team QR (from any member's phone) is refused. A gate coordinator can undo to reopen it.
+  return db.tx(async c => {
+    await c.query('select id from teams where id = $1 for update', [team.id]);
+    const prev = (await c.query(
+      'select min(checked_in_at) as at from gate_checkins where team_id = $1 and day = $2', [team.id, day])).rows[0].at;
+    if (prev) {
+      const err = new HttpError(409, 'this team was already scanned at the gate today (one scan per team)');
+      err.extra = { at: prev };
+      throw err;
+    }
+    const out = [];
+    for (const email of emails) {
+      const r = await c.query(
+        `insert into gate_checkins (email, day, team_id, checked_in_by) values ($1, $2, $3, $4)
+         on conflict (email, day) do nothing returning checked_in_at`, [email, day, team.id, staffCtx.user.email]);
+      out.push({ email, entered_now: !!r.rows[0] });
+    }
+    return { team_id: team.id, day, results: out };
+  });
 }
 
 /* ---------------- event check-in ---------------- */
