@@ -17,7 +17,7 @@
     location.replace(SITE + location.pathname + location.search + location.hash);
   }
   window.ASTRA_CONFIG = {
-    siteOrigin: local ? location.origin : SITE,
+    siteOrigin: location.origin, // sign-in comes back to the address the visitor is on
     // Hackathon Round 1 submission site (its own Railway service). Shown only to Hackathon Pass teams.
     hackathonUrl: 'https://astrahack-27-master-production.up.railway.app',
     apiBase: local ? 'http://localhost:4000' : 'https://lucky-vibrancy-production-d01a0fc2.up.railway.app',

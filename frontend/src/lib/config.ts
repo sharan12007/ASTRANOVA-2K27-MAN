@@ -34,4 +34,5 @@ export function getConfig(): AstraConfig {
 }
 
 /** Where Google sends people back to after sign-in. */
-export const siteOrigin = () => (isLocal() ? window.location.origin : SITE_ORIGIN);
+// The address the visitor is on: sign-in comes back to the same site (Railway address or custom domain).
+export const siteOrigin = () => (typeof window !== 'undefined' ? window.location.origin : SITE_ORIGIN);
