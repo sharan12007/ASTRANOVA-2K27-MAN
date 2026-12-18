@@ -12,6 +12,7 @@ const db = require('../db');
 const teams = require('./teams.service');
 const { codeFromScan } = require('./qr.service');
 const { HttpError } = require('../utils/errors');
+const ids = require('../utils/ids');
 const { QR_CODE_RE, TEAM_ID_RE } = require('../utils/ids');
 
 const DAYS = { day1: '2027-01-08', day2: '2027-01-09' };
@@ -114,19 +115,29 @@ async function lookup(staffCtx, body) {
     `select email from gate_checkins where day = $1 and team_id is not null and email = any($2)`,
     [gateDay, people.map(p => p.email)])).rows.map(r => r.email)) : null;
   const list = inPasses ? await entriesFor(team.id, round.event_id) : [];
-  // Has the pass but nobody was planned for this event: the desk can make the entry now.
-  let create = null;
-  if (inPasses && !list.length) {
+  // Round 1 at a desk: the coordinator picks who is playing now (any members of the team, within the
+  // event's size). Planned players come pre-ticked. A team too small for the event is told so.
+  let pick = null;
+  if (inPasses && round.round_no === 1 && !round.online) {
     const ev = await teams.eventConfig(round.event_id);
-    create = {
-      allowed: round.round_no === 1 && !round.online,
-      reason: round.round_no === 1 ? (round.online ? 'Online round' : null) : 'This team did not play Round 1',
-      min_size: ev.min_size, max_size: ev.max_size, max_entries: ev.max_entries, solo: ev.max_size === 1,
-      people: people.map(p => ({ email: p.email, name: p.full_name || p.email, at_gate: entered ? entered.has(p.email) : null }))
+    const solo = ev.max_size === 1;
+    const planned = new Set(list.flatMap(e => e.members));
+    const checked = new Set(list.filter(e => e.rounds.some(r => r.round_no === 1 && r.checked_in_at)).flatMap(e => e.members));
+    pick = {
+      solo, min_size: ev.min_size, max_size: ev.max_size, max_entries: ev.max_entries,
+      team_size: people.length,
+      enough: people.length >= (solo ? 1 : ev.min_size),
+      // one check-in per team per event round (solo events too); to change the players, undo it first
+      locked: checked.size > 0,
+      people: people.map(p => ({
+        email: p.email, name: p.full_name || p.email, at_gate: entered ? entered.has(p.email) : null,
+        planned: planned.has(p.email), checked_in: checked.has(p.email)
+      }))
     };
   }
   return {
-    create,
+    pick,
+    create: pick && !list.length ? pick : null, // older scanner pages
     ...base,
     event: { id: round.event_id, title: round.event_title },
     round: { round_no: round.round_no, name: round.name, online: round.online },
@@ -186,26 +197,72 @@ async function eventCheckIn(staffCtx, body) {
   });
 }
 
-// The team has the pass but no entry for this event: the desk ticks who plays,
-// the entry is made with the usual size rules and checked in to Round 1 at once.
+// Round 1 at a desk: the coordinator ticks who is playing NOW (any accepted members of the team).
+// ONE check-in per team per event round: after it, the players are fixed (undo to change them).
+// Team event: the ticked people become the team's entry (size rules apply) and are checked in.
+// Solo event (e.g. Competitive Programming): each ticked person gets their own entry (up to the
+//   event's limit per team) and all are checked in together.
+const LABELS = 'ABCDEFGH';
 async function createEntryAndCheckIn(staffCtx, body) {
   const team = await findTeam(body);
   const round = await getRound(body.event_id, Number(body.round_no));
-  if (round.round_no !== 1 || round.online) throw new HttpError(409, 'a new entry can only start at Round 1');
+  if (round.round_no !== 1 || round.online) throw new HttpError(409, 'players can be chosen only at Round 1 of a desk event');
   if (!(await teams.teamEventIds(team.id)).has(round.event_id)) throw new HttpError(409, 'NOT IN THIS TEAM’S PASSES');
   const emails = [...new Set((Array.isArray(body.emails) ? body.emails : []).map(e => String(e).trim().toLowerCase()))];
   if (!emails.length) throw new HttpError(400, 'tick who is playing');
   return db.tx(async c => {
     await c.query('select id from teams where id = $1 for update', [team.id]);
-    const has = await c.query('select 1 from entries where team_id = $1 and event_id = $2 limit 1', [team.id, round.event_id]);
-    if (has.rows.length) throw new HttpError(409, 'this team already has an entry for this event; scan the QR again');
     const ev = await teams.eventConfig(round.event_id, c);
-    const made = await teams.writeEntries(c, team.id, ev, ev.max_size === 1 ? emails.map(e => [e]) : [emails]);
-    for (const id of made) {
-      await c.query(
-        `insert into entry_rounds (entry_id, round_no, checked_in_at, checked_in_by) values ($1, 1, now(), $2)`,
-        [id, staffCtx.user.email]);
+    const people = (await c.query(
+      `select email from team_people where team_id = $1 and status = 'accepted'`, [team.id])).rows.map(r => r.email);
+    const stranger = emails.find(e => !people.includes(e));
+    if (stranger) throw new HttpError(400, `${stranger} is not in this team`);
+    if (ev.max_size > 1 && people.length < ev.min_size) {
+      throw new HttpError(409, `NOT ENOUGH MEMBERS: ${ev.title} needs at least ${ev.min_size}, this team has ${people.length}`);
     }
+    const ent = (await c.query(
+      `select e.id, e.label,
+              coalesce((select json_agg(m.email) from entry_members m where m.entry_id = e.id), '[]') as members,
+              exists (select 1 from entry_rounds r where r.entry_id = e.id and r.round_no = 1 and r.checked_in_at is not null) as checked
+         from entries e where e.team_id = $1 and e.event_id = $2 order by e.label`, [team.id, ev.id])).rows;
+    const checkIn = id => c.query(
+      `insert into entry_rounds (entry_id, round_no, checked_in_at, checked_in_by) values ($1, 1, now(), $2)
+       on conflict (entry_id, round_no) do update set checked_in_at = now(), checked_in_by = excluded.checked_in_by
+        where entry_rounds.checked_in_at is null`, [id, staffCtx.user.email]);
+
+    if (ent.some(e => e.checked)) {
+      throw new HttpError(409, 'this team is already checked in for this round (one check-in per team). Undo it first to change players');
+    }
+    if (ev.max_size === 1) {
+      if (emails.length > ev.max_entries) throw new HttpError(409, `${ev.title}: at most ${ev.max_entries} players from one team`);
+      // the ticked players replace any planned ones; each plays alone
+      await c.query('delete from entries where team_id = $1 and event_id = $2', [team.id, ev.id]);
+      ent.length = 0;
+      const done = [];
+      for (const email of emails) {
+        const has = ent.find(e => e.members.includes(email));
+        if (has && has.checked) continue;
+        let id = has && has.id;
+        if (!id) {
+          if (ent.length >= ev.max_entries) {
+            throw new HttpError(409, `${ev.title}: at most ${ev.max_entries} players from one team`);
+          }
+          const used = new Set(ent.map(e => e.label));
+          const label = [...LABELS].find(l => !used.has(l));
+          id = ids.newEntryId();
+          await c.query('insert into entries (id, team_id, event_id, label) values ($1, $2, $3, $4)', [id, team.id, ev.id, label]);
+          await c.query('insert into entry_members (entry_id, team_id, event_id, email) values ($1, $2, $3, $4)', [id, team.id, ev.id, email]);
+          ent.push({ id, label, members: [email], checked: true });
+        }
+        await checkIn(id);
+        done.push(id);
+      }
+      if (!done.length) throw new HttpError(409, 'everyone ticked is already checked in');
+      return { ok: true, entries: done, round_no: 1 };
+    }
+
+    const made = await teams.writeEntries(c, team.id, ev, [emails]); // size rules + event capacity
+    for (const id of made) await checkIn(id);
     return { ok: true, entries: made, round_no: 1 };
   });
 }

@@ -240,24 +240,45 @@ main{max-width:640px}
     // event desk
     let html = header(d) + `<p class="section-title">${esc(d.event.title)} · ${esc(d.round.name)}</p>`;
     if (!d.in_passes) { buzz(false); $('result').innerHTML = html + '<div class="big-status bad">✗ NOT IN THIS TEAM’S PASSES</div>'; return; }
-    if (!d.entries.length) {
-      const cr = d.create;
-      if (!cr || !cr.allowed) { buzz(false); $('result').innerHTML = html + `<div class="big-status bad">✗ NO ENTRY FOR THIS EVENT${cr && cr.reason ? ' · ' + esc(upper(cr.reason)) : ''}</div>`; return; }
-      // Team has the pass but nobody was planned: tick who is playing now.
-      const rule = cr.solo ? 'SOLO EVENT · EACH TICKED PERSON PLAYS ALONE (UP TO ' + cr.max_entries + ')'
-        : 'TICK ' + (cr.min_size === cr.max_size ? cr.min_size : cr.min_size + ' TO ' + cr.max_size) + ' PLAYERS';
-      const pre = cr.solo ? cr.max_entries : cr.max_size;
+    const p = d.pick;
+    // Round 1: the coordinator picks who plays now (unless a team event is already checked in).
+    if (p && (!p.enough || !p.locked)) {
+      const title = esc(d.event.title);
+      if (!p.enough) {
+        buzz(false);
+        $('result').innerHTML = html + `<div class="big-status bad">✗ NOT ENOUGH MEMBERS · ${title} NEEDS AT LEAST ${p.min_size} PLAYERS, THIS TEAM HAS ${p.team_size}</div>`;
+        return;
+      }
+      const doneHere = d.entries.filter(e => e.code === 'played' && justDone.has(e.id)).length;
+
+      const rule = p.solo
+        ? `SOLO EVENT · TICK 1 TO ${p.max_entries} PLAYERS · EACH PLAYS ALONE · ONE CHECK-IN PER TEAM`
+        : `TICK ${p.min_size === p.max_size ? p.min_size : p.min_size + ' TO ' + p.max_size} PLAYERS (TEAM HAS ${p.team_size}) · ONE CHECK-IN PER TEAM`;
+      const anyPlanned = p.people.some(x => x.planned && !x.checked_in);
       buzz(true);
       $('result').innerHTML = html + `
-        <div class="big-status warn">NO LINE-UP PLANNED YET · ${rule}</div>
-        <div class="who">${cr.people.map((p, i) => `<label><input type="checkbox" value="${esc(p.email)}"${i < pre ? ' checked' : ''}> ${esc(p.name)}<small>${p.at_gate === false ? 'NOT AT GATE' : ''}</small></label>`).join('')}</div>
-        <button class="pbtn mint wide" type="button" id="btnCreate">✓ CHECK IN TICKED PLAYERS</button>
+        ${doneHere ? '<div class="big-status ok">✓ CHECKED IN · ' + esc(d.round.name) + '</div>' : ''}
+        <div class="big-status warn">WHO IS PLAYING? · ${rule}</div>
+        <div class="who">${p.people.map(x => x.checked_in
+          ? `<label class="done"><input type="checkbox" disabled checked> ${esc(x.name)}<small>CHECKED IN${justDone.size ? ' NOW' : ''}</small></label>`
+          : `<label><input type="checkbox" value="${esc(x.email)}"${x.planned ? ' checked' : ''}> ${esc(x.name)}<small>${x.planned ? 'PLANNED' : ''}${x.at_gate === false ? ' · NOT AT GATE' : ''}</small></label>`).join('')}</div>
+        <p class="hint" id="pickCount"></p><button class="pbtn mint wide" type="button" id="btnCreate">✓ CHECK IN TICKED PLAYERS</button>
+        ${anyPlanned || !d.entries.length ? '' : '<p class="hint">Planned players are ticked. Untick anyone absent and tick who is playing instead.</p>'}
+        ${d.entries.filter(e => e.code === 'played').map(e => canJudge(d.event.id) ? `<button class="small-btn danger" type="button" data-undo="${esc(e.id)}">UNDO ${esc(e.members.map(m => m.name).join(' + '))}</button> ` : '').join('')}
         <p class="msg" id="resMsg" hidden></p>`;
-      $('btnCreate').onclick = async () => {
-        const emails = [...document.querySelectorAll('.who input:checked')].map(x => x.value);
-        const n = emails.length;
-        if (!n) return msg($('resMsg'), 'TICK WHO IS PLAYING', 'err');
-        if (cr.solo ? n > cr.max_entries : (n < cr.min_size || n > cr.max_size)) return msg($('resMsg'), rule, 'err');
+      const boxes = () => [...document.querySelectorAll('.who input:not([disabled]):checked')];
+      const valid = n => p.solo ? n >= 1 && n <= p.max_entries : n >= p.min_size && n <= p.max_size;
+      const count = () => {
+        const n = boxes().length, b = $('btnCreate');
+        if (!b) return;
+        $('pickCount').textContent = 'TICKED ' + n + ' · NEED ' + (p.solo ? '1–' + p.max_entries : p.min_size === p.max_size ? p.min_size : p.min_size + '–' + p.max_size);
+        b.disabled = !valid(n);
+      };
+      document.querySelectorAll('.who input').forEach(x => { x.onchange = count; });
+      count();
+      if ($('btnCreate')) $('btnCreate').onclick = async () => {
+        const emails = boxes().map(x => x.value);
+        if (!valid(emails.length)) return msg($('resMsg'), rule, 'err');
         $('btnCreate').disabled = true;
         const m = modeValue();
         const r = await Api.call('/api/scan/create-entry', { method: 'POST', body: { ...current, event_id: m.event_id, round_no: m.round_no, emails } });
@@ -266,8 +287,23 @@ main{max-width:640px}
         (r.data.entries || []).forEach(id => justDone.add(id));
         await lookup(current);
       };
+      $('result').onclick = async ev => {
+        const u = ev.target.closest('[data-undo]');
+        if (!u || !confirm('Undo this check-in?')) return;
+        u.disabled = true;
+        const r = await Api.call('/api/scan/undo-event', { method: 'POST', body: { entry_id: u.dataset.undo, round_no: modeValue().round_no } });
+        if (!r.ok) { u.disabled = false; return msg($('resMsg'), upper(r.data.error), 'err'); }
+        justDone.delete(u.dataset.undo);
+        await lookup(current);
+      };
       return;
     }
+    if (!d.entries.length) {
+      buzz(false);
+      $('result').innerHTML = html + `<div class="big-status bad">✗ NO ENTRY FOR THIS EVENT${d.round.round_no > 1 ? ' · THIS TEAM DID NOT PLAY ROUND 1' : ''}</div>`;
+      return;
+    }
+    if (p && p.locked) html += '<p class="hint">One check-in per team. To change the players, UNDO the check-in first, then tick who is playing.</p>';
     const done = e => e.code === 'played' && justDone.has(e.id);
     if (d.entries.some(done)) html += '<div class="big-status ok">✓ CHECKED IN · ' + esc(d.round.name) + '</div>';
     buzz(d.entries.some(e => e.eligible || done(e)));
