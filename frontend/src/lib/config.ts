@@ -14,7 +14,12 @@ const DEFAULT_SUPABASE_KEY = 'sb_publishable_y04IyRa4G5uK9K2YIdtqKg_b0X2knnD';
 const DEFAULT_API_BASE = 'https://lucky-vibrancy-production-d01a0fc2.up.railway.app';
 
 /** The website lives at ONE address: a Google sign-in belongs to one address (NEXT_PUBLIC_SITE_URL, set at build time). */
-export const SITE_ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL || 'https://astranova2k27.com').replace(/\/+$/, '');
+/** An address typed without https:// still works (e.g. "my-api.up.railway.app"). */
+const asUrl = (v: string | undefined) => {
+  const s = String(v || '').trim().replace(/\/+$/, '');
+  return !s || /^https?:\/\//i.test(s) ? s : 'https://' + s;
+};
+export const SITE_ORIGIN = asUrl(process.env.NEXT_PUBLIC_SITE_URL) || 'https://astranova2k27.com';
 
 export interface AstraConfig {
   supabaseUrl: string;
@@ -29,7 +34,7 @@ export function getConfig(): AstraConfig {
   return {
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL,
     supabaseKey: process.env.NEXT_PUBLIC_SUPABASE_KEY || DEFAULT_SUPABASE_KEY,
-    apiBase: (process.env.NEXT_PUBLIC_API_BASE || (isLocal() ? 'http://localhost:4000' : DEFAULT_API_BASE)).replace(/\/+$/, ''),
+    apiBase: asUrl(process.env.NEXT_PUBLIC_API_BASE) || (isLocal() ? 'http://localhost:4000' : DEFAULT_API_BASE),
   };
 }
 

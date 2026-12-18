@@ -25,7 +25,10 @@ const SITE_ORIGINS = ['https://astranova2k27.com', 'https://www.astranova2k27.co
 
 function allowedOrigins() {
   const list = read('ALLOWED_ORIGINS');
-  const extra = list ? list.split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean) : DEFAULT_ORIGINS;
+  const extra = list
+    ? list.split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean)
+        .map(s => (/^https?:\/\//i.test(s) ? s : 'https://' + s)) // typed without https:// still works
+    : DEFAULT_ORIGINS;
   return [...new Set(SITE_ORIGINS.concat(extra))];
 }
 

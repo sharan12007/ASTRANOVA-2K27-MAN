@@ -98,13 +98,18 @@ function send(res, req, status, file) {
 
 // One address only: a Google sign-in belongs to one web address, so the Railway address and www
 // are sent to https://astranova2k27.com (permanent redirect, path and query kept).
-const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://astranova2k27.com').replace(/\/+$/, '');
+// An address typed without https:// still works (e.g. "my-api.up.railway.app").
+const url = (v) => {
+  const s = String(v || '').trim().replace(/\/+$/, '');
+  return !s || /^https?:\/\//i.test(s) ? s : 'https://' + s;
+};
+const SITE = url(process.env.NEXT_PUBLIC_SITE_URL) || 'https://astranova2k27.com';
 const OTHER_HOSTS = new Set(
   (process.env.REDIRECT_HOSTS || 'astranova2k27-production.up.railway.app,www.astranova2k27.com')
     .split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
 );
 // public/js/config.js (used by team, scanner, results and admin pages) gets the same addresses as the Next pages.
-const API_BASE = (process.env.NEXT_PUBLIC_API_BASE || '').replace(/\/+$/, '');
+const API_BASE = url(process.env.NEXT_PUBLIC_API_BASE);
 function sendConfigJs(res, req) {
   let js = readFileSync(join(ROOT, 'js', 'config.js'), 'utf8');
   js = js.replace("var SITE = 'https://astranova2k27.com';", 'var SITE = ' + JSON.stringify(SITE) + ';');

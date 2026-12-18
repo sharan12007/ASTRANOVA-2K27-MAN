@@ -34,11 +34,15 @@
         body: opts.body ? JSON.stringify(opts.body) : undefined,
         signal: ctl.signal
       });
-      var data = {};
+      var data = null;
       try { data = await res.json(); } catch (e) { /* not JSON */ }
+      if (!data || typeof data !== 'object') {
+        // Not an answer from the API: usually a wrong apiBase in config, or the backend is down.
+        data = { error: 'the API at ' + (BASE || '(no address)') + ' did not answer (HTTP ' + res.status + '). Check NEXT_PUBLIC_API_BASE' };
+      }
       return { ok: res.ok, status: res.status, data: data };
     } catch (err) {
-      return { ok: false, status: 0, data: { error: err.name === 'AbortError' ? 'request timed out' : 'network error' } };
+      return { ok: false, status: 0, data: { error: err.name === 'AbortError' ? 'request timed out' : 'cannot reach the API at ' + (BASE || '(no address)') + ' (network error, or this site is missing from ALLOWED_ORIGINS)' } };
     } finally {
       clearTimeout(timer);
     }
