@@ -3,6 +3,7 @@
    From the sheet's Apps Script (header X-Form-Secret: FORM_SECRET):
      POST /api/forms/submission        one form response → pending registration
      GET  /api/forms/decisions         approved / rejected ones, for the sheet's status column
+     GET  /api/forms/team-qr/:team_id  team, people, passes and QR picture, for the sheet's QR email
    Signed-in player:
      GET  /api/me/registrations        my forms and their status
    Admins (ADMIN_EMAILS or staff role 'admin'):
@@ -16,7 +17,7 @@ const auth = require('../services/auth.service');
 const staffSvc = require('../services/staff.service');
 const regs = require('../services/registrations.service');
 const { HttpError } = require('../utils/errors');
-const { REG_ID_RE } = require('../utils/ids');
+const { REG_ID_RE, TEAM_ID_RE } = require('../utils/ids');
 
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 const idOf = req => {
@@ -36,6 +37,14 @@ const decisions = wrap(async (req, res) => {
   regs.checkSecret(req, env.formSecret());
   res.set('Cache-Control', 'no-store');
   res.json({ ok: true, decisions: await regs.decisions() });
+});
+
+const teamQr = wrap(async (req, res) => {
+  regs.checkSecret(req, env.formSecret());
+  const id = String(req.params.team_id || '');
+  if (!TEAM_ID_RE.test(id)) throw new HttpError(400, 'team_id: invalid');
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, ...(await regs.teamCard(id)) });
 });
 
 const mine = wrap(async (req, res) => {
@@ -75,4 +84,4 @@ const reopen = wrap(async (req, res) => {
   res.json({ ok: true, ...out });
 });
 
-module.exports = { submission, decisions, mine, adminList, approve, reject, reopen };
+module.exports = { submission, decisions, teamQr, mine, adminList, approve, reject, reopen };

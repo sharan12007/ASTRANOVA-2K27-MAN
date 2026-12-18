@@ -62,7 +62,8 @@
     <div class="box" id="payBox">
       <p class="kicker">// PAYMENTS · GOOGLE FORMS</p>
       <p class="hint">Every form response lands here. Check the UTR and the screenshot (and the sheet if needed), then
-        APPROVE: the team, its QR and the pass's events are made at that moment. Until then the team has no QR.</p>
+        APPROVE: the team, its QR and the pass's events are made at that moment, and within 5 minutes every member
+        gets the team QR by email (sent from the Google Sheet). Until then the team has no QR.</p>
       <div class="row" id="payTabs" style="margin:0 0 14px">
         <button class="pbtn mint" type="button" data-st="pending">PENDING <span id="cPending"></span></button>
         <button class="pbtn" type="button" data-st="approved">APPROVED <span id="cApproved"></span></button>
@@ -209,8 +210,11 @@
       <p class="hint" style="margin:0 0 8px">SENT ${esc(dateTime(r.submitted_at))} · ${esc(r.source)} · FORM FILLED BY ${esc(r.form_email || '—')}
         ${r.existing_team_id ? ' · TEAM ID GIVEN: ' + esc(r.existing_team_id) : ''}</p>
       <p style="margin:0 0 8px"><b>UTR:</b> ${esc(r.utr)} ${r.screenshot_url ? ' · ' + link(r.screenshot_url, 'OPEN SCREENSHOT ↗') : ' · <span class="tag bad">NO SCREENSHOT</span>'}</p>
-      <div class="scroll"><table class="list"><thead><tr><th>WHO</th><th>NAME</th><th>EMAIL</th><th>PHONE</th><th>COLLEGE</th><th>REG NO</th></tr></thead><tbody>${people}</tbody></table></div>
-      ${lineup ? `<p class="section-title" style="margin-top:12px">EVENT LINE-UP FROM THE FORM</p><ul class="hint">${lineup}</ul>` : ''}
+      <p style="margin:0 0 8px"><b>TEAM OF ${(r.people || []).length}</b> · CAPTAIN ${esc(((r.people || []).find(p => p.slot === 'Captain') || {}).name || r.captain_email)}</p>
+      <details class="no-print"><summary class="hint" style="cursor:pointer">SHOW MEMBERS AND EVENT LINE-UP</summary>
+        <div class="scroll"><table class="list"><thead><tr><th>WHO</th><th>NAME</th><th>EMAIL</th><th>PHONE</th><th>COLLEGE</th><th>REG NO</th></tr></thead><tbody>${people}</tbody></table></div>
+        ${lineup ? `<p class="section-title" style="margin-top:12px">EVENT LINE-UP FROM THE FORM</p><ul class="hint">${lineup}</ul>` : ''}
+      </details>
       ${team ? `<p class="hint">${team}</p>` : ''}
       ${r.status === 'rejected' && r.reason ? `<p class="hint">REASON: ${esc(r.reason)}</p>` : ''}
       ${r.decided_by ? `<p class="hint">${esc(r.status.toUpperCase())} BY ${esc(r.decided_by)} · ${esc(dateTime(r.decided_at))}</p>` : ''}

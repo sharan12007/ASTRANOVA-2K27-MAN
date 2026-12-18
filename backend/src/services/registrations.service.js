@@ -21,6 +21,7 @@ const crypto = require('crypto');
 const db = require('../db');
 const ids = require('../utils/ids');
 const teams = require('./teams.service');
+const { ticketQr } = require('./qr.service');
 const { HttpError } = require('../utils/errors');
 
 const SLOTS = ['Captain', 'Member 2', 'Member 3', 'Member 4'];
@@ -151,6 +152,26 @@ async function decisions() {
     `select source, status, team_id, decided_by, decided_at, reason from registrations
       where status <> 'pending' order by decided_at`);
   return rows;
+}
+
+// For the sheet's QR email: the team, its people, its passes and the team QR picture.
+async function teamCard(teamId) {
+  const team = (await db.query('select id, name, form_team_id, qr_code from teams where id = $1', [teamId])).rows[0];
+  if (!team) throw new HttpError(404, 'team not found');
+  const people = (await db.query(
+    `select tp.email, tp.role, coalesce(tp.full_name, p.full_name) as name
+       from team_people tp left join participants p on p.user_id = tp.user_id
+      where tp.team_id = $1 and tp.status = 'accepted'
+      order by (tp.role = 'captain') desc, tp.invited_at`, [teamId])).rows;
+  const passes = (await db.query(
+    `select pt.title from orders o join pass_types pt on pt.id = o.pass_id
+      where o.team_id = $1 and o.status = 'paid' order by pt.sort_order`, [teamId])).rows.map(r => r.title);
+  const qr = await ticketQr(team.qr_code); // data:image/png;base64,…
+  return {
+    team: { id: team.id, name: team.name, form_team_id: team.form_team_id },
+    people, passes,
+    qr_png_base64: qr.replace(/^data:image\/png;base64,/, '')
+  };
 }
 
 /* ---------------- 3. decisions ---------------- */
@@ -286,4 +307,4 @@ function checkSecret(req, secret) {
   if (!got || !crypto.timingSafeEqual(h(got), h(secret))) throw new HttpError(401, 'wrong form secret');
 }
 
-module.exports = { saveSubmission, adminList, mine, decisions, approve, reject, reopen, checkSecret, readSubmission };
+module.exports = { saveSubmission, adminList, mine, decisions, teamCard, approve, reject, reopen, checkSecret, readSubmission };

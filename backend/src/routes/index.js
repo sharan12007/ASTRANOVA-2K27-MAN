@@ -14,6 +14,7 @@ router.get('/health', (req, res) => res.json({ ok: true }));
 router.get('/passes', passes.list);
 router.post('/forms/submission', regs.submission);   // Apps Script, X-Form-Secret
 router.get('/forms/decisions', regs.decisions);      // Apps Script, X-Form-Secret
+router.get('/forms/team-qr/:team_id', regs.teamQr);  // Apps Script, X-Form-Secret (QR email)
 router.get('/me/registrations', regs.mine);
 
 // Teams: one team QR; captain invites up to 3; planner per event
