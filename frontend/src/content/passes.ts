@@ -32,7 +32,7 @@ export const PASSES: Pass[] = [
     title: 'TECH PASS',
     code: 'TP',
     price: '₹300', // DUMMY
-    formId: '11Py2aBLPlqkejWUTbQAUDy8ig7g3Lke8k4QgD1DtjsI',
+    formId: '1QTagGY9ZcmI_5TYCsb1PHYXeltXtmf6Ueo0rbYeHLu4',
     blurb: 'Every technical event on 8–9 January.',
     events: titlesOf('tech'),
   },
@@ -41,7 +41,7 @@ export const PASSES: Pass[] = [
     title: 'NON-TECH PASS',
     code: 'NT',
     price: '₹200', // DUMMY
-    formId: '1QTagGY9ZcmI_5TYCsb1PHYXeltXtmf6Ueo0rbYeHLu4',
+    formId: '1Bw_2L44hg8Gu2vDJIj7zDBrEarf98kO8wFjUl5PlPRA',
     blurb: 'Every non-technical event on 8–9 January.',
     events: titlesOf('non'),
   },
@@ -50,7 +50,7 @@ export const PASSES: Pass[] = [
     title: 'HACKATHON PASS',
     code: 'HK',
     price: '₹400', // DUMMY
-    formId: '1Bw_2L44hg8Gu2vDJIj7zDBrEarf98kO8wFjUl5PlPRA',
+    formId: '11Py2aBLPlqkejWUTbQAUDy8ig7g3Lke8k4QgD1DtjsI',
     blurb: 'Round 1 online on 3 January. Top 10 teams play the final on campus on 9 January.',
     events: ['HACKATHON · ROUND 1 ONLINE', 'HACKATHON · FINAL ON CAMPUS'],
   },
