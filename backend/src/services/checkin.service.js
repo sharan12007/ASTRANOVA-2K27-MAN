@@ -55,7 +55,7 @@ function eligibility(entryRounds, round) {
   const mine = entryRounds.filter(x => x.round_no <= round.round_no);
   const here = mine.find(x => x.round_no === round.round_no);
   if (round.online) return { ok: false, code: 'online', reason: 'Online round: no check-in' };
-  if (here && here.checked_in_at) return { ok: false, code: 'played', reason: `Already played ${round.name}`, at: here.checked_in_at };
+  if (here && here.checked_in_at) return { ok: false, code: 'played', reason: `Already checked in for ${round.name}`, at: here.checked_in_at };
   if (mine.some(x => x.result === 'disqualified')) return { ok: false, code: 'disqualified', reason: 'Disqualified' };
   if (round.round_no > 1) {
     const prev = entryRounds.find(x => x.round_no === round.round_no - 1);

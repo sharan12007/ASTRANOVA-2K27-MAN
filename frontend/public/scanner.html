@@ -103,6 +103,7 @@ main{max-width:640px}
   const show = id => views.forEach(v => { $(v).hidden = v !== id; });
   const Auth = window.AstraAuth, Api = window.AstraApi;
   let ME = null, current = null, stream = null, scanning = false, detector = null;
+  let justDone = new Set(); // entry ids this desk checked in a moment ago (shown green, not as "already")
 
   const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
   const buzz = ok => { try { navigator.vibrate && navigator.vibrate(ok ? 80 : [60, 60, 60]); } catch (e) {} };
@@ -262,14 +263,17 @@ main{max-width:640px}
         const r = await Api.call('/api/scan/create-entry', { method: 'POST', body: { ...current, event_id: m.event_id, round_no: m.round_no, emails } });
         if (!r.ok) { buzz(false); $('btnCreate').disabled = false; return msg($('resMsg'), upper(r.data.error), 'err'); }
         buzz(true);
+        (r.data.entries || []).forEach(id => justDone.add(id));
         await lookup(current);
       };
       return;
     }
-    buzz(d.entries.some(e => e.eligible));
+    const done = e => e.code === 'played' && justDone.has(e.id);
+    if (d.entries.some(done)) html += '<div class="big-status ok">✓ CHECKED IN · ' + esc(d.round.name) + '</div>';
+    buzz(d.entries.some(e => e.eligible || done(e)));
     html += d.entries.map(e => `
-      <div class="entry ${e.eligible ? 'ok' : 'bad'}">
-        <h4>${d.entries.length > 1 ? 'ENTRY ' + esc(e.label) + ' · ' : ''}${e.eligible ? '✓ CAN PLAY' : '✗ ' + esc(upper(e.reason)) + (e.at ? ' AT ' + esc(time(e.at)) : '')}</h4>
+      <div class="entry ${e.eligible || done(e) ? 'ok' : 'bad'}">
+        <h4>${d.entries.length > 1 ? 'ENTRY ' + esc(e.label) + ' · ' : ''}${e.eligible ? '✓ CAN PLAY' : done(e) ? '✓ CHECKED IN NOW' + (e.at ? ' · ' + esc(time(e.at)) : '') : '✗ ' + esc(upper(e.reason)) + (e.at ? ' AT ' + esc(time(e.at)) : '')}</h4>
         <div class="names">${e.members.map(m => esc(m.name) + (m.at_gate === false ? ' <span class="tag wait">NOT AT GATE</span>' : '')).join(' · ')}</div>
         ${e.warning ? `<p class="warnbar" style="margin:0">⚠ ${esc(e.warning)}</p>` : ''}
         ${e.eligible ? `<button class="pbtn mint" type="button" data-checkin="${esc(e.id)}">✓ CHECK IN</button>` : ''}
@@ -286,12 +290,13 @@ main{max-width:640px}
         : (confirm('Undo this check-in?') ? await Api.call('/api/scan/undo-event', { method: 'POST', body: { entry_id: u.dataset.undo, round_no: m.round_no } }) : { ok: true });
       if (!r.ok) { buzz(false); (c || u).disabled = false; return msg($('resMsg'), upper(r.data.error) + (r.data.at ? ' AT ' + time(r.data.at) : ''), 'err'); }
       buzz(true);
+      if (c) justDone.add(c.dataset.checkin); else justDone.delete(u.dataset.undo);
       await lookup(current);
     };
   }
 
   function reset() {
-    current = null; $('resultBox').hidden = true; $('scanBox').hidden = false; $('found').innerHTML = ''; $('searchInput').value = '';
+    current = null; justDone = new Set(); $('resultBox').hidden = true; $('scanBox').hidden = false; $('found').innerHTML = ''; $('searchInput').value = '';
   }
   $('btnNext').onclick = () => { reset(); startCam(); };
 
