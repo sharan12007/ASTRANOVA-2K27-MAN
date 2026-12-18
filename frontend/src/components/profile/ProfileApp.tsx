@@ -69,7 +69,8 @@ export function ProfileApp() {
   const [msg, setMsg] = useState<Msg>(NO_MSG);
   const [signingIn, setSigningIn] = useState(false);
   const [nextPage, setNextPage] = useState('');
-  const [loadingText, setLoadingText] = useState('LOADING PLAYER…');
+  const loadingText = 'LOADING PLAYER…';
+  const [staffLink, setStaffLink] = useState<{ href: string; label: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [displayName, setDisplayName] = useState('Player');
   const [avatarOk, setAvatarOk] = useState(false);
@@ -126,9 +127,8 @@ export function ProfileApp() {
       // After sign-in: back to the page that asked for it; staff go to their own pages.
       const next = takeNext(wanted);
       if (next) return location.replace('/' + next);
-      setLoadingText('CHECKING YOUR ACCOUNT…');
-      const staff = await staffInfo();
-      if (staff) return location.replace(staffHome(staff));
+      // Staff can also be players: they stay here (with their tickets) and get a button to their staff page.
+      staffInfo().then((s) => s && setStaffLink({ href: staffHome(s), label: s.role === 'admin' ? '▶ OPEN ADMIN' : '▶ OPEN SCANNER' }));
       await loadProfile(u);
     })();
   }, [loadProfile]);
@@ -289,6 +289,13 @@ export function ProfileApp() {
             ▶ GET YOUR PASS / MY TEAMS
           </a>
         </p>
+        {staffLink && (
+          <p style={{ margin: '14px 0 0' }}>
+            <a className="pbtn mint wide" href={staffLink.href}>
+              {staffLink.label}
+            </a>
+          </p>
+        )}
       </div>
 
       <div className="box" id="vBroken" hidden={view !== 'broken'}>

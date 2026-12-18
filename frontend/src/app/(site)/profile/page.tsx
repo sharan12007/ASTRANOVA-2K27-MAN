@@ -1,5 +1,6 @@
 import { pageMetadata } from '@/lib/seo';
 import { ProfileApp } from '@/components/profile/ProfileApp';
+import { MyTickets } from '@/components/passes/MyTickets';
 import '@/styles/profile.css';
 
 export const metadata = pageMetadata({
@@ -21,6 +22,7 @@ export default function ProfilePage() {
         </a>
       </header>
       <main>
+        <MyTickets />
         <ProfileApp />
       </main>
     </>

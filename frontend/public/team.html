@@ -292,8 +292,6 @@
     let user = null;
     try { user = await Auth.getUser(); } catch (e) { /* signed out */ }
     if (!user) return show('vSignedOut');
-    const st = await Auth.staffInfo();
-    if (st) return location.replace(Auth.staffHome(st));
     if (!teamId) return location.replace('passes.html'); // old payment links: your teams are listed on the passes page
     if (!/^AN27TM-[A-Z2-9]{8}$/.test(teamId)) return broken('This team link is not valid.');
     await load();

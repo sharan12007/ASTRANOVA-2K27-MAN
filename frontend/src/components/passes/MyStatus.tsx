@@ -98,10 +98,12 @@ export function MyStatus() {
       </div>
     );
   }
+  const waiting = st ? st.regs.filter((r) => r.status !== 'approved') : [];
+  if (st && !waiting.length && !st.invites.length && st.teams.length) return null; // all approved: the tickets above say it all
   const empty = st && !st.regs.length && !st.teams.length && !st.invites.length;
   return (
     <div className="box mine">
-      <b>MY REGISTRATIONS</b>
+      <b>REGISTRATIONS WAITING</b>
       {err && <p className="msg err">{err}</p>}
       {!st && !err && <p>LOADING…</p>}
       {empty && <p>Nothing yet for this Google account. Fill a pass form with this same email, and it shows up here.</p>}
@@ -122,20 +124,6 @@ export function MyStatus() {
             <button className="pbtn ghost" type="button" disabled={busy === i.team_id} onClick={() => answer(i.team_id, 'decline')}>
               DECLINE
             </button>
-          </div>
-        </div>
-      ))}
-      {st?.teams.map((t) => (
-        <div className="row-item" key={'t' + t.id}>
-          <div>
-            <span className="tag ok">✓ TEAM {t.role === 'captain' ? '· CAPTAIN' : ''}</span>
-            <strong>{t.name}</strong>
-            <small>{t.passes || 'No pass yet'}</small>
-          </div>
-          <div className="acts">
-            <a className="pbtn mint" href={'/team.html?team_id=' + encodeURIComponent(t.id)}>
-              ▶ TEAM QR
-            </a>
           </div>
         </div>
       ))}

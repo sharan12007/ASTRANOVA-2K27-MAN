@@ -3,6 +3,7 @@ import { pageMetadata } from '@/lib/seo';
 import { SimpleHeader } from '@/components/shared/SimpleHeader';
 import { PassHighlight } from '@/components/passes/PassHighlight';
 import { MyStatus } from '@/components/passes/MyStatus';
+import { MyTickets } from '@/components/passes/MyTickets';
 import { PASSES, PASS_RULES, formUrl } from '@/content/passes';
 import '@/styles/passes.css';
 
@@ -41,6 +42,7 @@ export default function PassesPage() {
           fill in its form.
         </p>
 
+        <MyTickets />
         <MyStatus />
 
         <ol className="steps">
