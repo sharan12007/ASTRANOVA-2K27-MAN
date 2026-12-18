@@ -8,7 +8,8 @@
 (function () {
   'use strict';
 
-  var BASE = String((window.ASTRA_CONFIG && window.ASTRA_CONFIG.apiBase) || '').replace(/\/+$/, '');
+  var BASE = String((window.ASTRA_CONFIG && window.ASTRA_CONFIG.apiBase) || '').trim().replace(/\/+$/, '');
+  if (BASE && !/^https?:\/\//i.test(BASE)) BASE = 'https://' + BASE; // an address typed without https:// still works
 
   async function token() {
     var c = window.AstraAuth && window.AstraAuth.client;
