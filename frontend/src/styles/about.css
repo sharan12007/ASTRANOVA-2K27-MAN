@@ -1,0 +1,87 @@
+/* Styles for about.html — carried over 1:1 from the original static site so the design stays pixel-identical. */
+:root{
+  --bg:#04070a; --panel:#0c1619; --line:#1b2d32;
+  --silver:#e4e9eb; --silver2:#a8b3b8; --silver3:#5e6a6f;
+  --mint:#4ef0b4; --mint3:#0e5e46; --mint4:#07291f;
+  --ink:#eef3f4; --muted:#8a989d;
+  --px:'Press Start 2P', monospace; --vt:'VT323', monospace; --sans:'Chakra Petch', system-ui, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 var(--sans);
+  background-image:radial-gradient(circle at 50% -10%, #0e5e4633, transparent 60%),
+    linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size:auto, 48px 48px, 48px 48px; background-position:0 0, -1px -1px, -1px -1px}
+a{color:var(--mint)}
+
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;max-width:1100px;margin:0 auto;padding:22px 20px}
+.brand{font:13px var(--px);letter-spacing:.06em;color:var(--silver);text-decoration:none}
+.brand em{font-style:normal;color:var(--mint)}
+.top nav{display:flex;gap:18px;flex-wrap:wrap}
+.top nav a{font:9.5px var(--px);letter-spacing:.1em;color:var(--silver2);text-decoration:none}
+.top nav a:hover,.top nav a[aria-current]{color:var(--mint)}
+
+main{max-width:980px;margin:0 auto;padding:30px 20px 90px}
+section{margin:0 0 64px}
+.kicker{font:10px var(--px);letter-spacing:.12em;color:var(--mint);margin:0 0 16px}
+h1{font:clamp(22px,5vw,38px)/1.45 var(--px);margin:0 0 20px}
+h1 em,h2 em{font-style:normal;color:var(--mint)}
+h2{font:clamp(16px,3.4vw,22px)/1.5 var(--px);margin:0 0 18px}
+p.lead{font-size:clamp(17px,2.2vw,20px);color:var(--silver2);max-width:720px;margin:0}
+p{margin:0 0 14px}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.stat{background:var(--panel);border:3px solid var(--line);padding:18px 14px;text-align:center}
+.stat b{display:block;font:clamp(18px,3.2vw,26px) var(--px);color:var(--mint);margin-bottom:10px}
+.stat span{font:9px var(--px);letter-spacing:.1em;color:var(--silver2)}
+
+.box{background:rgba(12,22,25,.94);border:3px solid var(--line);box-shadow:8px 8px 0 var(--mint4);padding:28px clamp(18px,4vw,34px)}
+
+/* president */
+.pres{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center}
+.badge-id{width:190px;background:var(--bg);border:3px solid var(--mint);box-shadow:0 0 30px #4ef0b433;padding:14px;text-align:center}
+.badge-id .ph{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;background:var(--mint4);border:2px solid var(--mint3);margin-bottom:12px}
+.badge-id small{display:block;font:8px var(--px);letter-spacing:.12em;color:var(--silver2)}
+.role{display:inline-block;font:9px var(--px);letter-spacing:.12em;color:var(--bg);background:var(--mint);padding:7px 9px;margin-bottom:14px}
+.pres h3{font:clamp(17px,3.6vw,24px)/1.4 var(--px);margin:0 0 14px}
+.pres p{color:var(--silver2)}
+
+/* tracks */
+.tracks{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.track{background:var(--panel);border:3px solid var(--line);padding:20px}
+.track h3{font:11px var(--px);letter-spacing:.1em;color:var(--mint);margin:0 0 12px}
+.track p{color:var(--silver2);font-size:15px}
+.track ul{list-style:none;padding:0;margin:0;font:20px/1.4 var(--vt)}
+.track li::before{content:"▸ ";color:var(--mint)}
+
+/* days */
+.days{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.day{border-left:3px solid var(--mint);padding:4px 0 4px 16px}
+.day b{display:block;font:10px var(--px);letter-spacing:.1em;color:var(--mint);margin-bottom:10px}
+.day span{color:var(--silver2);font-size:15px}
+
+.cta{display:flex;gap:16px;flex-wrap:wrap;margin-top:22px}
+.pbtn{display:inline-flex;align-items:center;justify-content:center;font:11px var(--px);letter-spacing:.08em;padding:16px 20px;
+  background:var(--mint);color:var(--bg);text-decoration:none;box-shadow:5px 5px 0 var(--silver3),0 0 26px #4ef0b444;transition:transform .08s, box-shadow .08s}
+.pbtn:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--silver3),0 0 34px #4ef0b466}
+.pbtn.ghost{background:transparent;color:var(--silver);box-shadow:none;border:3px solid var(--silver3);padding:13px 17px}
+.pbtn.ghost:hover{border-color:var(--mint);color:var(--mint);transform:none}
+
+footer{border-top:3px solid var(--line);text-align:center;padding:26px 20px;font:9px var(--px);letter-spacing:.1em;color:var(--silver3)}
+
+@media (max-width:760px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .tracks,.days{grid-template-columns:1fr}
+  .pres{grid-template-columns:1fr;justify-items:start}
+}
+
+/* Page animations (PageFx): blocks step in as they scroll into view */
+.fx-rv{opacity:0;transform:translateY(22px)}
+.fx-rv.fx-in{opacity:1;transform:none;transition:opacity .5s steps(6) var(--fx-d,0ms),transform .5s steps(6) var(--fx-d,0ms)}
+main h1{animation:fxPop .6s cubic-bezier(.3,1.7,.5,1) .15s backwards}
+main h1 em{display:inline-block;animation:fxGlitch 4s steps(1) 1.5s infinite}
+.kicker{animation:fxWipe .7s steps(12) backwards}
+@keyframes fxPop{from{opacity:0;transform:translateY(24px) scale(.94)}}
+@keyframes fxWipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes fxGlitch{0%,93%,100%{transform:none;text-shadow:none}94%{transform:translate(-3px,1px);text-shadow:3px 0 #ff6b81,-3px 0 #e4e9eb}96%{transform:translate(2px,-1px);text-shadow:-2px 0 #ff6b81,2px 0 #4ef0b4}98%{transform:none;text-shadow:none}}
+@media (prefers-reduced-motion:reduce){main h1,main h1 em,.kicker{animation:none!important}}

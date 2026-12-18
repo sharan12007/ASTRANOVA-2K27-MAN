@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>/* One address only: the Railway and www addresses jump to astranova2k27.com, so there is one sign-in. */
+(function(h){if(h==="astranova2k27-production.up.railway.app"||h==="www.astranova2k27.com"){location.replace("https://astranova2k27.com"+location.pathname+location.search+location.hash);}})(location.hostname);</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Team · Astranova 2K27</title>
+<meta name="theme-color" content="#04070a">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://astranova2k27.com/team.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css?v=20261218d">
+<style>
+.qr{display:block;width:min(260px,70vw);height:auto;margin:6px auto 14px;background:#fff;padding:8px;image-rendering:pixelated}
+.qrbox{text-align:center}
+.plist{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
+.plist li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:2px solid var(--line);font:19px var(--vt)}
+.plist li b{flex:1 1 180px;font-weight:400;word-break:break-all}
+.ev{border:3px solid var(--line);background:var(--panel2);padding:16px;display:grid;gap:10px}
+.ev + .ev{margin-top:14px}
+.ev h3{font:11px/1.6 var(--px);margin:0;color:var(--silver);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ev .rule{font:17px var(--vt);color:var(--silver2)}
+.ev .rounds{font:16px var(--vt);color:var(--muted);margin:0;padding-left:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:18px var(--vt);padding:4px 10px;border:2px solid var(--mint3);color:var(--ink)}
+.picks{display:flex;flex-wrap:wrap;gap:10px}
+.picks label{display:flex;gap:8px;align-items:center;font:19px var(--vt);color:var(--ink);letter-spacing:0;padding:6px 10px;border:2px solid var(--line);cursor:pointer}
+.picks input{width:auto;accent-color:var(--mint)}
+.res{font:17px var(--vt);color:var(--silver2)}
+.res .q{color:var(--mint)}
+.res .x{color:var(--red)}
+@media print{
+  .qr{width:220px}
+  .ev,.plist li{border-color:#000;background:#fff;color:#000}
+}
+</style>
+</head>
+<body>
+<header class="top no-print">
+  <a class="brand" href="index.html">ASTRA<em>NOVA</em></a>
+  <a class="back" href="passes.html">◀ PASSES &amp; TEAMS</a>
+</header>
+
+<main class="wide-main">
+  <div class="box" id="vLoading"><p class="loading" id="loadingText">LOADING YOUR TEAM…</p></div>
+
+  <div class="box" id="vSignedOut" hidden>
+    <p class="kicker">// PLAYER LOGIN</p>
+    <h1>Sign in to see your team</h1>
+    <a class="pbtn mint wide" id="teamSignIn" href="profile.html?next=passes.html">▶ SIGN IN</a>
+  </div>
+
+
+  <div id="vTeam" hidden>
+    <div class="box">
+      <p class="kicker">// TEAM · <span id="tId"></span></p>
+      <h1 id="tName">TEAM</h1>
+      <div class="row no-print" id="renameRow" hidden style="margin:0 0 14px">
+        <form class="inline-form" id="renameForm" style="flex:1">
+          <input id="renameInput" maxlength="40" aria-label="Team name">
+          <button class="pbtn" type="submit">RENAME</button>
+        </form>
+      </div>
+      <p id="lockBar"></p>
+      <details class="warnbar" id="warnBox" hidden><summary id="warnSum"></summary><ul class="hint" id="warnList"></ul></details>
+      <p class="msg" id="topMsg" role="status" hidden></p>
+    </div>
+
+    <div class="box qrbox">
+      <p class="kicker">// TEAM QR</p>
+      <img class="qr" id="tQr" alt="Team QR code">
+      <p class="hint">One QR for the whole team. Every member sees the same QR. Show it at the gate and at each event desk, with your college ID.</p>
+      <div class="row no-print" style="justify-content:center">
+        <button class="pbtn mint" type="button" onclick="window.print()">PRINT / SAVE AS PDF</button>
+      </div>
+    </div>
+
+    <div class="box">
+      <p class="kicker">// PEOPLE <span id="pCount"></span></p>
+      <ul class="plist" id="pList"></ul>
+      <form class="inline-form no-print" id="inviteForm" hidden novalidate>
+        <input type="email" id="inviteEmail" maxlength="120" placeholder="friend's Google email" autocomplete="off" aria-label="Friend's Google email">
+        <button class="pbtn mint" type="submit" id="btnInvite">SEND REQUEST</button>
+      </form>
+      <p class="msg" id="peopleMsg" role="status" hidden></p>
+      <p class="hint no-print" id="peopleNote"></p>
+    </div>
+
+    <div class="box">
+      <p class="kicker">// PASSES</p>
+      <div class="chips" id="passList"></div>
+      <p class="hint no-print" id="passNote"></p>
+      <p class="no-print" id="hackRow" hidden><a class="pbtn mint" id="hackLink" href="https://astrahack-27-master-production.up.railway.app">▶ HACKATHON ROUND 1 · SUBMIT</a></p>
+    </div>
+
+    <div class="box">
+      <p class="kicker">// TEAM PLANNER · WHO PLAYS WHICH EVENT</p>
+      <p class="hint" id="planNote"></p>
+      <p class="msg" id="planMsg" role="status" hidden></p>
+      <div id="evList"></div>
+    </div>
+  </div>
+
+  <div class="box" id="vBroken" hidden>
+    <p class="kicker">// ERROR</p>
+    <h1>Team unavailable</h1>
+    <p class="lead" id="brokenMsg">Please try again later.</p>
+    <a class="pbtn" href="passes.html">◀ PASSES &amp; TEAMS</a>
+  </div>
+</main>
+
+<script src="js/vendor/supabase-2.120.0.js"></script>
+<script src="js/config.js?v=20261218i"></script>
+<script src="js/auth.js?v=20261218d"></script>
+<script src="js/astra-api.js?v=20261218d"></script>
+<script src="js/astra-ui.js?v=20261218d"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = s => document.getElementById(s);
+  const { esc, dateTime, day, time, msg, upper } = window.AstraUI;
+  const views = ['vLoading', 'vSignedOut', 'vTeam', 'vBroken'];
+  const show = id => views.forEach(v => { $(v).hidden = v !== id; });
+  const Auth = window.AstraAuth, Api = window.AstraApi;
+  const q = new URLSearchParams(location.search);
+  let teamId = q.get('team_id') || '';
+  let T = null; // current team view
+
+  const broken = text => { $('brokenMsg').textContent = text; show('vBroken'); };
+
+  async function load() {
+    const r = await Api.call('/api/teams/' + encodeURIComponent(teamId));
+    if (r.status === 401) return show('vSignedOut');
+    if (!r.ok) return broken(r.status === 404 ? 'This team was not found, or you are not in it.' : upper(r.data.error) + '.');
+    render(r.data);
+  }
+
+  const nameOf = email => { const p = T.people.find(x => x.email === email); return (p && p.name) || email; };
+  const isCaptain = () => T.team.my_role === 'captain';
+  const canEdit = () => isCaptain() && !T.team.locked;
+
+  function render(v) {
+    T = v;
+    const t = v.team;
+    $('tId').textContent = t.form_team_id ? t.form_team_id + ' · ' + t.id : t.id;
+    $('tName').textContent = t.name;
+    $('tQr').src = t.qr;
+    $('renameRow').hidden = !canEdit();
+    $('renameInput').value = t.name;
+
+    const p = v.progress;
+    const lb = $('lockBar');
+    if (t.locked) {
+      lb.className = 'okbar';
+      lb.textContent = 'REGISTRATION IS CLOSED. THIS IS YOUR FINAL TEAM AND LINE-UP.';
+    } else {
+      lb.className = p.events_planned < p.events_total ? 'warnbar' : 'okbar';
+      lb.textContent = (p.events_planned < p.events_total ? '⚠ ' : '✓ ') + p.events_planned + ' OF ' + p.events_total + ' EVENTS PLANNED · '
+        + p.people + ' / ' + v.max_people + ' PEOPLE · LOCKS ' + (t.lock_at ? dateTime(t.lock_at).toUpperCase() : 'SOON')
+        + (p.events_planned < p.events_total ? '. Events you leave empty get the whole team by default.' : '');
+    }
+    $('warnBox').hidden = !v.warnings.length || !isCaptain();
+    $('warnSum').textContent = '⚠ ' + v.warnings.length + ' TIME CLASH' + (v.warnings.length === 1 ? '' : 'ES') + ' (a player is in two events at the same time) · TAP TO SEE';
+    $('warnList').innerHTML = v.warnings.map(w => `<li>${esc(w)}</li>`).join('');
+
+    // people
+    $('pCount').textContent = '· ' + v.people.length + ' / ' + v.max_people;
+    $('pList').innerHTML = v.people.map(pp => {
+      const tag = pp.role === 'captain' ? '<span class="tag ok">★ CAPTAIN</span>'
+        : pp.status === 'accepted' ? '<span class="tag ok">✓ VERIFIED</span>' : '<span class="tag wait">WAITING</span>';
+      const btn = canEdit() && pp.role !== 'captain'
+        ? `<button type="button" class="small-btn danger no-print" data-remove="${esc(pp.email)}">${pp.status === 'accepted' ? 'REMOVE' : 'CANCEL'}</button>` : '';
+      return `<li><b>${esc(pp.name || pp.email)}${pp.name ? ' · ' + esc(pp.email) : ''}${pp.college ? ' · ' + esc(pp.college) : ''}</b>${tag}${btn}</li>`;
+    }).join('');
+    $('inviteForm').hidden = !(canEdit() && v.people.length < v.max_people);
+    $('peopleNote').textContent = isCaptain()
+      ? (t.locked ? 'The team is locked.' : v.people.length < v.max_people
+        ? 'Add up to ' + (v.max_people - 1) + ' friends by their Google email. They see the request on the passes page after signing in, and see this QR when they accept.'
+        : 'Your team is full.')
+      : 'Only the captain can add or remove people.';
+
+    // passes
+    $('passList').innerHTML = v.passes.map(x => `<span class="chip">${esc(x.title)}</span>`).join('');
+    $('hackRow').hidden = !v.passes.some(x => x.id === 'hackathon');
+    $('hackLink').href = (window.ASTRA_CONFIG && ASTRA_CONFIG.hackathonUrl) || 'https://astrahack-27-master-production.up.railway.app';
+    $('passNote').innerHTML = canEdit() ? 'Want more events? <a href="passes.html">Fill another pass form</a> with your Team ID (' + esc(t.form_team_id || t.id) + '): once approved it joins this team and this QR.' : '';
+
+    // planner
+    const accepted = v.people.filter(x => x.status === 'accepted');
+    $('planNote').textContent = canEdit()
+      ? 'Tick who plays each event and press SAVE. You can change it until the lock. Only accepted people can be picked.'
+      : t.locked ? 'Line-ups are final.' : 'Only the captain can change the line-ups.';
+    $('evList').innerHTML = v.events.map(ev => {
+      const solo = ev.max_size === 1;
+      const rule = solo ? 'SOLO · EACH PLAYER ENTERS ALONE (UP TO ' + ev.max_entries + ' FROM YOUR TEAM)'
+        : 'TEAM OF ' + (ev.min_size === ev.max_size ? ev.min_size : ev.min_size + '–' + ev.max_size);
+      const rounds = ev.rounds.map(r => `<li>${esc(r.name)}${r.starts_at ? ' · ' + day(r.starts_at) + ' ' + time(r.starts_at) : ''}${r.online ? ' · ONLINE' : ''}${r.max_qualifiers ? ' · TOP ' + r.max_qualifiers + ' GO ON' : ''}</li>`).join('');
+      const chosen = new Set(ev.entries.flatMap(e => e.members));
+      const entriesHtml = ev.entries.length
+        ? ev.entries.map(e => `<div class="chips">${solo || ev.entries.length < 2 ? '' : '<span class="tag">ENTRY ' + esc(e.label) + '</span>'}${e.members.map(m => `<span class="chip">${esc(nameOf(m))}</span>`).join('')}</div>${resultsHtml(ev, e)}`).join('')
+        : '<p class="res">NOT PLAYING YET</p>';
+      const editable = canEdit() && !ev.started;
+      const picker = editable ? `
+        <div class="picks no-print">${accepted.map(pp => `<label><input type="checkbox" value="${esc(pp.email)}"${chosen.has(pp.email) ? ' checked' : ''}> ${esc(pp.name || pp.email)}</label>`).join('')}</div>
+        <div class="row no-print"><button class="small-btn" type="button" data-save="${esc(ev.id)}">SAVE</button><button class="small-btn danger" type="button" data-clear="${esc(ev.id)}">NOT PLAYING</button></div>` : '';
+      return `<section class="ev" data-ev="${esc(ev.id)}">
+        <h3>${esc(ev.title)} ${ev.started ? '<span class="tag ok">STARTED</span>' : ''}</h3>
+        <div class="rule">${rule}${ev.capacity ? ' · LIMITED TO ' + ev.capacity + ' TEAMS' : ''}</div>
+        <ul class="rounds">${rounds}</ul>
+        ${entriesHtml}${picker}</section>`;
+    }).join('') || '<p class="res">NO EVENTS YET.</p>';
+    show('vTeam');
+  }
+
+  function resultsHtml(ev, e) {
+    if (!e.rounds.length) return '';
+    return '<div class="res">' + e.rounds.sort((a, b) => a.round_no - b.round_no).map(r => {
+      const rd = ev.rounds.find(x => x.round_no === r.round_no) || { name: 'ROUND ' + r.round_no };
+      const next = ev.rounds.find(x => x.round_no === r.round_no + 1);
+      let s = esc(rd.name) + (r.played_at ? ': PLAYED ' + time(r.played_at) : '');
+      if (r.result === 'qualified') s += ` <span class="q">🏆 QUALIFIED${next ? ' FOR ' + esc(next.name) : ''}</span>`;
+      if (r.result === 'not_qualified') s += ' <span class="x">NOT QUALIFIED</span>';
+      if (r.result === 'disqualified') s += ' <span class="x">DISQUALIFIED</span>';
+      return s;
+    }).join('<br>') + '</div>';
+  }
+
+  async function savePlan(eventId, emails) {
+    const ev = T.events.find(e => e.id === eventId);
+    const solo = ev.max_size === 1;
+    if (!solo && emails.length && (emails.length < ev.min_size || emails.length > ev.max_size)) {
+      return msg($('planMsg'), ev.title + ': PICK ' + (ev.min_size === ev.max_size ? ev.min_size : ev.min_size + ' TO ' + ev.max_size) + ' PLAYERS', 'err');
+    }
+    if (solo && emails.length > ev.max_entries) return msg($('planMsg'), ev.title + ': PICK AT MOST ' + ev.max_entries, 'err');
+    const entries = solo ? emails.map(x => [x]) : (emails.length ? [emails] : []);
+    msg($('planMsg'), 'SAVING…');
+    const r = await Api.call('/api/teams/' + encodeURIComponent(teamId) + '/plan', { method: 'PUT', body: { event_id: eventId, entries } });
+    if (!r.ok) return msg($('planMsg'), upper(r.data.error), 'err');
+    render(r.data);
+    msg($('planMsg'), '✓ ' + ev.title + ' SAVED', 'ok');
+  }
+
+  $('evList').addEventListener('click', e => {
+    const s = e.target.closest('[data-save]'), c = e.target.closest('[data-clear]');
+    if (!s && !c) return;
+    const id = (s || c).dataset[s ? 'save' : 'clear'];
+    const box = document.querySelector(`.ev[data-ev="${CSS.escape(id)}"]`);
+    const emails = s ? [...box.querySelectorAll('input[type=checkbox]:checked')].map(x => x.value) : [];
+    savePlan(id, emails);
+  });
+
+  async function teamAction(path, body, okText) {
+    msg($('peopleMsg'), '');
+    const r = await Api.call('/api/teams/' + encodeURIComponent(teamId) + path, { method: 'POST', body });
+    if (!r.ok) { msg($('peopleMsg'), upper(r.data.error), 'err'); return false; }
+    await load();
+    msg($('peopleMsg'), okText, 'ok');
+    return true;
+  }
+
+  $('inviteForm').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('inviteEmail').value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return msg($('peopleMsg'), 'ENTER A VALID GOOGLE EMAIL', 'err');
+    const b = $('btnInvite'); b.disabled = true; b.textContent = 'SENDING…';
+    const ok = await teamAction('/invite', { email }, '✓ REQUEST SENT. ASK YOUR FRIEND TO SIGN IN AND ACCEPT IT ON THE PASSES PAGE.');
+    b.disabled = false; b.textContent = 'SEND REQUEST';
+    if (ok) $('inviteEmail').value = '';
+  };
+
+  $('pList').addEventListener('click', async e => {
+    const btn = e.target.closest('[data-remove]');
+    if (!btn) return;
+    if (!confirm('Remove ' + btn.dataset.remove + ' from the team? They will be taken out of every event.')) return;
+    btn.disabled = true;
+    await teamAction('/remove', { email: btn.dataset.remove }, '✓ REMOVED');
+  });
+
+  $('renameForm').onsubmit = async e => {
+    e.preventDefault();
+    const r = await Api.call('/api/teams/' + encodeURIComponent(teamId), { method: 'PATCH', body: { name: $('renameInput').value } });
+    if (!r.ok) return msg($('topMsg'), upper(r.data.error), 'err');
+    await load();
+    msg($('topMsg'), '✓ TEAM RENAMED', 'ok');
+  };
+
+  (async () => {
+    if (!Auth || !Auth.ready || !Api) return broken('Sign-in is not set up on this site.');
+    let user = null;
+    try { user = await Auth.getUser(); } catch (e) { /* signed out */ }
+    if (!user) return show('vSignedOut');
+    const st = await Auth.staffInfo();
+    if (st) return location.replace(Auth.staffHome(st));
+    if (!teamId) return location.replace('passes.html'); // old payment links: your teams are listed on the passes page
+    if (!/^AN27TM-[A-Z2-9]{8}$/.test(teamId)) return broken('This team link is not valid.');
+    await load();
+  })().catch(() => broken('Something went wrong. Please reload the page.'));
+})();
+</script>
+</body>
+</html>

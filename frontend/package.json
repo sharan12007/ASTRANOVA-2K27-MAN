@@ -1,0 +1,36 @@
+{
+  "name": "astranova-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Astranova 2K27 website: Next.js (App Router) + React + TypeScript, exported as static HTML.",
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "dev": "next dev -p 5173",
+    "build": "next build",
+    "start": "node server.mjs",
+    "preview": "next build && node server.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.1",
+    "motion": "^15.0.3",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/three": "0.170.0",
+    "eslint": "^9",
+    "eslint-config-next": "16.5.3",
+    "prettier": "^3",
+    "typescript": "^5"
+  }
+}

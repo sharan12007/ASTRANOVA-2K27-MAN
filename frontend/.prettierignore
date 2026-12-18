@@ -1,0 +1,7 @@
+.next
+out
+node_modules
+src/engine
+src/styles
+src/content/events.ts
+src/content/icons.ts

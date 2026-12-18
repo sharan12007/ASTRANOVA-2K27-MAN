@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>/* One address only: the Railway and www addresses jump to astranova2k27.com, so there is one sign-in. */
+(function(h){if(h==="astranova2k27-production.up.railway.app"||h==="www.astranova2k27.com"){location.replace("https://astranova2k27.com"+location.pathname+location.search+location.hash);}})(location.hostname);</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results · Astranova 2K27 Staff</title>
+<meta name="theme-color" content="#04070a">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css?v=20261218d">
+<style>
+.rbtns{display:flex;gap:6px;flex-wrap:wrap}
+.rbtns .small-btn.on{border-color:var(--mint);color:var(--bg);background:var(--mint)}
+.rbtns .small-btn.on.x{border-color:var(--red);background:var(--red)}
+
+.staffnav{display:flex;gap:16px;flex-wrap:wrap;justify-content:flex-end}.staffnav a{color:inherit;text-decoration:none}.staffnav a:hover{color:var(--mint)}.staffnav [hidden]{display:none}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">ASTRA<em>NOVA</em> STAFF</a>
+  <nav class="back staffnav">
+    <a href="scanner.html">SCANNER</a><a href="results.html" data-judge hidden>RESULTS</a><a href="admin.html" data-admin hidden>ADMIN</a><a href="#" data-signout hidden>SIGN OUT</a>
+  </nav>
+</header>
+
+<main class="wide-main">
+  <div class="box" id="vLoading"><p class="loading">LOADING…</p></div>
+  <div class="box" id="vNo" hidden>
+    <p class="kicker">// NO ACCESS</p>
+    <h1>Results are for coordinators</h1>
+    <p class="lead" id="noMsg">Sign in with the Google account the admin made coordinator for your event.</p>
+    <a class="pbtn mint" href="profile.html?next=results.html">▶ SIGN IN WITH GOOGLE</a>
+    <p class="hint" data-signed-as></p>
+    <div class="row"><button class="pbtn" type="button" data-switch>USE ANOTHER GOOGLE ACCOUNT</button></div>
+  </div>
+
+  <div id="vMain" hidden>
+    <div class="box">
+      <p class="kicker">// RESULTS · <span id="meLine"></span></p>
+      <label>EVENT AND ROUND <select id="pick"></select></label>
+      <p class="hint" id="roundInfo"></p>
+      <div class="row">
+        <button class="pbtn mint" type="button" id="btnPublish">PUBLISH TO TEAMS</button>
+        <button class="pbtn ghost" type="button" id="btnReload">REFRESH</button>
+      </div>
+      <p class="msg" id="msg" role="status" hidden></p>
+    </div>
+    <div class="box">
+      <table class="list">
+        <thead><tr><th>TEAM</th><th>PLAYERS</th><th>PLAYED</th><th>RESULT</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="hint" id="empty" hidden>No entries yet. For a desk round, entries appear here after they are checked in on the scanner.</p>
+    </div>
+  </div>
+</main>
+
+<script src="js/vendor/supabase-2.120.0.js"></script>
+<script src="js/config.js?v=20261218i"></script>
+<script src="js/auth.js?v=20261218d"></script>
+<script src="js/astra-api.js?v=20261218d"></script>
+<script src="js/astra-ui.js?v=20261218d"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = s => document.getElementById(s);
+  const { esc, time, dateTime, msg, upper } = window.AstraUI;
+  const show = id => ['vLoading', 'vNo', 'vMain'].forEach(v => { $(v).hidden = v !== id; });
+  const Api = window.AstraApi, Auth = window.AstraAuth;
+  let data = null;
+  const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const LABEL = { qualified: '🏆 QUALIFIED', not_qualified: 'NOT QUALIFIED', disqualified: '⛔ DISQUALIFIED' };
+
+  const path = () => { const [e, r] = $('pick').value.split('|'); return '/api/results/' + encodeURIComponent(e) + '/' + r; };
+
+  async function boot() {
+    let user = null;
+    try { user = await Auth.getUser(); } catch (e) {}
+    if (!user) return show('vNo');
+    const r = await Api.call('/api/staff/me');
+    if (!r.ok) { $('noMsg').textContent = upper(r.data.error); return show('vNo'); }
+    const events = r.data.events.filter(e => e.can_judge);
+    if (!events.length) {
+      $('noMsg').textContent = r.data.role === 'coordinator'
+        ? 'You are a coordinator, but no event is ticked for you. Ask the admin to tick your event on the admin page.'
+        : 'Your account is a ' + r.data.role.toUpperCase() + '. Only coordinators approve results. Ask the admin to change your role to COORDINATOR.';
+      return show('vNo');
+    }
+    $('meLine').textContent = r.data.email;
+    $('pick').innerHTML = events.flatMap(e => e.rounds.map(rd => `<option value="${esc(e.id)}|${rd.round_no}">${esc(e.title)} · ${esc(rd.name)}</option>`)).join('');
+    const wanted = new URLSearchParams(location.search).get('pick');
+    const saved = (wanted && [...$('pick').options].some(o => o.value === wanted)) ? wanted : store.get('astra_results_pick');
+    if (saved && [...$('pick').options].some(o => o.value === saved)) $('pick').value = saved;
+    show('vMain');
+    await load();
+  }
+
+  async function load() {
+    store.set('astra_results_pick', $('pick').value);
+    const r = await Api.call(path());
+    if (!r.ok) return msg($('msg'), upper(r.data.error), 'err');
+    render(r.data);
+  }
+
+  function render(d) {
+    data = d;
+    const rd = d.round;
+    $('roundInfo').textContent = (rd.online ? 'ONLINE ROUND: every entry of the event is listed. ' : 'Entries checked in on the scanner. ')
+      + 'Qualified: ' + d.qualified + (rd.max_qualifiers ? ' / ' + rd.max_qualifiers : '')
+      + (rd.max_qualifiers ? '' : ' (last round: mark winners as qualified, or leave blank)')
+      + (rd.published_at ? ' · PUBLISHED ' + dateTime(rd.published_at) : ' · NOT PUBLISHED');
+    $('btnPublish').textContent = rd.published_at ? 'UNPUBLISH' : 'PUBLISH TO TEAMS';
+    $('empty').hidden = !!d.entries.length;
+    $('rows').innerHTML = d.entries.map(e => `<tr>
+      <td>${esc(e.team_name)}<br><span class="hint">${esc(e.team_id)}${e.label !== 'A' ? ' · ENTRY ' + esc(e.label) : ''}</span></td>
+      <td>${e.members.map(esc).join('<br>')}${e.submission ? `<br><span class="hint">${esc(e.submission.project_title)} · ${[['LIVE', e.submission.live_url], ['GITHUB', e.submission.repo_url], ['PPT', e.submission.ppt_url]].filter(x => /^https?:\/\//i.test(x[1] || '')).map(x => `<a href="${esc(x[1])}" target="_blank" rel="noopener noreferrer">${x[0]}</a>`).join(' · ')}</span>` : e.submission === null ? '<br><span class="tag wait">NOT SUBMITTED</span>' : ''}</td>
+      <td>${e.checked_in_at ? esc(time(e.checked_in_at)) : '—'}</td>
+      <td><div class="rbtns">
+        ${['qualified', 'not_qualified', 'disqualified'].map(k => `<button class="small-btn${e.result === k ? ' on' + (k !== 'qualified' ? ' x' : '') : ''}" type="button" data-entry="${esc(e.id)}" data-result="${k}">${LABEL[k]}</button>`).join('')}
+        ${e.result ? `<button class="small-btn" type="button" data-entry="${esc(e.id)}" data-result="">CLEAR</button>` : ''}
+      </div></td></tr>`).join('');
+  }
+
+  $('rows').onclick = async ev => {
+    const b = ev.target.closest('[data-entry]');
+    if (!b) return;
+    b.disabled = true;
+    const r = await Api.call(path(), { method: 'POST', body: { entry_id: b.dataset.entry, result: b.dataset.result || null } });
+    if (!r.ok) { b.disabled = false; return msg($('msg'), upper(r.data.error), 'err'); }
+    msg($('msg'), '✓ SAVED', 'ok');
+    render(r.data);
+  };
+
+  $('btnPublish').onclick = async () => {
+    const on = !(data && data.round.published_at);
+    if (on && !confirm('Publish this round? Teams will see their result in the app.')) return;
+    const r = await Api.call(path() + '/publish', { method: 'POST', body: { published: on } });
+    if (!r.ok) return msg($('msg'), upper(r.data.error), 'err');
+    msg($('msg'), on ? '✓ PUBLISHED' : 'UNPUBLISHED', 'ok');
+    render(r.data);
+  };
+  $('btnReload').onclick = load;
+  $('pick').onchange = load;
+
+  boot().catch(() => show('vNo'));
+})();
+
+/* staff header: who is signed in, sign out, switch account */
+(function () {
+  const A = window.AstraAuth;
+  const page = location.pathname.split('/').pop() || 'scanner.html';
+  document.querySelectorAll('[data-signout]').forEach(a => a.onclick = async e => { e.preventDefault(); await A.signOut(); location.href = 'profile.html?next=' + page; });
+  document.querySelectorAll('[data-switch]').forEach(b => b.onclick = async () => { await A.signOut(); location.href = 'profile.html?next=' + page; });
+  A.getUser().then(u => document.querySelectorAll('[data-signout]').forEach(a => { a.hidden = !u; }));
+  A.getUser().then(u => document.querySelectorAll('[data-signed-as]').forEach(p => { p.textContent = u ? 'Signed in as ' + u.email + ' on ' + location.host + '.' : 'Not signed in on ' + location.host + '.'; }));
+  (A.staffInfo ? A.staffInfo() : Promise.resolve(null)).then(s => {
+    document.querySelectorAll('[data-admin]').forEach(a => { a.hidden = !(s && s.role === 'admin'); });
+    document.querySelectorAll('[data-judge]').forEach(a => { a.hidden = !(s && (s.role === 'admin' || (s.events || []).some(e => e.can_judge))); });
+  });
+})();
+</script>
+</body>
+</html>

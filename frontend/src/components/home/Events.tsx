@@ -1,0 +1,68 @@
+import { EVENTS, LABEL, type AstraEvent } from '@/content/events';
+import { PixelIcon } from './PixelIcon';
+
+const lvl = (n: number) => 'LV.' + String(n + 1).padStart(2, '0');
+
+function EventCard({ e, n }: { e: AstraEvent; n: number }) {
+  return (
+    <article className="card" data-fx="deal" data-c={e.c} data-evd={e.id} style={{ '--r': `${n % 2 ? 6 : -6}deg` }}>
+      <div className="aura" />
+      <div className="halo" />
+      <div className="sheen" />
+      <div className="card-top">
+        <span className="lvl">{lvl(n)}</span>
+        <span className={`chip ${e.c}`}>{LABEL[e.c]}</span>
+      </div>
+      <PixelIcon name={e.i} />
+      <h3>{e.t}</h3>
+      <p>{e.d}</p>
+      <div className="card-foot">
+        <span>{e.foot || e.team || e.format}</span>
+        <a href="#" data-evd={e.id} aria-label={`Enter ${e.t}: full details`}>
+          ENTER ▶
+        </a>
+      </div>
+    </article>
+  );
+}
+
+const TABS = [
+  ['all', 'ALL'],
+  ['tech', 'TECH'],
+  ['non', 'NON-TECH'],
+  ['ws', 'WORKSHOPS'],
+  ['hack', 'HACKATHON'],
+] as const;
+
+/** Level select: every event as a card, with filter tabs. */
+export function Events() {
+  return (
+    <section className="sec" id="events">
+      <div className="wrap">
+        <div className="ev-head">
+          <div>
+            <div className="kicker">LEVEL SELECT</div>
+            <h2 className="h2" data-fx="words">
+              Choose your <em>mission</em>
+            </h2>
+          </div>
+          <div className="tabs" role="tablist" aria-label="Filter events" data-fx="pop">
+            {TABS.map(([f, label], i) => (
+              <button className="tab" role="tab" aria-selected={i === 0} data-f={f} key={f}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="grid" id="evGrid">
+          {EVENTS.map((e, n) => (
+            <EventCard e={e} n={n} key={e.id} />
+          ))}
+        </div>
+        <p className="ev-empty" id="evEmpty" hidden>
+          NON-TECHNICAL EVENTS AND GOLDEN BYTE · DETAILS COMING SOON
+        </p>
+      </div>
+    </section>
+  );
+}

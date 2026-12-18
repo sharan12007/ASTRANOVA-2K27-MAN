@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>/* One address only: the Railway and www addresses jump to astranova2k27.com, so there is one sign-in. */
+(function(h){if(h==="astranova2k27-production.up.railway.app"||h==="www.astranova2k27.com"){location.replace("https://astranova2k27.com"+location.pathname+location.search+location.hash);}})(location.hostname);</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Astranova 2K27</title>
+<meta name="theme-color" content="#04070a">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css?v=20261218d">
+<style>
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.stat{border:2px solid var(--line);padding:12px}
+.stat b{display:block;font:20px var(--px);color:var(--mint)}
+.stat span{font:8.5px var(--px);letter-spacing:.08em;color:var(--muted)}
+.evpicks{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.evpicks label{display:flex;gap:6px;align-items:center;font:17px var(--vt);color:var(--ink);letter-spacing:0;padding:4px 8px;border:2px solid var(--line);cursor:pointer}
+.evpicks input{width:auto;accent-color:var(--mint)}
+.scroll{overflow-x:auto}
+
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.seg button{font:9px var(--px);letter-spacing:.08em;background:none;border:3px solid var(--line);color:var(--silver2);padding:12px 14px;cursor:pointer;min-height:44px}
+.seg button:hover{border-color:var(--mint);color:var(--mint)}
+.seg button.on{background:var(--mint);border-color:var(--mint);color:var(--bg)}
+.seg button.on.red{background:var(--red);border-color:var(--red)}
+.hk-links a{word-break:break-all}
+.staffnav{display:flex;gap:16px;flex-wrap:wrap;justify-content:flex-end}.staffnav a{color:inherit;text-decoration:none}.staffnav a:hover{color:var(--mint)}.staffnav [hidden]{display:none}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">ASTRA<em>NOVA</em> ADMIN</a>
+  <nav class="back staffnav">
+    <a href="scanner.html">SCANNER</a><a href="results.html" data-judge hidden>RESULTS</a><a href="admin.html" data-admin hidden>ADMIN</a><a href="#" data-signout hidden>SIGN OUT</a>
+  </nav>
+</header>
+
+<main class="wide-main">
+  <div class="box" id="vLoading"><p class="loading">LOADING…</p></div>
+  <div class="box" id="vNo" hidden>
+    <p class="kicker">// NO ACCESS</p>
+    <h1>Admins only</h1>
+    <p class="lead" id="noMsg">Sign in with an admin Google account (set in ADMIN_EMAILS on Railway, or added as ADMIN here).</p>
+    <a class="pbtn mint" href="profile.html?next=admin.html">▶ SIGN IN WITH GOOGLE</a>
+    <p class="hint" data-signed-as></p>
+    <div class="row"><button class="pbtn" type="button" data-switch>USE ANOTHER GOOGLE ACCOUNT</button></div>
+  </div>
+
+  <div id="vMain" hidden>
+    <div class="box">
+      <p class="kicker">// DASHBOARD</p>
+      <p class="hint" id="lockInfo"></p>
+      <div class="stats" id="stats"></div>
+      <p class="section-title" style="margin-top:20px">TEAMS PER EVENT</p>
+      <div class="stats" id="evStats"></div>
+    </div>
+
+    <div class="box" id="payBox">
+      <p class="kicker">// PAYMENTS · GOOGLE FORMS</p>
+      <p class="hint">Every form response lands here. Check the UTR and the screenshot (and the sheet if needed), then
+        APPROVE: the team, its QR and the pass's events are made at that moment. Until then the team has no QR.</p>
+      <div class="row" id="payTabs" style="margin:0 0 14px">
+        <button class="pbtn mint" type="button" data-st="pending">PENDING <span id="cPending"></span></button>
+        <button class="pbtn" type="button" data-st="approved">APPROVED <span id="cApproved"></span></button>
+        <button class="pbtn" type="button" data-st="rejected">REJECTED <span id="cRejected"></span></button>
+        <button class="pbtn" type="button" data-st="all">ALL</button>
+      </div>
+      <input id="paySearch" type="search" placeholder="Search team, email, phone, UTR or Team ID" style="width:100%;margin:0 0 14px">
+      <p class="msg" id="payMsg" role="status" hidden></p>
+      <div class="rows" id="payList"><p class="hint">LOADING…</p></div>
+    </div>
+
+    <div class="box" id="hkBox">
+      <p class="kicker">// HACKATHON · ROUND 1 (ONLINE)</p>
+      <p class="hint" id="hkInfo"></p>
+      <div class="stats" id="hkStats"></div>
+
+      <p class="section-title" style="margin-top:22px">SUBMISSIONS</p>
+      <div class="seg" data-hk="submit_mode">
+        <button type="button" data-v="auto">TIMER</button>
+        <button type="button" data-v="open">OPEN NOW</button>
+        <button type="button" data-v="locked" data-red>LOCK NOW</button>
+      </div>
+      <p class="hint" id="hkSubmitHint"></p>
+
+      <p class="section-title" style="margin-top:22px">PROBLEM STATEMENTS</p>
+      <div class="seg" data-hk="statements_mode">
+        <button type="button" data-v="auto">WITH SUBMISSIONS</button>
+        <button type="button" data-v="released">RELEASE NOW</button>
+        <button type="button" data-v="hidden" data-red>HIDE</button>
+      </div>
+      <p class="hint" id="hkStHint"></p>
+
+      <p class="section-title" style="margin-top:22px">QUALIFIERS FOR THE FINAL</p>
+      <p class="hint" id="hkQualHint"></p>
+      <div class="seg">
+        <a class="pbtn" href="results.html?pick=hackathon%7C1">MARK QUALIFIERS ▶</a>
+        <button type="button" id="hkPublish"></button>
+      </div>
+
+      <p class="section-title" style="margin-top:22px">GOOGLE SHEET</p>
+      <p class="hint" id="hkSheetHint"></p>
+      <div class="seg"><button type="button" id="hkSync">UPDATE SHEET NOW</button></div>
+      <p class="msg" id="hkMsg" hidden></p>
+
+      <p class="section-title" style="margin-top:22px">SUBMITTED TEAMS</p>
+      <div class="scroll"><table class="list">
+        <thead><tr><th>TEAM</th><th>PROJECT</th><th>LINKS</th><th>SAVED</th><th>RESULT</th></tr></thead>
+        <tbody id="hkRows"></tbody>
+      </table></div>
+    </div>
+
+    <div class="box">
+      <p class="kicker">// STAFF ACCESS</p>
+      <p class="hint">Add a person by their Google email. They sign in with that Google account at astranova2k27.com and go straight to their page.</p>
+      <form id="staffForm" novalidate>
+        <label>GOOGLE EMAIL <input type="email" id="sEmail" placeholder="name@gmail.com" required></label>
+        <label style="margin-top:12px">ROLE
+          <select id="sRole">
+            <option value="volunteer">VOLUNTEER · scans QR codes (scanner page)</option>
+            <option value="coordinator">COORDINATOR · scans + approves results + undo (scanner and results pages)</option>
+            <option value="admin">ADMIN · everything, all events (this page)</option>
+          </select>
+        </label>
+        <p class="section-title" style="margin:16px 0 0" id="sWhereTitle">WHERE THEY WORK (tick at least one)</p>
+        <div class="evpicks" id="sEvents"></div>
+        <button class="pbtn mint" type="submit" id="sSave">SAVE ACCESS</button>
+      </form>
+      <p class="msg" id="staffMsg" hidden></p>
+      <div class="scroll"><table class="list" style="margin-top:14px">
+        <thead><tr><th>EMAIL</th><th>ROLE</th><th>GATE / EVENTS</th><th></th></tr></thead>
+        <tbody id="staffRows"></tbody>
+      </table></div>
+    </div>
+
+    <div class="box">
+      <p class="kicker">// TEAMS</p>
+      <div class="row" style="margin:0 0 12px">
+        <button class="pbtn" type="button" id="btnCsv">⬇ ALL TEAM LISTS (CSV)</button>
+        <select id="csvEvent" style="flex:1 1 220px"></select>
+        <button class="pbtn" type="button" id="btnCsvEvent">⬇ THIS EVENT</button>
+      </div>
+      <div class="scroll"><table class="list">
+        <thead><tr><th>TEAM</th><th>CAPTAIN</th><th>PASSES</th><th>PEOPLE</th><th>PLANNED</th></tr></thead>
+        <tbody id="teamRows"></tbody>
+      </table></div>
+    </div>
+  </div>
+</main>
+
+<script src="js/vendor/supabase-2.120.0.js"></script>
+<script src="js/config.js?v=20261218i"></script>
+<script src="js/auth.js?v=20261218d"></script>
+<script src="js/astra-api.js?v=20261218d"></script>
+<script src="js/astra-ui.js?v=20261218d"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = s => document.getElementById(s);
+  const { esc, dateTime, rupees, msg, upper } = window.AstraUI;
+  const show = id => ['vLoading', 'vNo', 'vMain'].forEach(v => { $(v).hidden = v !== id; });
+  const Api = window.AstraApi, Auth = window.AstraAuth;
+  let EVENTS = [];
+
+
+  async function boot() {
+    let user = null;
+    try { user = await Auth.getUser(); } catch (e) {}
+    if (!user) return show('vNo');
+    const ov = await Api.call('/api/admin/overview');
+    if (!ov.ok) { $('noMsg').textContent = upper(ov.data.error) + (ov.status === 403 ? '. Add ' + user.email + ' to ADMIN_EMAILS on Railway.' : ''); return show('vNo'); }
+    const me = await Api.call('/api/staff/me');
+    EVENTS = (me.ok && me.data.events) || [];
+    $('sEvents').innerHTML = [['gate', 'GATE']].concat(EVENTS.map(e => [e.id, e.title]))
+      .map(([id, t]) => `<label><input type="checkbox" value="${esc(id)}"> ${esc(t)}</label>`).join('');
+    $('csvEvent').innerHTML = EVENTS.map(e => `<option value="${esc(e.id)}">${esc(e.title)}</option>`).join('');
+    renderOverview(ov.data);
+    show('vMain');
+    await Promise.all([loadPay(), loadStaff(), loadTeams(), loadHack()]);
+  }
+
+  /* ---------------- Payments (Google Form registrations) ---------------- */
+  let payStatus = 'pending', PAY = [];
+  const STATUS_TAG = { pending: '<span class="tag wait">⏳ PENDING</span>', approved: '<span class="tag ok">✓ APPROVED</span>', rejected: '<span class="tag bad">✕ REJECTED</span>' };
+
+  function payCard(r) {
+    const people = (r.people || []).map(p => `<tr><td>${esc(p.slot)}</td><td>${esc(p.name)}</td><td>${esc(p.email)}</td><td>${esc(p.phone)}</td><td>${esc(p.college)}</td><td>${esc(p.reg_no)}</td></tr>`).join('');
+    const lineup = Object.entries(r.lineup || {}).map(([ev, s]) => `<li>${esc(ev)}: ${esc(s.join(', '))}</li>`).join('');
+    const team = r.status === 'pending'
+      ? (r.joins_team ? `JOINS EXISTING TEAM <b>${esc(r.joins_team_name)}</b> (${esc(r.joins_team)}) · same QR` : 'NEW TEAM · a new QR is made on approval')
+      : r.team_id ? `TEAM <b>${esc(r.joins_team_name || '')}</b> (${esc(r.team_id)})` : '';
+    const acts = r.status === 'pending'
+      ? `<div class="row no-print">
+           <button class="pbtn mint" type="button" data-approve="${esc(r.id)}">✓ APPROVE ${esc(r.pass_title)}</button>
+           <input data-reason="${esc(r.id)}" placeholder="Reason for rejecting (the team sees it)" style="flex:2 1 240px">
+           <button class="pbtn ghost" type="button" data-reject="${esc(r.id)}">✕ REJECT</button>
+         </div>`
+      : r.status === 'rejected' ? `<div class="row"><button class="small-btn" type="button" data-reopen="${esc(r.id)}">REOPEN (back to pending)</button></div>` : '';
+    return `<div class="box" style="box-shadow:none;margin:0">
+      <p style="margin:0 0 8px">${STATUS_TAG[r.status]} <span class="tag">${esc(r.pass_title)} · ${esc(rupees(r.amount))}</span>
+        ${r.form_team_id ? `<span class="tag">${esc(r.form_team_id)}</span>` : ''}
+        ${r.duplicate_utr ? '<span class="tag bad">⚠ UTR USED IN ANOTHER FORM</span>' : ''}
+        ${r.edited_after ? '<span class="tag bad">⚠ FORM EDITED AFTER THE DECISION</span>' : ''}</p>
+      <h3 style="margin:6px 0">${esc(r.team_name)}</h3>
+      <p class="hint" style="margin:0 0 8px">SENT ${esc(dateTime(r.submitted_at))} · ${esc(r.source)} · FORM FILLED BY ${esc(r.form_email || '—')}
+        ${r.existing_team_id ? ' · TEAM ID GIVEN: ' + esc(r.existing_team_id) : ''}</p>
+      <p style="margin:0 0 8px"><b>UTR:</b> ${esc(r.utr)} ${r.screenshot_url ? ' · ' + link(r.screenshot_url, 'OPEN SCREENSHOT ↗') : ' · <span class="tag bad">NO SCREENSHOT</span>'}</p>
+      <div class="scroll"><table class="list"><thead><tr><th>WHO</th><th>NAME</th><th>EMAIL</th><th>PHONE</th><th>COLLEGE</th><th>REG NO</th></tr></thead><tbody>${people}</tbody></table></div>
+      ${lineup ? `<p class="section-title" style="margin-top:12px">EVENT LINE-UP FROM THE FORM</p><ul class="hint">${lineup}</ul>` : ''}
+      ${team ? `<p class="hint">${team}</p>` : ''}
+      ${r.status === 'rejected' && r.reason ? `<p class="hint">REASON: ${esc(r.reason)}</p>` : ''}
+      ${r.decided_by ? `<p class="hint">${esc(r.status.toUpperCase())} BY ${esc(r.decided_by)} · ${esc(dateTime(r.decided_at))}</p>` : ''}
+      ${r.notes ? `<p class="hint">⚠ LEFT FOR THE CAPTAIN: ${esc(r.notes)}</p>` : ''}
+      ${acts}
+    </div>`;
+  }
+
+  function renderPay() {
+    const q = $('paySearch').value.trim().toLowerCase();
+    const list = !q ? PAY : PAY.filter(r => [r.team_name, r.utr, r.form_team_id, r.existing_team_id, r.form_email, r.team_id]
+      .concat((r.people || []).flatMap(p => [p.name, p.email, p.phone])).some(v => String(v || '').toLowerCase().includes(q)));
+    $('payList').innerHTML = list.length ? list.map(payCard).join('') : '<p class="hint">NOTHING HERE.</p>';
+  }
+
+  async function loadPay() {
+    const r = await Api.call('/api/admin/registrations?status=' + payStatus);
+    if (!r.ok) { $('payList').innerHTML = `<p class="msg err">${esc(upper(r.data.error))}</p>`; return; }
+    PAY = r.data.registrations;
+    const c = r.data.counts;
+    $('cPending').textContent = '· ' + c.pending; $('cApproved').textContent = '· ' + c.approved; $('cRejected').textContent = '· ' + c.rejected;
+    document.querySelectorAll('#payTabs [data-st]').forEach(b => b.classList.toggle('mint', b.dataset.st === payStatus));
+    renderPay();
+  }
+
+  $('payTabs').onclick = e => { const b = e.target.closest('[data-st]'); if (!b) return; payStatus = b.dataset.st; loadPay(); };
+  $('paySearch').oninput = renderPay;
+  $('payList').onclick = async e => {
+    const b = e.target.closest('[data-approve],[data-reject],[data-reopen]');
+    if (!b) return;
+    const id = b.dataset.approve || b.dataset.reject || b.dataset.reopen;
+    const r0 = PAY.find(x => x.id === id) || {};
+    let path, body;
+    if (b.dataset.approve) {
+      if (!confirm(`APPROVE ${r0.pass_title} for "${r0.team_name}"?\nUTR ${r0.utr}\n\nThis makes the team and its QR and cannot be undone here.`)) return;
+      path = 'approve';
+    } else if (b.dataset.reject) {
+      const reason = (document.querySelector(`[data-reason="${CSS.escape(id)}"]`) || {}).value || '';
+      if (!reason.trim()) return msg($('payMsg'), 'TYPE A REASON FOR REJECTING FIRST (THE TEAM SEES IT).', 'err');
+      path = 'reject'; body = { reason };
+    } else path = 'reopen';
+    b.disabled = true;
+    const r = await Api.call('/api/admin/registrations/' + encodeURIComponent(id) + '/' + path, { method: 'POST', body });
+    b.disabled = false;
+    if (!r.ok) return msg($('payMsg'), upper(r.data.error), 'err');
+    msg($('payMsg'), path === 'approve'
+      ? `✓ APPROVED · TEAM ${r.data.team_id}${r.data.new_team ? ' (NEW, QR READY)' : ' (PASS ADDED)'}${r.data.notes && r.data.notes.length ? ' · ⚠ ' + r.data.notes.join(' · ') : ''}`
+      : path === 'reject' ? '✓ REJECTED' : '✓ BACK TO PENDING', 'ok');
+    loadPay(); loadTeams();
+  };
+
+  /* ---------------- Hackathon Round 1 ---------------- */
+  const link = (u, t) => /^https?:\/\//i.test(String(u || '')) ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>` : '';
+  const RES = { qualified: '<span class="tag ok">QUALIFIED</span>', not_qualified: '<span class="tag">NOT QUALIFIED</span>', disqualified: '<span class="tag bad">DISQUALIFIED</span>' };
+
+  function renderHack(d) {
+    const r = d.round || {};
+    const win = r.starts_at ? dateTime(r.starts_at) + ' to ' + dateTime(r.ends_at) + ' (India time)' : 'not set';
+    $('hkInfo').textContent = 'Timer: ' + win + '. The hackathon site follows these switches within a minute.';
+    const st = [[d.teams_with_pass, 'TEAMS WITH PASS'], [d.submitted, 'SUBMITTED'], [d.waiting_for_sheet, 'WAITING FOR SHEET'],
+      [d.qualified + (r.max_qualifiers ? ' / ' + r.max_qualifiers : ''), 'QUALIFIED']];
+    $('hkStats').innerHTML = st.map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+    document.querySelectorAll('[data-hk]').forEach(g => {
+      const cur = d[g.dataset.hk];
+      g.querySelectorAll('button').forEach(b => { b.className = (b.dataset.v === cur ? 'on' : '') + (b.dataset.v === cur && b.hasAttribute('data-red') ? ' red' : ''); });
+    });
+    $('hkSubmitHint').textContent = { auto: 'Follows the timer above.', open: 'OPEN for every Hackathon Pass team now (for testing, or to extend). Press TIMER to go back.', locked: 'LOCKED now. Nobody can submit or edit.' }[d.submit_mode];
+    $('hkStHint').textContent = { auto: 'Shown on the hackathon site when submissions open. They come from the sheet\'s Problem Statements tab (SAMPLE ones until it has rows).', released: 'RELEASED: everyone on the hackathon site can see them now.', hidden: 'HIDDEN: nobody sees them, even while submissions are open.' }[d.statements_mode];
+    const pub = !!(r.published_at);
+    $('hkQualHint').textContent = 'Mark QUALIFIED teams on the results page (Hackathon · Round 1), then release them here. '
+      + (pub ? 'RELEASED ' + dateTime(r.published_at) + ': teams see their result on the hackathon site and their team page.' : 'Not released yet: teams do not see any result.');
+    $('hkPublish').textContent = pub ? 'HIDE QUALIFIERS' : 'RELEASE QUALIFIERS';
+    $('hkPublish').className = pub ? 'on red' : '';
+    $('hkSheetHint').textContent = (d.last_full_sync ? 'Last full update: ' + dateTime(d.last_full_sync) + '. ' : '')
+      + (d.sync_requested && (!d.last_full_sync || d.sync_requested > d.last_full_sync) ? 'Update asked at ' + dateTime(d.sync_requested) + ': the hackathon site does it within a minute. ' : '')
+      + (d.last_sheet_error ? 'LAST ERROR: ' + d.last_sheet_error : 'No sheet errors.');
+    $('hkRows').innerHTML = d.submissions.length ? d.submissions.map(s => `<tr>
+      <td>${esc(s.team_name)}<br><span class="hint">${esc(s.captain || '')} · ${esc(s.captain_phone || '')}<br>${esc(s.captain_email)}</span></td>
+      <td>${esc(s.project_title)}<br><span class="hint">${esc(s.statement_id)} · ${esc(s.statement_title)}</span></td>
+      <td class="hk-links">${link(s.live_url, 'LIVE')} · ${link(s.repo_url, 'GITHUB')} · ${link(s.ppt_url, 'PPT')}</td>
+      <td>${esc(dateTime(s.updated_at))}<br>${s.in_sheet ? '<span class="tag ok">IN SHEET</span>' : '<span class="tag wait">SHEET PENDING</span>'}</td>
+      <td>${RES[s.result] || '—'}</td></tr>`).join('') : '<tr><td colspan="5" class="hint">No submissions yet.</td></tr>';
+  }
+
+  async function loadHack() {
+    const r = await Api.call('/api/admin/hackathon');
+    if (!r.ok) { $('hkInfo').textContent = upper(r.data.error); return; }
+    renderHack(r.data);
+  }
+
+  async function hackAct(action, value, okText) {
+    const r = await Api.call('/api/admin/hackathon', { method: 'POST', body: { action, value } });
+    if (!r.ok) return msg($('hkMsg'), upper(r.data.error), 'err');
+    msg($('hkMsg'), okText, 'ok');
+    renderHack(r.data);
+  }
+
+  document.querySelectorAll('[data-hk] button').forEach(b => {
+    b.onclick = () => {
+      const g = b.closest('[data-hk]').dataset.hk;
+      hackAct(g, b.dataset.v, '✓ SAVED. The hackathon site follows within a minute.');
+    };
+  });
+  $('hkSync').onclick = () => hackAct('sync', true, '✓ ASKED. The hackathon site writes every team to the sheet within a minute.');
+  $('hkPublish').onclick = () => {
+    const on = $('hkPublish').textContent === 'RELEASE QUALIFIERS';
+    if (on && !confirm('Release the Round 1 qualifiers? Every team will see QUALIFIED or NOT QUALIFIED.')) return;
+    hackAct('publish', on, on ? '✓ QUALIFIERS RELEASED' : '✓ QUALIFIERS HIDDEN');
+  };
+
+  function renderOverview(d) {
+    const s = [[d.teams, 'TEAMS'], [d.people, 'PEOPLE'], [d.paid_orders, 'PAID PASSES'], [rupees(d.collected), 'COLLECTED'], [d.gate_day1, 'GATE DAY 1'], [d.gate_day2, 'GATE DAY 2']];
+    $('stats').innerHTML = s.map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+    $('evStats').innerHTML = d.events.map(e => `<div class="stat"><b>${e.teams}${e.capacity ? '/' + e.capacity : ''}</b><span>${esc(e.title)}</span></div>`).join('');
+    $('lockInfo').textContent = d.lock_at ? (d.locked ? 'Registration LOCKED since ' : 'Registration locks at ') + dateTime(d.lock_at) + ' (India time).' : '';
+  }
+
+  async function loadStaff() {
+    const r = await Api.call('/api/admin/staff');
+    if (!r.ok) return msg($('staffMsg'), upper(r.data.error), 'err');
+    const title = id => id === 'gate' ? 'GATE' : ((EVENTS.find(e => e.id === id) || {}).title || id);
+    $('staffRows').innerHTML = r.data.admins_from_env.map(e => `<tr><td>${esc(e)}</td><td>ADMIN</td><td>ALL (from ADMIN_EMAILS)</td><td></td></tr>`).join('')
+      + r.data.staff.map(s => `<tr><td>${esc(s.email)}</td><td>${esc(s.role.toUpperCase())}</td><td>${s.role === 'admin' ? 'ALL' : (s.events.length ? esc(s.events.map(title).join(', ')) : '<span class="tag bad">NOTHING TICKED · NO ACCESS</span>')}</td>
+        <td><button class="small-btn" type="button" data-edit="${esc(s.email)}" data-role="${esc(s.role)}" data-events="${esc(s.events.join(','))}">EDIT</button>
+            <button class="small-btn danger" type="button" data-del="${esc(s.email)}">REMOVE</button></td></tr>`).join('');
+  }
+
+  async function loadTeams() {
+    const r = await Api.call('/api/admin/teams');
+    if (!r.ok) return;
+    $('teamRows').innerHTML = r.data.teams.map(t => `<tr>
+      <td>${esc(t.name)}<br><span class="hint">${esc(t.form_team_id ? t.form_team_id + " · " : "")}${esc(t.id)}</span></td>
+      <td>${esc(t.captain)}<br><span class="hint">${esc(t.captain_phone)} · ${esc(t.college)}</span></td>
+      <td>${esc(t.passes || '—')}</td>
+      <td>${t.people}${t.waiting ? ' <span class="tag wait">' + t.waiting + ' WAITING</span>' : ''}</td>
+      <td>${t.events_planned < t.events_total ? '<span class="tag wait">' : '<span class="tag ok">'}${t.events_planned} / ${t.events_total}</span></td></tr>`).join('');
+  }
+
+  function roleChanged() {
+    const admin = $('sRole').value === 'admin';
+    $('sEvents').hidden = admin;
+    $('sWhereTitle').textContent = admin ? 'ADMINS WORK EVERYWHERE' : 'WHERE THEY WORK (tick at least one)';
+  }
+  $('sRole').onchange = roleChanged;
+
+  $('staffForm').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('sEmail').value.trim().toLowerCase();
+    const role = $('sRole').value;
+    const events = role === 'admin' ? [] : [...$('sEvents').querySelectorAll('input:checked')].map(x => x.value);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return msg($('staffMsg'), 'ENTER THEIR GOOGLE EMAIL', 'err');
+    if (role !== 'admin' && !events.length) return msg($('staffMsg'), 'TICK AT LEAST ONE EVENT (OR GATE) FOR THIS PERSON', 'err');
+    $('sSave').disabled = true;
+    const r = await Api.call('/api/admin/staff', { method: 'POST', body: { email, role, events } });
+    $('sSave').disabled = false;
+    if (!r.ok) return msg($('staffMsg'), upper(r.data.error), 'err');
+    msg($('staffMsg'), '✓ SAVED. ' + email + ' can sign in now and opens the ' + (role === 'admin' ? 'admin' : 'scanner') + ' page' + (role === 'coordinator' ? ' (RESULTS link at the top).' : '.'), 'ok');
+    $('staffForm').reset(); roleChanged();
+    await loadStaff();
+  };
+
+  $('staffRows').onclick = async e => {
+    const ed = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
+    if (ed) {
+      $('sEmail').value = ed.dataset.edit; $('sRole').value = ed.dataset.role; roleChanged();
+      const set = new Set(ed.dataset.events.split(',').filter(Boolean));
+      $('sEvents').querySelectorAll('input').forEach(x => { x.checked = set.has(x.value); });
+      $('sEmail').focus();
+    }
+    if (del && confirm('Remove ' + del.dataset.del + ' from staff?')) {
+      const r = await Api.call('/api/admin/staff/' + encodeURIComponent(del.dataset.del), { method: 'DELETE' });
+      if (!r.ok) return msg($('staffMsg'), upper(r.data.error), 'err');
+      await loadStaff();
+    }
+  };
+
+  async function downloadCsv(eventId) {
+    const t = await Auth.client.auth.getSession();
+    const token = t.data && t.data.session && t.data.session.access_token;
+    const base = String((window.ASTRA_CONFIG && window.ASTRA_CONFIG.apiBase) || '').replace(/\/+$/, '');
+    const res = await fetch(base + '/api/admin/export.csv' + (eventId ? '?event_id=' + encodeURIComponent(eventId) : ''), { headers: { Authorization: 'Bearer ' + token } });
+    if (!res.ok) return alert('Could not export');
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'astranova-' + (eventId || 'all-events') + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  $('btnCsv').onclick = () => downloadCsv('');
+  $('btnCsvEvent').onclick = () => downloadCsv($('csvEvent').value);
+
+  boot().catch(() => show('vNo'));
+})();
+
+/* staff header: who is signed in, sign out, switch account */
+(function () {
+  const A = window.AstraAuth;
+  const page = location.pathname.split('/').pop() || 'scanner.html';
+  document.querySelectorAll('[data-signout]').forEach(a => a.onclick = async e => { e.preventDefault(); await A.signOut(); location.href = 'profile.html?next=' + page; });
+  document.querySelectorAll('[data-switch]').forEach(b => b.onclick = async () => { await A.signOut(); location.href = 'profile.html?next=' + page; });
+  A.getUser().then(u => document.querySelectorAll('[data-signout]').forEach(a => { a.hidden = !u; }));
+  A.getUser().then(u => document.querySelectorAll('[data-signed-as]').forEach(p => { p.textContent = u ? 'Signed in as ' + u.email + ' on ' + location.host + '.' : 'Not signed in on ' + location.host + '.'; }));
+  (A.staffInfo ? A.staffInfo() : Promise.resolve(null)).then(s => {
+    document.querySelectorAll('[data-admin]').forEach(a => { a.hidden = !(s && s.role === 'admin'); });
+    document.querySelectorAll('[data-judge]').forEach(a => { a.hidden = !(s && (s.role === 'admin' || (s.events || []).some(e => e.can_judge))); });
+  });
+})();
+</script>
+</body>
+</html>
