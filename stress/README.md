@@ -118,3 +118,28 @@ While it runs, watch **Railway → test project → each service → Metrics** (
 - **Sign-in memory:** each Google sign-in is checked with Supabase once a minute, not on every request. This is also good for the live site.
 - **Database pool:** 5 → 20 connections (`DB_POOL_MAX`).
 - **Hackathon site:** reads names and phones from the form details (team_people) for the sheet.
+
+## Run inside Railway (no laptop or Wi-Fi limit)
+
+1. Railway → **noble-inspiration** → **New → GitHub Repo → ASTRANOVA-2K27-MAN**. Then in **Settings**:
+   - **Branch:** `stress`
+   - **Root Directory:** `/stress`
+   It builds from `stress/Dockerfile`.
+2. **Variables** for this new service:
+
+   | Variable | Value |
+   |---|---|
+   | `WEB` | `https://${{<website service>.RAILWAY_PUBLIC_DOMAIN}}` |
+   | `API` | `https://${{<backend service>.RAILWAY_PUBLIC_DOMAIN}}` |
+   | `HACK` | `https://${{<hackathon service>.RAILWAY_PUBLIC_DOMAIN}}` |
+   | `STRESS_KEY` | `${{<backend service>.STRESS_TEST_SECRET}}` |
+   | `FORM_SECRET` | `${{<backend service>.FORM_SECRET}}` |
+   | `USERS` | `2000` |
+   | `RAMP` / `HOLD` / `DOWN` | `5m` / `10m` / `1m` |
+   | `SCAN_FOR` | `16m` |
+   | `SCRIPTS` | `0-seed.js all.js` (or one test, e.g. `C-signed-in.js`; `none` = run nothing) |
+
+   (You can also type the addresses and passwords instead of the `${{...}}` references.)
+3. **Settings → Networking → Generate Domain**, port **5665**. Open it while the test runs to see the live dashboard. After the test, the same address shows the HTML reports.
+4. The full summary is in **Deployments → View logs**.
+5. **Every deploy runs the tests again.** When you're done, set `SCRIPTS` = `none` (or delete the service), then run `cleanup.sql`.
