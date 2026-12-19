@@ -88,6 +88,13 @@ function applyPrice_(form, pass) {
     .setHelpText('Count the captain too. Pay exactly this amount. It must match the members you added.')
     .setChoiceValues(table);
 
+  // 4. Existing Team ID: also accept the new WS-/TN- IDs on the older forms
+  form.getItems(FormApp.ItemType.TEXT).forEach(function (it) {
+    if (it.getTitle() === Q.EXISTING_ID) {
+      it.asTextItem().setValidation(pattern_('^(TP|NT|HK|FL|WS|TN|tp|nt|hk|fl|ws|tn)-[0-9]{3}$', 'Format: TP-004'));
+    }
+  });
+
   Logger.log(pass.title + ': ' + fee + ' per person. ' +
     (made ? 'Team size question added.' : 'Team size question updated.') + '\n  ' + table.join(' | '));
 }
