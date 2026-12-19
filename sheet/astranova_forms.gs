@@ -3,55 +3,71 @@
  *  ASTRANOVA 2K27 – Registration forms (manual / Google Sheets version)
  * ==================================================================
  *  RUN ORDER (script.google.com → New project → paste this file):
- *   1. Edit CONFIG below (UPI ID, prices, flagship event).
+ *   1. Edit CONFIG below (UPI ID, prices per person, flagship event).
  *   2. Run createAllForms()  – or createTechForm(), createNonTechForm(),
- *      createHackathonForm(), createFlagshipForm() one at a time.
+ *      createHackathonForm(), createFlagshipForm(), createWorkshopForm(),
+ *      createTechNonTechForm() one at a time. Forms that already exist
+ *      are skipped, so createAllForms() only makes the missing ones.
  *      Allow the permissions it asks for. The links are in the log.
  *   3. In EACH form, add the "Payment screenshot" File upload question
  *      by hand (Apps Script cannot create File upload questions).
  *   4. Run setupSheets() ONCE, after step 3. It adds the organiser
  *      columns (Team ID, Payment status, …) and the Team ID trigger.
  *   listForms() prints all links again at any time.
+ *   PRICES: change perPerson below, then run updateFormPrices()
+ *   (file update_prices.gs). The live forms change at once.
  * ==================================================================
  */
+
+const TECH_EVENTS = [
+  'Paper Presentation (1-4 players)',
+  'Competitive Programming (solo: each ticked member plays alone)',
+  'Craziest Website Wins (2-3 players)',
+  'Imposter: Code (4 players)',
+  'Syntax Speedway (2-4 players)',
+  'Bomb Diffuse (3 players)',
+  'Capture the Flag (2-3 players)',
+  'Comic Code (3 players)'
+];
+const NONTECH_EVENTS = [
+  'Anime Quiz (3 players)',
+  'Carrom (1-2 players)',
+  'Sync and Conquer (3 players)',
+  'IPL Auction (3 players)',
+  'Escape Room (3-4 players)',
+  'Guess the Object (2-3 players)',
+  'Blindfold Maze (3 players)'
+];
 
 const CONFIG = {
   EVENT_NAME: 'ASTRANOVA 2K27',
   SHEET_NAME: 'ASTRANOVA 2K27 - Registrations',
   UPI_ID: 'EDIT-ME@upi',                       // EDIT: the UPI ID teams pay to
   PASSES: {
+    // perPerson = rupees per person (the captain counts). Change it, then run updateFormPrices().
     tech: {
-      title: 'TECH PASS', price: '₹___', tab: 'FR_TECH', prefix: 'TP',   // EDIT price
-      events: [
-        'Paper Presentation (1-4 players)',
-        'Competitive Programming (solo: each ticked member plays alone)',
-        'Craziest Website Wins (2-3 players)',
-        'Imposter: Code (4 players)',
-        'Syntax Speedway (2-4 players)',
-        'Bomb Diffuse (3 players)',
-        'Capture the Flag (2-3 players)',
-        'Comic Code (3 players)'
-      ]
+      title: 'TECH PASS', perPerson: 249, tab: 'FR_TECH', prefix: 'TP',
+      events: TECH_EVENTS
     },
     nontech: {
-      title: 'NON-TECH PASS', price: '₹___', tab: 'FR_NONTECH', prefix: 'NT', // EDIT price
-      events: [
-        'Anime Quiz (3 players)',
-        'Carrom (1-2 players)',
-        'Sync and Conquer (3 players)',
-        'IPL Auction (3 players)',
-        'Escape Room (3-4 players)',
-        'Guess the Object (2-3 players)',
-        'Blindfold Maze (3 players)'
-      ]
+      title: 'NON-TECH PASS', perPerson: 199, tab: 'FR_NONTECH', prefix: 'NT',
+      events: NONTECH_EVENTS
     },
     hackathon: {
-      title: 'HACKATHON PASS', price: '₹___', tab: 'FR_HACKATHON', prefix: 'HK', // EDIT price
+      title: 'HACKATHON PASS', perPerson: 249, tab: 'FR_HACKATHON', prefix: 'HK',
       events: [] // the whole team (1-4) plays the hackathon: no line-up question
     },
     flagship: {
-      title: 'FLAGSHIP PASS', price: '₹___', tab: 'FR_FLAGSHIP', prefix: 'FL', // EDIT price
+      title: 'FLAGSHIP PASS', perPerson: 200, tab: 'FR_FLAGSHIP', prefix: 'FL',
       events: ['Flagship event (details soon)'] // EDIT when the flagship event is decided
+    },
+    workshop: {
+      title: 'WORKSHOP PASS', perPerson: 149, tab: 'FR_WORKSHOP', prefix: 'WS',
+      events: [] // every member added attends the workshop: no line-up question
+    },
+    technontech: {
+      title: 'TECH + NON-TECH PASS', perPerson: 349, tab: 'FR_TECHNONTECH', prefix: 'TN',
+      events: TECH_EVENTS.concat(NONTECH_EVENTS)
     }
   }
 };
@@ -82,6 +98,8 @@ function createTechForm() { createPassForm_('tech'); }
 function createNonTechForm() { createPassForm_('nontech'); }
 function createHackathonForm() { createPassForm_('hackathon'); }
 function createFlagshipForm() { createPassForm_('flagship'); }
+function createWorkshopForm() { createPassForm_('workshop'); }
+function createTechNonTechForm() { createPassForm_('technontech'); }
 
 function createPassForm_(key) {
   const pass = CONFIG.PASSES[key];
@@ -97,7 +115,7 @@ function createPassForm_(key) {
     pass.title + ' registration. One form per team, filled by the captain.\n' +
     'A team has the captain and up to 3 more members. Give every member\'s details correctly: ' +
     'they are used for entry and certificates.\n\n' +
-    'Fee: ' + pass.price + ' per team. Pay to UPI ID ' + CONFIG.UPI_ID + ' before filling the payment section.');
+    'Fee: ₹' + pass.perPerson + ' per person. Pay to UPI ID ' + CONFIG.UPI_ID + ' before filling the payment section.');
   try {
     form.setEmailCollectionType(FormApp.EmailCollectionType.VERIFIED);
   } catch (e) {
@@ -116,7 +134,7 @@ function createPassForm_(key) {
     .setValidation(maxLen_(40, 'At most 40 characters'));
   form.addTextItem().setTitle(Q.EXISTING_ID)
     .setHelpText('For example TP-004. Leave this empty if this is your team\'s first pass.')
-    .setValidation(pattern_('^(TP|NT|HK|FL|tp|nt|hk|fl)-[0-9]{3}$', 'Format: TP-004'));
+    .setValidation(pattern_('^(TP|NT|HK|FL|WS|TN|tp|nt|hk|fl|ws|tn)-[0-9]{3}$', 'Format: TP-004'));
   form.addSectionHeaderItem().setTitle('CAPTAIN');
   addPerson_(form, 'Captain');
   const askM2 = form.addMultipleChoiceItem().setTitle('Add Member 2?').setRequired(true);
@@ -146,7 +164,7 @@ function createPassForm_(key) {
 
   // Section 6: payment
   const payPage = form.addPageBreakItem().setTitle('PAYMENT')
-    .setHelpText('Pay ' + pass.price + ' to UPI ID ' + CONFIG.UPI_ID + '. Then enter the transaction ID (UTR) ' +
+    .setHelpText('Pay ₹' + pass.perPerson + ' per person to UPI ID ' + CONFIG.UPI_ID + '. Then enter the transaction ID (UTR) ' +
       'and upload the payment screenshot.');
   form.addTextItem().setTitle(Q.TXN).setRequired(true)
     .setHelpText('The 12-digit UPI reference / UTR number shown in your payment app.')
@@ -162,6 +180,7 @@ function createPassForm_(key) {
   askM4.setChoices([askM4.createChoice('Yes', m4), askM4.createChoice('No, continue', after)]);
   // Member 4's section flows straight on to the next section (events or payment).
 
+  applyPrice_(form, pass); // price table + "Team size and amount to pay" (update_prices.gs)
   linkToSheet_(form, pass.tab);
   props.setProperty('FORM_' + key, form.getId());
   Logger.log(pass.title + '\n  Share: ' + form.getPublishedUrl() + '\n  Edit:  ' + form.getEditUrl());
