@@ -1,8 +1,9 @@
 /**
- * The four passes and their Google Forms (manual registration: UPI payment + form, checked by the organisers).
+ * The six passes and their Google Forms (manual registration: UPI payment + form, checked by the organisers).
  *
  * EDIT HERE ONLY:
- *   price    the fee shown on the site (DUMMY amounts for now; also change them in the forms)
+ *   price    the fee PER PERSON shown on the site (also change perPerson in the forms script and the
+ *            amount in the database's pass_types table)
  *   formId   the id from the form's link: https://docs.google.com/forms/d/<formId>/edit
  *
  * Every REGISTER button on the site uses this file: an event's REGISTER opens its pass's form,
@@ -10,7 +11,7 @@
  */
 import { EVENTS, type EventCategory } from './events';
 
-export type PassId = 'tech' | 'non-tech' | 'hackathon' | 'flagship';
+export type PassId = 'tech' | 'non-tech' | 'tech-non-tech' | 'workshop' | 'hackathon' | 'flagship';
 
 export interface Pass {
   id: PassId;
@@ -31,7 +32,7 @@ export const PASSES: Pass[] = [
     id: 'tech',
     title: 'TECH PASS',
     code: 'TP',
-    price: '₹300', // DUMMY
+    price: '₹249',
     formId: '1QTagGY9ZcmI_5TYCsb1PHYXeltXtmf6Ueo0rbYeHLu4',
     blurb: 'Every technical event on 8–9 January.',
     events: titlesOf('tech'),
@@ -40,16 +41,34 @@ export const PASSES: Pass[] = [
     id: 'non-tech',
     title: 'NON-TECH PASS',
     code: 'NT',
-    price: '₹200', // DUMMY
+    price: '₹199',
     formId: '1Bw_2L44hg8Gu2vDJIj7zDBrEarf98kO8wFjUl5PlPRA',
     blurb: 'Every non-technical event on 8–9 January.',
     events: titlesOf('non'),
   },
   {
+    id: 'tech-non-tech',
+    title: 'TECH + NON-TECH PASS',
+    code: 'TN',
+    price: '₹349',
+    formId: '1LsIj49CxWw-MOhg0cNvJnJxkT7Awz1_IXZwx8eR9whY',
+    blurb: 'Every technical and every non-technical event on 8–9 January, in one pass.',
+    events: [...titlesOf('tech'), ...titlesOf('non')],
+  },
+  {
+    id: 'workshop',
+    title: 'WORKSHOP PASS',
+    code: 'WS',
+    price: '₹149',
+    formId: '1Vratp9rc8R0ILu-O-UxPkxvIWoQzd-j3jsomnno6riM',
+    blurb: 'The hands-on workshop on 9 January, 2:30–4:00 PM.',
+    events: titlesOf('ws'),
+  },
+  {
     id: 'hackathon',
     title: 'HACKATHON PASS',
     code: 'HK',
-    price: '₹400', // DUMMY
+    price: '₹249',
     formId: '11Py2aBLPlqkejWUTbQAUDy8ig7g3Lke8k4QgD1DtjsI',
     blurb: 'Round 1 online on 3 January. Top 10 teams play the final on campus on 9 January.',
     events: ['HACKATHON · ROUND 1 ONLINE', 'HACKATHON · FINAL ON CAMPUS'],
@@ -58,7 +77,7 @@ export const PASSES: Pass[] = [
     id: 'flagship',
     title: 'FLAGSHIP PASS',
     code: 'FL',
-    price: '₹500', // DUMMY
+    price: '₹200',
     formId: '1QMuVXg3AM2Pu190kJDzHclbI1G-h4kZtN8BJCetXm7Y',
     blurb: 'Our flagship event. Full details are coming soon.',
     events: ['FLAGSHIP EVENT · DETAILS SOON'],
@@ -67,7 +86,7 @@ export const PASSES: Pass[] = [
 
 /** Team rules shown with the passes. */
 export const PASS_RULES = {
-  per: 'TEAM',
+  per: 'PERSON',
   team: 'Captain + up to 3 members',
 };
 
@@ -75,10 +94,10 @@ export const formUrl = (p: Pass) => `https://docs.google.com/forms/d/${p.formId}
 
 export const passById = (id: string | null | undefined) => PASSES.find((p) => p.id === id) || null;
 
-const PASS_OF: Partial<Record<EventCategory, PassId>> = { tech: 'tech', non: 'non-tech', hack: 'hackathon', flag: 'flagship' };
+const PASS_OF: Partial<Record<EventCategory, PassId>> = { tech: 'tech', non: 'non-tech', ws: 'workshop', hack: 'hackathon', flag: 'flagship' };
 const slug = (s: string) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-/** The pass an event needs (by id or title), or null (e.g. the workshop, or a general REGISTER button). */
+/** The pass an event needs (by id or title), or null (a general REGISTER button). */
 export function passForEvent(name: string | null | undefined): Pass | null {
   if (!name) return null;
   const e = EVENTS.find((x) => x.t === name || x.id === name || x.id === slug(name));

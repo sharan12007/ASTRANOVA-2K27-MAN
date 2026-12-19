@@ -29,7 +29,10 @@
  * ==================================================================
  */
 
-const SITE_PASS = { FR_TECH: 'tech', FR_NONTECH: 'non-tech', FR_HACKATHON: 'hackathon', FR_FLAGSHIP: 'flagship' };
+const SITE_PASS = {
+  FR_TECH: 'tech', FR_NONTECH: 'non-tech', FR_HACKATHON: 'hackathon', FR_FLAGSHIP: 'flagship',
+  FR_WORKSHOP: 'workshop', FR_TECHNONTECH: 'tech-non-tech'
+};
 const SITE_COL = 'Site sync';
 const SLOT_NAMES = ['Captain', 'Member 2', 'Member 3', 'Member 4'];
 const isDate_ = v => Object.prototype.toString.call(v) === '[object Date]';

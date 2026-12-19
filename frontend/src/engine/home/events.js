@@ -22,7 +22,7 @@ export function initEvents(ctx) {
     // Which pass the event needs (the REGISTER button opens that pass's Google Form).
     const passLine = e => {
       const p = passForEvent(e.id);
-      return p ? `<p class="evd-pass">NEEDS THE <b>${p.title}</b> · ${p.price} PER TEAM · REGISTER OPENS THE FORM</p>` : '';
+      return p ? `<p class="evd-pass">NEEDS THE <b>${p.title}</b> · ${p.price} PER PERSON · REGISTER OPENS THE FORM</p>` : '';
     };
     let lastFocus = null;
     function render(e){

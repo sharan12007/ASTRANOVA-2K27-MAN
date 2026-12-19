@@ -10,13 +10,13 @@ import '@/styles/passes.css';
 export const metadata = pageMetadata({
   title: 'Passes · Astranova 2K27',
   description:
-    'Astranova 2K27 passes: Tech, Non-Tech, Hackathon and Flagship. Pick a pass, pay by UPI and register your team with the Google Form.',
+    'Astranova 2K27 passes: Tech, Non-Tech, Tech + Non-Tech, Workshop, Hackathon and Flagship. Prices per person. Pick a pass, pay by UPI and register your team with the Google Form.',
   path: '/passes',
 });
 
 const STEPS: [string, string][] = [
   ['PICK A PASS', 'Each pass covers its own events.'],
-  ['PAY BY UPI', 'Pay the team fee. Note the transaction ID (UTR) and take a screenshot.'],
+  ['PAY BY UPI', 'Pay the price per person for everyone on the team (captain included). Note the transaction ID (UTR) and take a screenshot.'],
   ['FILL THE FORM', 'The captain adds the team, who plays each event, and the payment details.'],
   ['GET YOUR TEAM QR', 'An admin checks the payment and approves it. Sign in with the same email: your team QR is ready.'],
 ];
@@ -60,7 +60,7 @@ export default function PassesPage() {
               <div className="t-main">
                 <div className="t-top">
                   <span>ADMIT ONE TEAM</span>
-                  <span>{p.id === 'hackathon' ? '3 + 9 JAN 2027' : '8–9 JAN 2027'}</span>
+                  <span>{p.id === 'hackathon' ? '3 + 9 JAN 2027' : p.id === 'workshop' ? '9 JAN 2027' : '8–9 JAN 2027'}</span>
                 </div>
                 <h2>{p.title}</h2>
                 <p className="t-blurb">{p.blurb}</p>

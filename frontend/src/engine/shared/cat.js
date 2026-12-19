@@ -73,7 +73,7 @@ export function createCat() {
     if (p.matches('#evGrid .card')){ const n = txt('h3').trim(); return pick([`${n} LOOKS FUN!`, `TRY ${n}?`, `${txt('.card-foot span')} · ${n}`]); }
     if (p.matches('.fact')) return `${txt('b')}!`;
     if (p.matches('.stat')) return `${txt('b')} ${txt('span')}!`.replace(/\s+/g, ' ');
-    if (p.matches('.pass')) return pick(['GRAB A PASS!', 'FOUR PASSES, PICK YOURS']);
+    if (p.matches('.pass')) return pick(['GRAB A PASS!', 'SIX PASSES, PICK YOURS']);
     if (p.matches('.cabinet')) return pick(['PLAY ME! ← →', 'BEAT MY SCORE?']);
     if (p.matches('.leader')) return 'MY NAME GOES HERE';
     if (p.matches('.pc')) return pick(['SO SHINY!', 'POWER-UP!', 'TILT IT!']);

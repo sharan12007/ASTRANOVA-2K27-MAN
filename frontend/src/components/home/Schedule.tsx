@@ -43,7 +43,7 @@ export function Schedule() {
               ))}
             </ul>
             <div className="price">
-              <small>PRICES ARE PER TEAM</small>
+              <small>PRICES ARE PER PERSON</small>
             </div>
             <a className="pbtn mint" href="/passes" data-reg="">
               ▶ REGISTER NOW

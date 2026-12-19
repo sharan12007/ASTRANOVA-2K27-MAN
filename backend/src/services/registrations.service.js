@@ -105,7 +105,9 @@ async function saveSubmission(body) {
 /* ---------------- 2. lists ---------------- */
 
 const LIST_COLS = `
-  r.id, r.source, r.pass_id, pt.title as pass_title, pt.amount::text as amount, r.form_team_id, r.existing_team_id,
+  r.id, r.source, r.pass_id, pt.title as pass_title,
+  (pt.amount * greatest(jsonb_array_length(r.people), 1))::text as amount, -- price per person x people on the form
+  r.form_team_id, r.existing_team_id,
   r.team_name, r.captain_email, r.people, r.lineup, r.utr, r.screenshot_url, r.form_email,
   r.submitted_at, r.updated_at, r.status, r.decided_by, r.decided_at, r.reason, r.notes, r.edited_after,
   r.team_id, r.order_id,
@@ -137,7 +139,8 @@ async function adminList(status) {
 // What a signed-in player sees: responses where they are captain, a member, or filled the form.
 async function mine(user) {
   const { rows } = await db.query(
-    `select r.id, r.pass_id, pt.title as pass_title, pt.amount::text as amount, r.team_name, r.status,
+    `select r.id, r.pass_id, pt.title as pass_title,
+            (pt.amount * greatest(jsonb_array_length(r.people), 1))::text as amount, r.team_name, r.status,
             r.reason, r.submitted_at, r.decided_at, r.team_id, r.form_team_id, r.utr
        from registrations r join pass_types pt on pt.id = r.pass_id
       where r.captain_email = $1 or r.form_email = $1 or r.people @> jsonb_build_array(jsonb_build_object('email', $1::text))
@@ -225,7 +228,7 @@ async function approve(actor, id) {
     await c.query(
       `insert into orders (id, user_id, email, pass_id, amount, status, txnid, payment_mode, paid_at, team_id, registration_id)
        values ($1, null, $2, $3, $4, 'paid', $5, 'UPI · form', now(), $6, $7)`,
-      [orderId, r.captain_email, r.pass_id, pass.amount, r.utr, teamId, r.id]);
+      [orderId, r.captain_email, r.pass_id, Number(pass.amount) * Math.max(people.length, 1), r.utr, teamId, r.id]); // per person
 
     // The form's line-up → entries (only where it fits; the rest stays for the planner).
     const notes = [];

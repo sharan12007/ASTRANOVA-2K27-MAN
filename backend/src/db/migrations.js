@@ -270,6 +270,36 @@ const MIGRATIONS = [
         create index if not exists arcade_scores_best_idx on arcade_scores (best desc, updated_at);`);
       await c.query(`update events set min_size = 2, max_size = 2 where id = 'capture-the-flag'`);
     }
+  },
+  {
+    version: 8,
+    name: 'six passes, prices per person: Workshop Pass and Tech + Non-Tech Pass; the workshop only in its own pass',
+    async run(c) {
+      // Prices are PER PERSON now (an approved form's order = price x people on the form).
+      const PASSES = [
+        ['tech', 'TECH PASS', 249, 1],
+        ['non-tech', 'NON-TECH PASS', 199, 2],
+        ['tech-non-tech', 'TECH + NON-TECH PASS', 349, 3],
+        ['workshop', 'WORKSHOP PASS', 149, 4],
+        ['hackathon', 'HACKATHON PASS', 249, 5],
+        ['flagship', 'FLAGSHIP PASS', 200, 6]
+      ];
+      for (const [id, title, amount, sort] of PASSES) {
+        await c.query(
+          `insert into pass_types (id, title, amount, active, sort_order) values ($1, $2, $3, true, $4)
+           on conflict (id) do update set title = excluded.title, amount = excluded.amount, active = true,
+             sort_order = excluded.sort_order`, [id, title, amount, sort]);
+      }
+      // The workshop is in the Workshop Pass only (not in Non-Tech, Tech or Tech + Non-Tech).
+      await c.query(`delete from pass_events where event_id = 'workshop'`);
+      await c.query(`insert into pass_events (pass_id, event_id) values ('workshop', 'workshop') on conflict do nothing`);
+      // Tech + Non-Tech = every event of both passes.
+      await c.query(`delete from pass_events where pass_id = 'tech-non-tech'`);
+      await c.query(
+        `insert into pass_events (pass_id, event_id)
+         select distinct 'tech-non-tech', event_id from pass_events where pass_id in ('tech', 'non-tech')
+         on conflict do nothing`);
+    }
   }
 
 ];
