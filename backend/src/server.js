@@ -4,6 +4,9 @@ const app = require('./app');
 const env = require('./config/env');
 const db = require('./db');
 
+if (require('./services/stress.service').on()) {
+  console.warn('[startup] STRESS TEST LOGIN IS ON (STRESS_TEST_SECRET is set). Use this only in the test environment, never on the live site.');
+}
 if (!env.formSecret()) console.warn('[startup] missing environment variable: FORM_SECRET. The Google Sheet cannot send registrations until it is set.');
 
 // Create the database tables now (safe to repeat). Requests also do this if it failed here.

@@ -51,5 +51,12 @@ module.exports = {
   supabaseUrl: () => trimSlash(read('SUPABASE_URL') || DEFAULT_SUPABASE_URL),
   supabaseKey: () => read('SUPABASE_PUBLISHABLE_KEY') || DEFAULT_SUPABASE_KEY,
 
-  adminEmails: () => read('ADMIN_EMAILS').split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
+  adminEmails: () => {
+    const list = read('ADMIN_EMAILS').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+    // stress test (test environment only): the k6 admin user
+    if (require('../services/stress.service').on()) list.push(require('../services/stress.service').ADMIN_EMAIL);
+    return list;
+  },
+  // database connections per service (Railway Postgres allows about 100 in all)
+  dbPoolMax: () => Math.min(50, Math.max(2, Number(read('DB_POOL_MAX')) || 20))
 };

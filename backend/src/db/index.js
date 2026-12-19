@@ -29,7 +29,7 @@ function getPool() {
     }
     pool = new Pool({
       connectionString: env.databaseUrl(),
-      max: 5,
+      max: env.dbPoolMax(),
       connectionTimeoutMillis: 10000,
       ssl: env.databaseSsl() ? { rejectUnauthorized: false } : undefined
     });
