@@ -75,6 +75,23 @@
       <div class="rows" id="payList"><p class="hint">LOADING…</p></div>
     </div>
 
+    <div class="box" id="etBox">
+      <p class="kicker">// TEAMS PER EVENT · PAYMENT VERIFIED</p>
+      <p class="hint">Only teams whose payment an admin has APPROVED. A pass puts the team in every event of that pass:
+        an approved Tech Pass lists the team under all tech events, and the same for Non-Tech and Flagship.
+        The Google Sheet gets the same lists, one tab per event, every 10 minutes. Hackathon is not here yet.</p>
+      <div class="row" style="margin:0 0 12px">
+        <select id="etEvent" style="flex:1 1 260px" aria-label="Event"></select>
+        <input id="etSearch" type="search" placeholder="Search team name, Team ID, captain or mobile" style="flex:2 1 260px">
+        <button class="pbtn" type="button" id="etCsv">⬇ THIS LIST (CSV)</button>
+      </div>
+      <p class="hint" id="etInfo"></p>
+      <div class="scroll"><table class="list">
+        <thead><tr><th>#</th><th>TEAM</th><th>CAPTAIN</th><th>MOBILE</th><th>EMAIL</th><th>PASS</th><th>VERIFIED</th></tr></thead>
+        <tbody id="etRows"><tr><td colspan="7" class="hint">LOADING…</td></tr></tbody>
+      </table></div>
+    </div>
+
     <div class="box" id="hkBox">
       <p class="kicker">// HACKATHON · ROUND 1 (ONLINE)</p>
       <p class="hint" id="hkInfo"></p>
@@ -181,7 +198,7 @@
     $('csvEvent').innerHTML = EVENTS.map(e => `<option value="${esc(e.id)}">${esc(e.title)}</option>`).join('');
     renderOverview(ov.data);
     show('vMain');
-    await Promise.all([loadPay(), loadStaff(), loadTeams(), loadHack()]);
+    await Promise.all([loadPay(), loadEventTeams(), loadStaff(), loadTeams(), loadHack()]);
   }
 
   /* ---------------- Payments (Google Form registrations) ---------------- */
@@ -263,7 +280,59 @@
     msg($('payMsg'), path === 'approve'
       ? `✓ APPROVED · TEAM ${r.data.team_id}${r.data.new_team ? ' (NEW, QR READY)' : ' (PASS ADDED)'}${r.data.notes && r.data.notes.length ? ' · ⚠ ' + r.data.notes.join(' · ') : ''}`
       : path === 'reject' ? '✓ REJECTED' : '✓ BACK TO PENDING', 'ok');
-    loadPay(); loadTeams();
+    loadPay(); loadTeams(); if (path === 'approve') loadEventTeams();
+  };
+
+  /* ---------------- Teams per event (payment verified) ---------------- */
+  let ET = [];
+  const etList = () => ET.find(l => l.id === $('etEvent').value) || ET[0] || { teams: [] };
+  const etShown = () => {
+    const q = $('etSearch').value.trim().toLowerCase();
+    const l = etList();
+    return !q ? l.teams : l.teams.filter(t => [t.team_name, t.form_team_id, t.team_id, t.bought_by, t.phone, t.email]
+      .some(v => String(v || '').toLowerCase().includes(q)));
+  };
+
+  function renderEventTeams() {
+    const l = etList(), list = etShown();
+    $('etInfo').textContent = l.title ? `${l.title} · ${l.teams.length} TEAM${l.teams.length === 1 ? '' : 'S'} (${l.pass_titles.join(' + ')})` + (list.length !== l.teams.length ? ` · ${list.length} MATCH` : '') : '';
+    $('etRows').innerHTML = list.length ? list.map((t, i) => `<tr>
+      <td>${i + 1}</td>
+      <td><b>${esc(t.team_name)}</b><br><span class="hint">${esc(t.form_team_id ? t.form_team_id + ' · ' : '')}${esc(t.team_id)}</span></td>
+      <td>${esc(t.bought_by || '—')}</td>
+      <td>${t.phone ? `<a href="tel:${esc(t.phone)}">${esc(t.phone)}</a>` : '—'}</td>
+      <td class="hint">${esc(t.email)}</td>
+      <td>${esc(t.pass_title)}</td>
+      <td class="hint">${esc(t.verified_by || '')}<br>${esc(t.verified_at ? dateTime(t.verified_at) : '')}</td></tr>`).join('')
+      : `<tr><td colspan="7" class="hint">${l.teams.length ? 'NO TEAM MATCHES THAT SEARCH.' : 'NO VERIFIED TEAMS FOR THIS EVENT YET.'}</td></tr>`;
+  }
+
+  async function loadEventTeams() {
+    const r = await Api.call('/api/admin/event-teams');
+    if (!r.ok) { $('etRows').innerHTML = `<tr><td colspan="7" class="msg err">${esc(upper(r.data.error))}</td></tr>`; return; }
+    const keep = $('etEvent').value;
+    ET = r.data.lists;
+    const groups = [];
+    ET.forEach(l => { const g = l.pass_titles.join(' + '); let x = groups.find(y => y.g === g); if (!x) groups.push(x = { g, ls: [] }); x.ls.push(l); });
+    $('etEvent').innerHTML = groups.map(x => `<optgroup label="${esc(x.g)}">${x.ls.map(l =>
+      `<option value="${esc(l.id)}">${esc(l.title)} · ${l.teams.length}</option>`).join('')}</optgroup>`).join('');
+    if (ET.some(l => l.id === keep)) $('etEvent').value = keep;
+    renderEventTeams();
+  }
+
+  $('etEvent').onchange = renderEventTeams;
+  $('etSearch').oninput = renderEventTeams;
+  $('etCsv').onclick = () => {
+    const l = etList();
+    const cell = v => { const s = v == null ? '' : String(v); const safe = /^[=+\-@]/.test(s) ? "'" + s : s; return /[",\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe; };
+    const head = ['event', 'sheet_team_id', 'team', 'captain', 'mobile', 'email', 'pass', 'verified_by', 'verified_on', 'site_team_id'];
+    const lines = [head.join(',')].concat(etShown().map(t => [l.title, t.form_team_id, t.team_name, t.bought_by, t.phone, t.email,
+      t.pass_title, t.verified_by, t.verified_at ? dateTime(t.verified_at) : '', t.team_id].map(cell).join(',')));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'astranova-verified-' + String(l.id || 'event').replace(/[^a-z0-9-]+/gi, '-') + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
 
   /* ---------------- Hackathon Round 1 ---------------- */

@@ -8,6 +8,7 @@
    DELETE /api/admin/staff/:email
    GET    /api/admin/teams            every team, captain contact, planner progress
    GET    /api/admin/export.csv?event_id=   team lists per event (for the desk)
+   GET    /api/admin/event-teams            payment-verified teams for every event (a pass puts a team in all its events)
    GET    /api/admin/hackathon              Hackathon Round 1: switches, counts, submissions
    POST   /api/admin/hackathon              { action: submit_mode|statements_mode|sync|publish, value }
    ================================================================== */
@@ -16,6 +17,7 @@ const staffSvc = require('../services/staff.service');
 const teams = require('../services/teams.service');
 const { HttpError } = require('../utils/errors');
 const hackathon = require('../services/hackathon.service');
+const eventTeams = require('../services/eventteams.service');
 
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 
@@ -114,6 +116,12 @@ const exportCsv = wrap(async (req, res) => {
   res.send('\ufeff' + lines.join('\r\n'));
 });
 
+const eventTeamLists = wrap(async (req, res) => {
+  await staffSvc.requireAdmin(req);
+  res.set('Cache-Control', 'no-store');
+  res.json(await eventTeams.lists());
+});
+
 const hackathonView = wrap(async (req, res) => {
   await staffSvc.requireAdmin(req);
   res.set('Cache-Control', 'no-store');
@@ -131,4 +139,4 @@ const hackathonAct = wrap(async (req, res) => {
   res.json(await hackathon.summary());
 });
 
-module.exports = { overview, listStaff, saveStaff, deleteStaff, teamList, exportCsv, hackathonView, hackathonAct };
+module.exports = { overview, listStaff, saveStaff, deleteStaff, teamList, exportCsv, eventTeamLists, hackathonView, hackathonAct };

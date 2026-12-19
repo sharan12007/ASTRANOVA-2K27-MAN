@@ -15,6 +15,7 @@ router.get('/health', (req, res) => res.json({ ok: true }));
 router.get('/passes', passes.list);
 router.post('/forms/submission', regs.submission);   // Apps Script, X-Form-Secret
 router.get('/forms/decisions', regs.decisions);      // Apps Script, X-Form-Secret
+router.get('/forms/event-teams', regs.eventTeamLists); // Apps Script, X-Form-Secret: per-event tabs
 router.get('/me/registrations', regs.mine);
 
 // Arcade (home page game): leaderboard for registered players
@@ -52,6 +53,7 @@ router.post('/admin/staff', admin.saveStaff);
 router.delete('/admin/staff/:email', admin.deleteStaff);
 router.get('/admin/teams', admin.teamList);
 router.get('/admin/export.csv', admin.exportCsv);
+router.get('/admin/event-teams', admin.eventTeamLists);
 router.get('/admin/hackathon', admin.hackathonView);
 router.post('/admin/hackathon', admin.hackathonAct);
 router.get('/admin/registrations', regs.adminList);

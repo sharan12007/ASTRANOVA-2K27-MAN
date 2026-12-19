@@ -20,7 +20,11 @@
  *     as a PENDING registration; the "Site sync" column says SENT or the error;
  *   - an admin approves or rejects it on astranova2k27.com/admin.html;
  *   - every 10 minutes pullDecisions writes the decision back here:
- *     Payment status (Verified / Rejected), Verified by, Verified on, Site sync (site team id).
+ *     Payment status (Verified / Rejected), Verified by, Verified on, Site sync (site team id);
+ *   - right after that, syncEventTabs rewrites one tab per event ("EV · PAPER PRESENTATION" …)
+ *     with every payment-verified team: an approved Tech Pass puts the team in every tech
+ *     event, the same for Non-Tech and Flagship (Hackathon is left out for now).
+ *     These tabs are rewritten each time: do not type in them. The four form tabs stay as they are.
  *  The website is where payments are approved. Do not change Payment status by hand any more.
  * ==================================================================
  */
@@ -174,5 +178,54 @@ function pullDecisions() {
     set('Verified by', d.decided_by || '');
     set('Verified on', d.decided_at ? new Date(d.decided_at) : '');
     set(SITE_COL, d.status === 'approved' ? 'APPROVED · site team ' + d.team_id : 'REJECTED · ' + (d.reason || ''));
+  });
+  syncEventTabs();
+}
+
+/* ---------------- per-event tabs (payment-verified teams) ---------------- */
+
+const EV_PREFIX = 'EV · ';
+const EV_HEAD = ['#', 'Team ID', 'Team name', 'Captain', 'Mobile', 'Email', 'Pass',
+                 'Verified by', 'Verified on', 'Site team ID'];
+// Text the sheet would read as a formula or a number (=…, +91…) is kept as text.
+const asText_ = function (v) { const s = String(v == null ? '' : v); return /^[=+\-@]/.test(s) ? "'" + s : s; };
+
+// Runs after pullDecisions (every 10 minutes). Can also be run by hand.
+function syncEventTabs() {
+  const cfg = siteConfig_();
+  const res = UrlFetchApp.fetch(cfg.url + '/api/forms/event-teams', {
+    headers: { 'X-Form-Secret': cfg.secret }, muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) throw new Error('site answered ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200));
+  const data = JSON.parse(res.getContentText());
+  const ss = getSpreadsheet_();
+  const stamp = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd-MMM HH:mm');
+  const wanted = {};
+
+  (data.lists || []).forEach(function (l) {
+    const name = (EV_PREFIX + l.title).replace(/[:\\\/?*\[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 95);
+    wanted[name] = true;
+    const sh = ss.getSheetByName(name) || ss.insertSheet(name, ss.getSheets().length);
+    const rows = (l.teams || []).map(function (t, i) {
+      return [i + 1, t.form_team_id || '', t.team_name, t.bought_by, t.phone, t.email, t.pass_title,
+              t.verified_by, t.verified_at ? new Date(t.verified_at) : '', t.team_id]
+        .map(function (v) { return typeof v === 'string' ? asText_(v) : v; });
+    });
+    sh.clear();
+    sh.getRange(1, 1, 1, EV_HEAD.length).setValues([EV_HEAD]).setFontWeight('bold').setBackground('#d9ead3');
+    if (rows.length) {
+      sh.getRange(2, 5, rows.length, 1).setNumberFormat('@'); // mobile numbers stay as typed
+      sh.getRange(2, 1, rows.length, EV_HEAD.length).setValues(rows);
+      sh.getRange(2, 9, rows.length, 1).setNumberFormat('dd-MMM-yyyy HH:mm');
+    }
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1).setNote(l.title + ' · ' + rows.length + ' verified team(s) · ' + (l.pass_titles || []).join(' + ')
+      + '\nUpdated from the website ' + stamp + '. Rewritten every 10 minutes: do not type here.');
+    sh.setTabColor('#0b8043');
+  });
+
+  // An event no longer on the site (e.g. the Flagship placeholder once its event is decided): remove its old tab.
+  ss.getSheets().forEach(function (sh) {
+    if (sh.getName().indexOf(EV_PREFIX) === 0 && !wanted[sh.getName()] && ss.getSheets().length > 1) ss.deleteSheet(sh);
   });
 }

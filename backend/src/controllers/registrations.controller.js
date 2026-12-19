@@ -3,6 +3,7 @@
    From the sheet's Apps Script (header X-Form-Secret: FORM_SECRET):
      POST /api/forms/submission        one form response → pending registration
      GET  /api/forms/decisions         approved / rejected ones, for the sheet's status column
+     GET  /api/forms/event-teams       payment-verified teams per event, for the sheet's per-event tabs
    Signed-in player:
      GET  /api/me/registrations        my forms and their status
    Admins (ADMIN_EMAILS or staff role 'admin'):
@@ -15,6 +16,7 @@ const env = require('../config/env');
 const auth = require('../services/auth.service');
 const staffSvc = require('../services/staff.service');
 const regs = require('../services/registrations.service');
+const eventTeams = require('../services/eventteams.service');
 const { HttpError } = require('../utils/errors');
 const { REG_ID_RE } = require('../utils/ids');
 
@@ -36,6 +38,12 @@ const decisions = wrap(async (req, res) => {
   regs.checkSecret(req, env.formSecret());
   res.set('Cache-Control', 'no-store');
   res.json({ ok: true, decisions: await regs.decisions() });
+});
+
+const eventTeamLists = wrap(async (req, res) => {
+  regs.checkSecret(req, env.formSecret());
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, ...(await eventTeams.lists()) });
 });
 
 const mine = wrap(async (req, res) => {
@@ -75,4 +83,4 @@ const reopen = wrap(async (req, res) => {
   res.json({ ok: true, ...out });
 });
 
-module.exports = { submission, decisions, mine, adminList, approve, reject, reopen };
+module.exports = { submission, decisions, eventTeamLists, mine, adminList, approve, reject, reopen };
