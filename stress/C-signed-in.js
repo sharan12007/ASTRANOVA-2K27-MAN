@@ -2,14 +2,15 @@
      k6 run -e API=... -e STRESS_KEY=... -e USERS=5000 C-signed-in.js */
 import exec from 'k6/execution';
 import { check, sleep } from 'k6';
-import { http, API, USERS, stages, thresholds, as, json, pause, need } from './common.js';
+import { http, API, USERS, stages, rulesFor, as, json, pause, need } from './common.js';
+import { report } from './report.js';
 
 export const options = {
   scenarios: {
     players: { executor: 'ramping-vus', exec: 'player', stages: stages(USERS) },
     scanners: { executor: 'constant-vus', exec: 'scanner', vus: Number(__ENV.SCANNERS || 20), duration: __ENV.SCAN_FOR || '20m' }
   },
-  thresholds
+  thresholds: rulesFor(['me/registrations', 'me/teams', 'me/invites', 'teams/:id (QR)', 'scan/lookup'])
 };
 
 export function setup() {
@@ -43,3 +44,5 @@ export function scanner(data) {
   sleep(pause(2, 4));
 }
 export default player;
+
+export function handleSummary(data) { return report(data, 'C-signed-in'); }

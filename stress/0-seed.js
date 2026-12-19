@@ -7,10 +7,11 @@
 import exec from 'k6/execution';
 import { check } from 'k6';
 import { http, API, FORM_SECRET, TEAMS, as, json, need } from './common.js';
+import { report } from './report.js';
 
 export const options = {
-  scenarios: { seed: { executor: 'shared-iterations', vus: 10, iterations: TEAMS, maxDuration: '60m' } },
-  thresholds: { checks: ['rate>0.99'] }
+  scenarios: { seed: { executor: 'shared-iterations', vus: Math.min(10, TEAMS), iterations: TEAMS, maxDuration: '60m' } },
+  thresholds: { checks: ['rate>0.99'], 'http_req_duration{name:forms/submission}': ['p(95)<60000'], 'http_req_duration{name:admin/approve}': ['p(95)<60000'] }
 };
 
 export function setup() {
@@ -47,3 +48,5 @@ export default function () {
       utr: 'STRESSTP' + k, lineup: { 'Paper Presentation': ['Captain', 'Member 2'], 'Comic Code': ['Captain', 'Member 2', 'Member 3'] } });
   }
 }
+
+export function handleSummary(data) { return report(data, '0-seed'); }

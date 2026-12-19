@@ -143,3 +143,11 @@ While it runs, watch **Railway → test project → each service → Metrics** (
 3. **Settings → Networking → Generate Domain**, port **5665**. Open it while the test runs to see the live dashboard. After the test, the same address shows the HTML reports.
 4. The full summary is in **Deployments → View logs**.
 5. **Every deploy runs the tests again.** When you're done, set `SCRIPTS` = `none` (or delete the service), then run `cleanup.sql`.
+
+## Where to see the results (Railway)
+
+Open the k6 service's address (Settings → Networking → Generate Domain, port 5665).
+- While a test runs: the **live k6 dashboard** (real charts, updates every 5 s).
+- Between and after tests: the **Stress test reports** page: PASSED / FAILED / ERROR for each test,
+  with RESULT (numbers per request), CHARTS (the saved k6 dashboard) and LOG. Refresh the page when a test ends.
+- If a test breaks, the error message is shown on that page. No need to open Deploy Logs.

@@ -3,7 +3,8 @@
      k6 run -e API=... -e FORM_SECRET=... -e RATE=20 E-forms.js */
 import exec from 'k6/execution';
 import { check } from 'k6';
-import { http, API, FORM_SECRET, thresholds, need } from './common.js';
+import { http, API, FORM_SECRET, rulesFor, need } from './common.js';
+import { report } from './report.js';
 
 const RATE = Number(__ENV.RATE || 20);
 export const options = {
@@ -14,7 +15,7 @@ export const options = {
       stages: [{ duration: __ENV.RAMP || '5m', target: RATE }, { duration: __ENV.HOLD || '10m', target: RATE }, { duration: '1m', target: 0 }]
     }
   },
-  thresholds
+  thresholds: rulesFor(['forms/submission'])
 };
 export function setup() { need(['API', 'FORM_SECRET']); return { run: Date.now().toString(36).toUpperCase() }; }
 
@@ -37,3 +38,5 @@ export function formResponse(data) {
   check(r, { 'form saved': x => x.status === 200 });
 }
 export default formResponse;
+
+export function handleSummary(data) { return report(data, 'E-forms'); }

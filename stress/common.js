@@ -44,4 +44,11 @@ export const thresholds = {
   http_req_duration: [`p(95)<${Number(__ENV.P95 || 1000)}`]
 };
 
+// The pass rules, plus one line per request name so the report shows each request on its own.
+export function rulesFor(names, extra) {
+  const t = { ...thresholds };
+  names.forEach(n => { t[`http_req_duration{name:${n}}`] = [`p(95)<${Number(__ENV.P95 || 1000)}`]; });
+  return { ...t, ...(extra || {}) };
+}
+
 export { http };

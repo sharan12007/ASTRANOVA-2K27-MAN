@@ -3,11 +3,12 @@
      k6 run -e HACK=... -e STRESS_KEY=... -e USERS=5000 D-hackathon.js */
 import exec from 'k6/execution';
 import { check, sleep } from 'k6';
-import { http, HACK, USERS, stages, thresholds, as, json, pause, need } from './common.js';
+import { http, HACK, USERS, stages, rulesFor, as, json, pause, need } from './common.js';
+import { report } from './report.js';
 
 export const options = {
   scenarios: { teams: { executor: 'ramping-vus', exec: 'hacker', stages: stages(USERS) } },
-  thresholds: { ...thresholds, 'http_req_duration{name:hack/submission}': [`p(95)<${Number(__ENV.P95_SUBMIT || 2000)}`] }
+  thresholds: rulesFor(['hack/round', 'hack/me'], { 'http_req_duration{name:hack/submission}': [`p(95)<${Number(__ENV.P95_SUBMIT || 2000)}`] })
 };
 
 export function setup() {
@@ -42,3 +43,5 @@ export function hacker(data) {
   }
 }
 export default hacker;
+
+export function handleSummary(data) { return report(data, 'D-hackathon'); }
