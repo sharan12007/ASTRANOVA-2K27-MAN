@@ -80,8 +80,9 @@ function applyPrice_(form, pass) {
   })[0];
   const made = !q;
   if (made) {
-    q = form.addMultipleChoiceItem().setTitle(TEAM_SIZE_Q);
-    form.moveItem(q, pay.getIndex() + 1);
+    const added = form.addMultipleChoiceItem().setTitle(TEAM_SIZE_Q);
+    form.moveItem(added.getIndex(), pay.getIndex() + 1); // to the top of PAYMENT
+    q = form.getItemById(added.getId());
   }
   q.asMultipleChoiceItem()
     .setRequired(true)
