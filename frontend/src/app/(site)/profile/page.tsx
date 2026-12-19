@@ -6,7 +6,7 @@ import '@/styles/profile.css';
 export const metadata = pageMetadata({
   title: 'Player Profile · Astranova 2K27',
   description: 'Sign in with Google and complete your Astranova 2K27 player profile.',
-  path: '/profile.html',
+  path: '/profile',
   noindex: true,
 });
 

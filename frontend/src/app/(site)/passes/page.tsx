@@ -11,7 +11,7 @@ export const metadata = pageMetadata({
   title: 'Passes · Astranova 2K27',
   description:
     'Astranova 2K27 passes: Tech, Non-Tech, Hackathon and Flagship. Pick a pass, pay by UPI and register your team with the Google Form.',
-  path: '/passes.html',
+  path: '/passes',
 });
 
 const STEPS: [string, string][] = [
@@ -100,7 +100,7 @@ export default function PassesPage() {
               QR.
             </li>
             <li>
-              Questions? <a href="/contact.html">Contact us</a>.
+              Questions? <a href="/contact">Contact us</a>.
             </li>
           </ul>
         </div>

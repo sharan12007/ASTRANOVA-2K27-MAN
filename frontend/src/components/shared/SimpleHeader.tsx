@@ -9,16 +9,16 @@ export function SimpleHeader({ current }: { current: Current }) {
       </a>
       <nav>
         <a href="/">HOME</a>
-        <a href="/about.html" aria-current={current === 'about' ? 'page' : undefined}>
+        <a href="/about" aria-current={current === 'about' ? 'page' : undefined}>
           ABOUT
         </a>
         <a href="/#events">EVENTS</a>
-        <a href="/passes.html" aria-current={current === 'passes' ? 'page' : undefined}>
+        <a href="/passes" aria-current={current === 'passes' ? 'page' : undefined}>
           PASSES
         </a>
-        <a href="/committee.html">CREW</a>
-        <a href="/profile.html">PROFILE</a>
-        <a href="/contact.html" aria-current={current === 'contact' ? 'page' : undefined}>
+        <a href="/committee">CREW</a>
+        <a href="/profile">PROFILE</a>
+        <a href="/contact" aria-current={current === 'contact' ? 'page' : undefined}>
           CONTACT
         </a>
         <a href="/privacy-policy/" aria-current={current === 'privacy' ? 'page' : undefined}>

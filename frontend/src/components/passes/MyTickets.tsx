@@ -87,7 +87,7 @@ export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
                   </li>
                 ))}
             </ul>
-            <a className="pbtn mint" href={'/team.html?team_id=' + encodeURIComponent(v.team.id)}>
+            <a className="pbtn mint" href={'/team?team_id=' + encodeURIComponent(v.team.id)}>
               ▶ OPEN TEAM PAGE
             </a>
           </div>

@@ -23,7 +23,7 @@ export function CrewTree() {
                         role="img"
                         tabIndex={0}
                         key={i}
-                        aria-label={`${m.role} ID card. Name ${m.name}, ${m.dept}, ${m.year}. Press Enter to flip.`}
+                        aria-label={`${m.role} ID card. Name ${m.name}, ${m.year}. Press Enter to flip.`}
                       />
                     );
                   })}

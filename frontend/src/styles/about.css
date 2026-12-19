@@ -32,8 +32,9 @@ p{margin:0 0 14px}
 
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .stat{background:var(--panel);border:3px solid var(--line);padding:18px 14px;text-align:center}
-.stat b{display:block;font:clamp(18px,3.2vw,26px) var(--px);color:var(--mint);margin-bottom:10px}
-.stat span{font:9px var(--px);letter-spacing:.1em;color:var(--silver2)}
+.stat b{display:block;font:clamp(11px,1.5vw,14px)/1.5 var(--px);color:var(--mint);margin:10px 0 8px}
+.stat span{font:9px var(--px);letter-spacing:.1em;color:var(--silver3)}
+.stat small{display:block;font-size:14px;line-height:1.35;color:var(--silver2)}
 
 .box{background:rgba(12,22,25,.94);border:3px solid var(--line);box-shadow:8px 8px 0 var(--mint4);padding:28px clamp(18px,4vw,34px)}
 
@@ -47,11 +48,16 @@ p{margin:0 0 14px}
 .pres p{color:var(--silver2)}
 
 /* tracks */
-.tracks{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+/* five tracks: TECH and NON-TECH (long lists) share the first row, the other three the second */
+.tracks{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.track{grid-column:span 2}
+.track.t-tech,.track.t-non{grid-column:span 3}
+
 .track{background:var(--panel);border:3px solid var(--line);padding:20px}
 .track h3{font:11px var(--px);letter-spacing:.1em;color:var(--mint);margin:0 0 12px}
 .track p{color:var(--silver2);font-size:15px}
 .track ul{list-style:none;padding:0;margin:0;font:20px/1.4 var(--vt)}
+.track li{break-inside:avoid}
 .track li::before{content:"▸ ";color:var(--mint)}
 
 /* days */
@@ -72,6 +78,8 @@ footer{border-top:3px solid var(--line);text-align:center;padding:26px 20px;font
 @media (max-width:760px){
   .stats{grid-template-columns:repeat(2,1fr)}
   .tracks,.days{grid-template-columns:1fr}
+  .track,.track.t-tech,.track.t-non{grid-column:auto}
+
   .pres{grid-template-columns:1fr;justify-items:start}
 }
 

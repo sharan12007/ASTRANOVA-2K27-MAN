@@ -1,8 +1,55 @@
 /**
  * Arcade: the Astro Dodge mini game.
- * Ported from the original site's inline script; behaviour is unchanged.
+ * Anyone can play; the best score is kept on the device. A signed-in player who is registered for
+ * any event also gets the shared leaderboard: their best runs are sent to the backend and they can
+ * see where they stand among all registered players.
  */
 import { $ } from '../shared/dom';
+import { getConfig } from '@/lib/config';
+
+/** Leaderboard panel next to the cabinet. */
+function createBoard(fmt){
+  const rowsEl = $('#lbRows'), note = $('#lbNote'), title = $('#lbTitle');
+  let registered = false, busy = false, auth = null;
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
+  async function call(path, body){
+    const s = auth && (await auth.getClient()?.auth.getSession())?.data.session;
+    if (!s) return null;
+    const res = await fetch(getConfig().apiBase + path, {
+      method: body ? 'POST' : 'GET',
+      headers: Object.assign({ Authorization: 'Bearer ' + s.access_token }, body ? { 'Content-Type': 'application/json' } : {}),
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'request failed');
+    return data;
+  }
+  function show(d){
+    registered = !!(d && d.registered);
+    rowsEl.hidden = !registered; note.hidden = registered;
+    if (!registered){ title.textContent = 'YOUR BEST'; return; }
+    title.textContent = d.me ? `YOU · RANK #${d.me.rank} OF ${d.players}` : 'YOU · NOT RANKED YET';
+    if (d.me) $('#lbYou').textContent = fmt(d.me.best);
+    rowsEl.innerHTML = '<div class="lb-cap"><span>LEADERBOARD · REGISTERED PLAYERS</span></div>' + (d.top.length
+      ? d.top.map(r => `<div${d.me && d.me.rank === r.rank ? ' class="me"' : ''}><span>${r.rank}. ${esc(r.name)}</span><span>${fmt(r.score)}</span></div>`).join('')
+      : '<div><span>NO SCORES YET. BE THE FIRST!</span><span></span></div>');
+  }
+  async function load(){
+    try { show(await call('/api/arcade/leaderboard')); }
+    catch(e){ show(null); }
+  }
+  async function send(score){
+    if (!registered || busy) return;
+    busy = true;
+    try { show(await call('/api/arcade/score', { score: Math.floor(score) })); }
+    catch(e){ /* the game goes on without the leaderboard */ }
+    finally { busy = false; }
+  }
+  const signedOut = () => { registered = false; show(null); };
+  // sign-in code loads after the page, so it never slows the first paint
+  import('@/lib/auth').then(m => { auth = m; m.onUserChange(u => u ? load() : signedOut()); }, () => {});
+  return { send, get registered(){ return registered; } };
+}
 
 /** @param {import('./types').HomeContext} ctx */
 export function initArcade(ctx) {
@@ -13,6 +60,7 @@ export function initArcade(ctx) {
     let best = 0; try { best = +localStorage.getItem('astra_best') || 0; } catch(e){}
     const fmt = n => String(Math.floor(n)).padStart(4, '0');
     elBest.textContent = fmt(best); if (best) $('#lbYou').textContent = fmt(best);
+    const board = createBoard(fmt);
     const SHIP = ['....s....','....s....','...sss...','...sms...','..sssss..','.ssmsmss.','sssssssss','s.s...s.s','..m...m..'];
     const ROCK = ['.sss.','sssss','ssdss','sssss','.sss.'];
     let st, keys = {}, held = {l:false, r:false}, dragX = null, running = false, over = false, last = 0, flash = 0, gemCount = 0;
@@ -38,6 +86,7 @@ export function initArcade(ctx) {
     function end(){
       running = false; over = true; btn.textContent = 'RETRY';
       for (let i = 0; i < 30; i++) st.parts.push({x:st.x, y:H - 16, vx:(Math.random() - .5) * 80, vy:(Math.random() - .9) * 80, l:1});
+      if (board.registered) board.send(st.score); // the server keeps only the player's best
       if (st.score > best){
         best = Math.floor(st.score); try { localStorage.setItem('astra_best', best); } catch(e){}
         elBest.textContent = fmt(best); $('#lbYou').textContent = fmt(best);
@@ -107,7 +156,9 @@ export function initArcade(ctx) {
       if (Math.floor(performance.now() / 500) % 2) text('INSERT COIN', 112);
       ctx.font = '6px "Press Start 2P", monospace'; ctx.fillStyle = '#5e6a6f'; ctx.textAlign = 'center'; ctx.fillText('AVOID ROCKS  GRAB STARS', W / 2, 150);
     }
-    (function idle(){ if (!running && !over && st.score === 0){ update(1 / 60, true); attract(); } requestAnimationFrame(idle); })();
+    let cabOnScreen = true;
+    new IntersectionObserver(([e]) => cabOnScreen = e.isIntersecting).observe(cab);
+    (function idle(){ if (cabOnScreen && !document.hidden && !running && !over && st.score === 0){ update(1 / 60, true); attract(); } requestAnimationFrame(idle); })();
 
     btn.addEventListener('click', () => over ? start() : toggle());
     addEventListener('keydown', e => {

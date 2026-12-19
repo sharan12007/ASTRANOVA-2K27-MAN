@@ -285,7 +285,7 @@ export function ProfileApp() {
           </div>
         </form>
         <p style={{ margin: '22px 0 0' }}>
-          <a className="pbtn wide" href="/passes.html">
+          <a className="pbtn wide" href="/passes">
             ▶ GET YOUR PASS / MY TEAMS
           </a>
         </p>

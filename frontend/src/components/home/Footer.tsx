@@ -1,7 +1,7 @@
 import { Emblem } from '../shared/SymbolDefs';
 import { FooterBackground } from './FooterBackground';
 import { mailAnchor } from '@/lib/mail';
-import { QUERIES_EMAIL } from '@/content/contact';
+import { COORDINATORS, QUERIES_EMAIL, telHref } from '@/content/contact';
 
 /** Footer with the big ASTRANOVA word, navigation and contact. */
 export function Footer() {
@@ -21,30 +21,30 @@ export function Footer() {
               </span>
             </a>
             <p style={{ marginTop: '16px', maxWidth: '38ch' }}>
-              A two‑day student technical symposium at Coimbatore Institute of Technology, Coimbatore.{' '}
+              A two‑day IT technical symposium at Coimbatore Institute of Technology, Coimbatore.{' '}
               <span className="nowrap">8–9 January 2027.</span>
             </p>
           </div>
           <div>
             <h5>NAVIGATE</h5>
             <a href="#events">Events</a>
-            <a href="/committee.html">Committee</a>
+            <a href="/committee">Committee</a>
             <a href="#arcade">Arcade</a>
             <a href="#schedule">Schedule</a>
             <a href="#faq">FAQ</a>
-            <a href="/contact.html">Contact us</a>
+            <a href="/contact">Contact us</a>
             <a href="/privacy-policy/">Privacy Policy</a>
           </div>
           <div>
             <h5>CONTACT</h5>
-            <p>
-              Student Coordinator
-              <br />
-              +91 00000 00000
-            </p>
+            <p className="foot-coord">Student Coordinators</p>
+            {COORDINATORS.map((c) => (
+              <a key={c.phone} href={telHref(c.phone)}>
+                {c.name} · {c.phone}
+              </a>
+            ))}
             <a {...mailAnchor(QUERIES_EMAIL, 'ASTRANOVA 2K27 query')}>{QUERIES_EMAIL}</a>
             <a href="#">Instagram</a>
-            <a href="#">LinkedIn</a>
           </div>
         </div>
         <div className="copy">

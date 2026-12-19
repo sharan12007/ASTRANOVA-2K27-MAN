@@ -74,7 +74,7 @@ export const SCHEDULE: ScheduleDay[] = [
         n(
           '10:00-11:15 AM',
           'COMPETITIVE PROGRAMMING · ROUND 1',
-          'HackerRank, 75 minutes. Top performers go to Round 2 on Day 02.',
+          'HackerRank Desktop app, 75 minutes. Top performers go to Round 2 on Day 02.',
           'competitive-programming',
         ),
         n('10:00-10:55 AM', 'CRAZIEST WEBSITE WINS · ROUND 1', 'Chaos Build.', 'craziest-website-wins'),

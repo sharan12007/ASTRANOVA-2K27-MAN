@@ -1,32 +1,29 @@
-/** 8x8 pixel icons used on event cards. `s` = silver, `m` = mint, `.` = empty. */
+/** 14x14 pixel icons used on event cards. `s` = silver, `m` = mint, `.` = empty. */
 export type IconName = keyof typeof ICONS;
 
 export const ICONS = {
-  code:['........','.m....m.','m..s...m','m..s...m','m...s..m','m...s..m','.m....m.','........'],
-  chip:['.s.s.s..','ssssssss','.smmmms.','ssm..mss','.sm..ms.','ssmmmmss','ssssssss','.s.s.s..'],
-  bot: ['...m....','..sss...','.s.m.ms.','.ssssss.','..s..s..','.ssssss.','.s....s.','ss....ss'],
-  doc: ['.sssss..','.s...ss.','.s.mm.s.','.s....s.','.s.mmms.','.s....s.','.s.mm.s.','.ssssss.'],
-  bolt:['....mm..','...mm...','..mm....','.mmmmmm.','....mm..','...mm...','..mm....','.m......'],
-  q:   ['..ssss..','.s....s.','......s.','....ms..','...m....','...m....','........','...m....'],
-  pad: ['........','.ssssss.','s.m..s.s','smmm..ss','s.m.s.ss','ssssssss','.s....s.','........'],
-  star:['...m....','...m....','..mmm...','mmmmmmm.','..mmm...','...m....','...m....','........'],
-  map: ['ssssssss','s.m....s','s..m...s','s...mm.s','s.....ms','s.mm...s','s...mm.s','ssssssss'],
-  pen: ['......ss','.....sms','....sms.','...sms..','..sms...','.sms....','mm......','m.......'],
-  brain:['..ssss..','.s.m..s.','s.mmm..s','s..m.m.s','s.m.mm.s','.s..m.s.','..s..s..','...ss...'],
-  cloud:['........','...sss..','..s...s.','.ss...ss','s......s','s..mm..s','.ssssss.','........'],
-  web: ['ssssssss','s.m.m..s','ssssssss','s......s','s.mm...s','s....m.s','s.mmm..s','ssssssss'],
-  mask:['........','.ssssss.','ssssssss','smmssmms','ssssssss','.ssssss.','..s..s..','........'],
-  car: ['........','..sss...','.s.m.s..','sssssssm','ssssssss','.mm..mm.','.mm..mm.','........'],
-  bomb:['.....m.m','....s.m.','..ssss..','.ssssss.','ssmsssss','ssssssss','.ssssss.','..ssss..'],
-  flag:['.s......','.smmmm..','.smmmmm.','.smmmm..','.s......','.s......','.s......','sss.....'],
-  book:['.sss.sss','s.m.s.ms','s.m.s..s','s.m.s.ms','s...s..s','s.mms.ms','.sss.sss','........'],
-  eye: ['........','..ssss..','.s....s.','s..mm..s','s..mm..s','.s....s.','..ssss..','........'],
-  cups:['........','...mm...','...mm...','..s..s..','..s..s..','.ss..ss.','.ss..ss.','........'],
-  smile:['..ssss..','.s....s.','s.m..m.s','s......s','s.m..m.s','s..mm..s','.s....s.','..ssss..'],
-  lock:['..ssss..','.s....s.','.s....s.','ssssssss','sssmmsss','sssmmsss','ssssssss','........'],
-  board:['ssssssss','m......m','s.s..s.s','s..mm..s','s..mm..s','s.s..s.s','m......m','ssssssss'],
-  ball:['..ssss..','.s.mm.s.','s.mmmm.s','sm.mm.ms','s......s','sm....ms','.s.mm.s.','..ssss..']
+  code:['..............','..........s...','....m.....s...','...mm....s..m.','..mm.....s..mm','.mm.....s....m','mm......s....m','.mm....s....mm','..mm...s...mm.','...mm.s...mm..','....m.s...m...','......s.......','.....s........','..............'],
+  bolt:['.........mmm..','........mmm...','.......mmm....','......mmm.....','.....mmm......','....mmmmmmmm..','...mmmmmmmm...','........mmm...','.......mmm....','......mmm.....','.....mmm......','....mm........','...m..........','..............'],
+  doc:['..............','..sssssss.....','..ss....ss....','..ss....s.s...','..ss....ssss..','..ss......ss..','..ss.mmmmmss..','..ss......ss..','..ss.mmmmmss..','..ss......ss..','..ss.mmm..ss..','..ss......ss..','..ssssssssss..','..............'],
+  web:['..............','ssssssssssssss','ssmsmsmsssssss','ssssssssssssss','s............s','s.mmmmm.ssss.s','s.mmmmm......s','s.mmmmm.ssss.s','s.mmmmm......s','s.mmmmm.sss..s','s............s','s............s','ssssssssssssss','..............'],
+  mask:['..............','.....ssss.....','...ssssssss...','..ssssssssss..','..ssssssssss..','.ssssssssssss.','.s.mmm..mmm.s.','.s.mmm..mmm.s.','.ssssssssssss.','..ssssssssss..','..sss....sss..','...ssssssss...','.....ssss.....','..............'],
+  car:['..............','..............','..............','...s.ssss.....','...smmsmms....','..sssssssss...','.ssssssssssss.','smssssssssssms','ssssssssssssss','sssmmsssssmmss','..mmmm...mmmm.','..mmmm...mmmm.','...mm.....mm..','..............'],
+  bomb:['............m.','..........mm.m','........sm..m.','........ss....','....sssss.....','...sssssss....','..ssmssssss...','..smsssssss...','..sssssssss...','..sssssssss...','..sssssssss...','...sssssss....','....sssss.....','..............'],
+  flag:['..............','..s...........','..smmmmmmm....','..smmmmmmm....','..smmmmmm.m...','..smmmmmmm....','..smmmmmmm....','..smmmmmmmm...','..s...........','..s...........','..s...........','..s...........','.ssss.........','..............'],
+  book:['..............','..............','.ssssssssssss.','.s....ss....s.','.s.mmmssmmm.s.','.s....ss....s.','.s.mmmssmmm.s.','.s....ss....s.','.s.mmmssmmm.s.','.s....ss....s.','.s....ss....s.','.ssssssssssss.','..............','..............'],
+  smile:['..............','....ssssss....','...ss....ss...','..s........s..','.sssmm..smmss.','.s.mmm..mmm.s.','.s.mmm..mmm.s.','.s..........s.','.s..........s.','.ss.s....s.ss.','..s..ssss..s..','...ss....ss...','....ssssss....','..............'],
+  board:['ssssssssssssss','ssssssssssssss','ssm........mss','ss..........ss','ss...mmmm...ss','ss..mm..mm..ss','ss..m.ss.m..ss','ss..m.ss.m..ss','ss..mm..mm..ss','ss...mmmm...ss','ss..........ss','ssm........mss','ssssssssssssss','ssssssssssssss'],
+  cups:['..............','..............','.....msm......','.....sss......','.....sss......','..............','...msm.msm....','...sss.sss....','...sss.sss....','..............','.msm.msm.msm..','.sss.sss.sss..','.sss.sss.sss..','..............'],
+  ball:['..............','..............','............s.','...........s..','.........ss...','........ss....','.......ss.....','......ss......','.....ss..mmm..','....ss..mmmmm.','...ss...mmmmm.','.sss....mmmmm.','.ss......mmm..','..............'],
+  lock:['..............','....ssssss....','...s......s...','...s......s...','...s......s...','..ssssssssss..','..ssssssssss..','..sssssmmsss..','..sssssmmsss..','..ssssssmsss..','..ssssssmsss..','..ssssssssss..','..ssssssssss..','..............'],
+  q:['..............','....ssssss....','..ssssssssss..','..ss......ss..','..ss......ss..','..........ss..','.........s....','.......ss.....','......ss......','......ss......','..............','......mm......','......mm......','..............'],
+  eye:['..............','..............','..............','....ssssss....','..ss......ss..','.s....mm....s.','s....mmmm....s','s....mmmm....s','.s....mm....s.','..ss......ss..','....ssssss....','..............','..............','..............'],
+  crown:['..............','......ss......','......ss......','.s....mm....s.','.m...mmmm...m.','.mm..mmmm..mm.','.mmmmmmmmmmmm.','.mmmmmmmmmmmm.','.mmsmmmsmmmsm.','.mmmmmmmmmmmm.','..............','.ssssssssssss.','.ssssssssssss.','..............'],
+  bulb:['..............','.....ssss.....','...ss....ss...','...s.m.mm.s...','..s.mmmmmm.s..','..s.mmmmmm.s..','..s.mmmmmm.s..','..s.mmmmmm.s..','...s.mmmm.s...','...ss....ss...','.....ssss.....','.....ssss.....','......ss......','..............']
 } satisfies Record<string, string[]>;
+
+/** Every icon is a square grid of this many cells. */
+export const ICON_SIZE = 14;
 
 export interface PixelRect { x: number; y: number; fill: string }
 
@@ -46,5 +43,5 @@ export function iconSVG(name: IconName): string {
   const r = iconRects(name)
     .map((p) => `<rect x="${p.x}" y="${p.y}" width="1.02" height="1.02" fill="${p.fill}"/>`)
     .join('');
-  return `<svg class="icon" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
+  return `<svg class="icon" viewBox="0 0 ${ICON_SIZE} ${ICON_SIZE}" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
 }

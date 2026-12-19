@@ -6,7 +6,7 @@
  *   formId   the id from the form's link: https://docs.google.com/forms/d/<formId>/edit
  *
  * Every REGISTER button on the site uses this file: an event's REGISTER opens its pass's form,
- * the other REGISTER buttons open the pass desk (/passes.html).
+ * the other REGISTER buttons open the pass desk (/passes).
  */
 import { EVENTS, type EventCategory } from './events';
 
@@ -75,7 +75,7 @@ export const formUrl = (p: Pass) => `https://docs.google.com/forms/d/${p.formId}
 
 export const passById = (id: string | null | undefined) => PASSES.find((p) => p.id === id) || null;
 
-const PASS_OF: Partial<Record<EventCategory, PassId>> = { tech: 'tech', non: 'non-tech', hack: 'hackathon' };
+const PASS_OF: Partial<Record<EventCategory, PassId>> = { tech: 'tech', non: 'non-tech', hack: 'hackathon', flag: 'flagship' };
 const slug = (s: string) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** The pass an event needs (by id or title), or null (e.g. the workshop, or a general REGISTER button). */

@@ -1,6 +1,6 @@
 /**
  * Draws the front and back faces of each committee ID card (and the strap) onto canvases
- * that the lanyard uses as textures. Ported verbatim from the original committee page.
+ * that the lanyard uses as textures. The back shows name, role, year, roll no. and phone.
  */
 const W = 1024, H = 1440, MINT = '#4ef0b4', MINT3 = '#0e5e46';
 export const BG = '#081013';
@@ -51,7 +51,10 @@ export function front(m, i, photo){
   g.fillStyle = '#0f1d21'; g.fillRect(bx, by, bs, bs);
   if (photo){
     const s = Math.max(bs / photo.width, bs / photo.height), pw = photo.width * s, ph = photo.height * s;
-    g.save(); g.beginPath(); g.rect(bx, by, bs, bs); g.clip(); g.drawImage(photo, bx + (bs - pw) / 2, by + (bs - ph) / 2, pw, ph); g.restore();
+    g.save(); g.beginPath(); g.rect(bx, by, bs, bs); g.clip();
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.filter = 'contrast(1.08) saturate(1.15) brightness(1.04)'; // true-to-life colour on the card
+    g.drawImage(photo, bx + (bs - pw) / 2, by + (bs - ph) / 2, pw, ph); g.restore();
   } else {
     const p = 30, ox = bx + (bs - 12 * p) / 2, oy = by + (bs - 12 * p) / 2 + 20;
     ASTRO.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.'){ g.fillStyle = AC[ch]; g.fillRect(ox + x * p, oy + y * p, p, p); } }));
@@ -75,13 +78,13 @@ export function back(m){
   base(g);
   g.fillStyle = MINT; g.font = PX(38); g.fillText('STUDENT DETAILS', W / 2, 262);
   g.fillStyle = SILVER3; g.font = PX(18); g.fillText('ASTRANOVA 2K27 · CREW PASS', W / 2, 310);
-  const rows = [['NAME', m.name], ['DEPARTMENT', m.dept], ['YEAR', m.year], ['ROLL NO.', m.roll], ['EMAIL', m.email], ['PHONE', m.phone]];
+  const rows = [['NAME', m.name], ['ROLE', m.role], ['YEAR', m.year], ['ROLL NO.', m.roll], ['PHONE', m.phone]];
   g.textAlign = 'left';
   rows.forEach(([k, v], n) => {
-    const y = 390 + n * 148;
-    g.fillStyle = MINT; g.font = PX(20); g.fillText('■ ' + k, 110, y);
-    g.fillStyle = SILVER; fitText(g, v, VT, W - 220, 66); g.fillText(v, 110, y + 64);
-    g.fillStyle = MINT3; for (let d = 110; d < W - 110; d += 24) g.fillRect(d, y + 92, 14, 4);
+    const y = 420 + n * 170;
+    g.fillStyle = MINT; g.font = PX(24); g.fillText('■ ' + k, 110, y);
+    g.fillStyle = SILVER; fitText(g, v, VT, W - 220, 80); g.fillText(v, 110, y + 76);
+    g.fillStyle = MINT3; for (let d = 110; d < W - 110; d += 24) g.fillRect(d, y + 106, 14, 4);
   });
   g.textAlign = 'center';
   g.fillStyle = MINT; g.fillRect(90, 1290, W - 180, 6);

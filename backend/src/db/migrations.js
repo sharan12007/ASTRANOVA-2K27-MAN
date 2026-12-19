@@ -252,6 +252,24 @@ const MIGRATIONS = [
         await c.query(`update pass_types set amount = $2 where id = $1 and amount = 1.00`, [id, amount]);
       }
     }
+  },
+  {
+    version: 7,
+    name: 'arcade leaderboard for registered players; Capture The Flag is for teams of exactly 2',
+    async run(c) {
+      await c.query(`
+        -- Astro Dodge (home page arcade): one best score per registered player.
+        create table if not exists arcade_scores (
+          email       text primary key,                 -- lower-case Google email
+          user_id     uuid,
+          name        text not null,                    -- shown on the leaderboard as "FIRST L."
+          best        int  not null default 0 check (best >= 0),
+          plays       int  not null default 0,
+          updated_at  timestamptz not null default now()
+        );
+        create index if not exists arcade_scores_best_idx on arcade_scores (best desc, updated_at);`);
+      await c.query(`update events set min_size = 2, max_size = 2 where id = 'capture-the-flag'`);
+    }
   }
 
 ];

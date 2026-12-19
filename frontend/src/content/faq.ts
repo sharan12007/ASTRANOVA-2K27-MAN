@@ -22,7 +22,8 @@ export const FAQS: Faq[] = [
     a: [
       'Paper Presentation: 1 to 4.',
       'Imposter: Code: 4. Syntax Speedway: 2 to 4.',
-      'Craziest Website Wins and Capture The Flag: 2 to 3.',
+      'Craziest Website Wins: 2 to 3. Capture The Flag: exactly 2.',
+      'Hackathon: 1 to 4.',
       'Bomb Diffuse and Comic Code: 3.',
       'Competitive Programming: individual, every member enters on their own.',
       'Non-tech: Anime Quiz, Sync And Conquer, IPL Auction and Blindfold Maze: 3. Escape Room: 3 to 4. Guess The Object: 2 to 3. Carrom: Singles or Doubles.',

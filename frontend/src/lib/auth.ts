@@ -24,6 +24,7 @@ export function getClient(): SupabaseClient | null {
 
 export const isReady = () => !!getClient();
 
+// Kept as /profile.html: it is the address listed in Supabase's Redirect URLs (the server then shows it as /profile).
 const profileUrl = () => siteOrigin() + '/profile.html';
 
 /** Only plain pages of this site may be the page to return to after sign-in. */
@@ -95,7 +96,7 @@ export async function staffInfo(): Promise<StaffInfo | null> {
   }
 }
 
-export const staffHome = (s: StaffInfo) => (s.role === 'admin' ? '/admin.html' : '/scanner.html');
+export const staffHome = (s: StaffInfo) => (s.role === 'admin' ? '/admin' : '/scanner');
 
 /** Calls `cb` now and whenever the visitor signs in or out. Returns an unsubscribe function. */
 export function onUserChange(cb: (user: User | null) => void): () => void {

@@ -28,13 +28,13 @@ export function initEvents(ctx) {
     function render(e){
       const card = $(`#evGrid .card[data-evd="${e.id}"] .lvl`); // same level number the card shows right now
       const lvl = card ? card.textContent : 'LV.' + String(EVENTS.indexOf(e) + 1).padStart(2, '0');
-      const meta = [['WHEN', e.when], ['WHERE', e.where], ['TEAM', e.team], ['FORMAT', e.format], ['PLATFORM', e.platform]].filter(r => r[1]);
+      const meta = [['WHEN', e.when], ['TEAM', e.team], ['FORMAT', e.format], ['PLATFORM', e.platform]].filter(r => r[1]);
       return `
-        <div class="evd-head">${iconSVG(e.i)}<div>
+        <div class="evd-head${e.feat ? ' feat-' + e.feat : ''}">${iconSVG(e.i)}<div>
           <div class="card-top"><span class="lvl">${lvl}</span><span class="chip ${e.c}">${LABEL[e.c]}</span></div>
           <h3 id="evdName">${e.t}</h3>${e.tag ? `<p class="evd-tag">“${e.tag}”</p>` : ''}</div></div>
         ${e.note ? `<p class="reg-msg evd-note">${e.note}</p>` : ''}
-        ${meta.length ? `<div class="sum">${meta.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>` : ''}
+        ${meta.length ? `<div class="sum">${meta.map(([k, v]) => `<div><span>${k}</span><b>${v.split(' | ').join('<br>')}</b></div>`).join('')}</div>` : ''}
         ${sec('BRIEFING', e.about.map(p => `<p>${p}</p>`).join(''))}
         ${e.rounds ? sec('ROUNDS', `<div class="evd-rounds">${e.rounds.map(r => `<div class="evd-round"><time>${r.when}</time><h6>${r.n}</h6>${r.p ? `<p>${r.p}</p>` : ''}</div>`).join('')}</div>`) : ''}
         ${e.rules ? sec(e.rulesTitle || 'HOW IT WORKS', list(e.rules)) : ''}

@@ -2,7 +2,7 @@ import { pageMetadata } from '@/lib/seo';
 import { SimpleHeader } from '@/components/shared/SimpleHeader';
 import { PageFx } from '@/components/shared/PageFx';
 import { mailAnchor } from '@/lib/mail';
-import { QUERIES_EMAIL } from '@/content/contact';
+import { COORDINATORS, QUERIES_EMAIL, telHref } from '@/content/contact';
 import '@/styles/privacy.css';
 
 export const metadata = pageMetadata({
@@ -22,7 +22,7 @@ export default function PrivacyPolicyPage() {
         <h1>
           Privacy <em>Policy</em>
         </h1>
-        <p className="updated">LAST UPDATED: 17 DECEMBER 2026</p>
+        <p className="updated">LAST UPDATED: 19 DECEMBER 2026</p>
 
         <div className="box">
           <p>
@@ -85,6 +85,11 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong>Competition records:</strong> your event submissions, scores, results and certificates.
           </li>
+          <li>
+            <strong>Arcade leaderboard (registered players only):</strong> if you play Astro Dodge while signed in with
+            a registered account, your best score and your name are saved so you can compete with other registered
+            players.
+          </li>
         </ul>
         <p>
           We do not ask for, and you should not send us, sensitive information such as Aadhaar numbers, bank details or
@@ -135,6 +140,10 @@ export default function PrivacyPolicyPage() {
             their service.
           </li>
           <li>
+            <strong>Other registered players</strong>, who see your name (first name and initial) and best score on the
+            arcade leaderboard if you play while signed in.
+          </li>
+          <li>
             <strong>The public</strong>, only for winners&apos; names and colleges if we announce results on the website
             or our social media.
           </li>
@@ -160,7 +169,8 @@ export default function PrivacyPolicyPage() {
         <p>
           We do not use advertising or tracking cookies, and we do not run third‑party analytics. The site stores a few
           things in your own browser to work properly: your sign‑in session, your recent registrations so you can view
-          your pass, and your best score in the arcade game. You can clear these at any time from your browser settings.
+          your pass, and your best score in the arcade game (saved only on your device unless you are a registered player
+          and signed in). You can clear these at any time from your browser settings.
         </p>
 
         <h2 id="retention">
@@ -213,11 +223,19 @@ export default function PrivacyPolicyPage() {
             Coimbatore Institute of Technology, Coimbatore, Tamil Nadu
             <br />
             Email: <a {...mailAnchor(QUERIES_EMAIL, 'ASTRANOVA 2K27 privacy request')}>{QUERIES_EMAIL}</a>
+            <br />
+            Student coordinators:{' '}
+            {COORDINATORS.map((c, i) => (
+              <span key={c.phone}>
+                {i > 0 && ', '}
+                {c.name} (<a href={telHref(c.phone)}>{c.phone}</a>)
+              </span>
+            ))}
           </p>
         </div>
       </main>
 
-      <footer>© 2027 ASTRANOVA. BUILT BY STUDENTS, FOR PLAYERS EVERYWHERE.</footer>
+      <footer>© 2027 ASTRANOVA · DREAM IT. CODE IT. LAUNCH IT.</footer>
     </>
   );
 }

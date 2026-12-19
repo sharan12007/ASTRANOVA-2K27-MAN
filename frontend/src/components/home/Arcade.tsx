@@ -1,10 +1,7 @@
-const LEADERS = [
-  ['2. NOVA', '4200'],
-  ['3. ORBIT', '3150'],
-  ['4. QUASAR', '2080'],
-] as const;
-
-/** Bonus stage: the Astro Dodge cabinet and its leaderboard. */
+/**
+ * Bonus stage: the Astro Dodge cabinet. Anyone can play (best score kept on the device).
+ * Registered players who are signed in also get the shared leaderboard (the arcade engine fills it).
+ */
 export function Arcade() {
   return (
     <section className="sec arcade" id="arcade">
@@ -41,24 +38,26 @@ export function Arcade() {
           </h2>
           <p className="lead" data-fx="wipe">
             Steer your ship through the asteroid belt, grab the mint stars for bonus points and dodge the silver rocks.
-            Climb the leaderboard while you count down to launch day on 8 January.
+            Register for any event and sign in to climb the leaderboard against every registered player.
           </p>
           <div className="keys" data-fx="pop">
             <span className="key">← → / A D</span>
             <span className="key">DRAG ON SCREEN</span>
             <span className="key">SPACE = START</span>
           </div>
-          <div className="leader" aria-label="Leaderboard" data-fx="rows">
-            <div>
-              <span>1. YOU?</span>
+          <div className="leader" id="leader" aria-label="Leaderboard" aria-live="polite">
+            <div className="lb-head">
+              <span id="lbTitle">YOUR BEST</span>
               <span id="lbYou">----</span>
             </div>
-            {LEADERS.map(([name, score]) => (
-              <div key={name}>
-                <span>{name}</span>
-                <span>{score}</span>
-              </div>
-            ))}
+            <div className="lb-rows" id="lbRows" hidden />
+            <p className="lb-note" id="lbNote">
+              Playing for fun. <a href="/passes">Register for any event</a> and{' '}
+              <a href="/profile?next=index.html" id="lbSignIn">
+                sign in
+              </a>{' '}
+              to compete on the leaderboard with all registered players.
+            </p>
           </div>
         </div>
       </div>

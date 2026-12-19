@@ -45,7 +45,7 @@ export function Schedule() {
             <div className="price">
               <small>PRICES ARE PER TEAM</small>
             </div>
-            <a className="pbtn mint" href="/passes.html" data-reg="">
+            <a className="pbtn mint" href="/passes" data-reg="">
               ▶ REGISTER NOW
             </a>
           </aside>

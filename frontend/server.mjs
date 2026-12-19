@@ -1,17 +1,15 @@
 /**
  * Production server for the exported site (`out/`). No dependencies.
  *
- * Keeps every URL the old static site used, so links and Google's index keep working:
+ * Clean addresses: pages are shown without ".html" in the address bar.
  *   /                 → index.html
- *   /about.html       → about.html          (/about        → 301 /about.html)
- *   /committee.html   → committee.html      (/committee    → 301 /committee.html)
- *   /profile.html     → profile.html        (/profile      → 301 /profile.html)
- *   /contact.html     → contact.html        (/contact      → 301 /contact.html)
+ *   /about            → about.html          (/about.html     → 301 /about)
+ *   /committee        → committee.html      (/committee.html → 301 /committee)
+ *   /profile, /contact, /passes             (same rule)
+ *   /team, /ticket, /scanner, /results, /admin → the staff and team QR pages from public/ (same rule)
  *   /privacy-policy/  → privacy-policy.html (/privacy-policy, /privacy-policy.html, /privacy.html → 301 /privacy-policy/)
  *   /index.html       → 301 /
- *   /passes.html      → passes.html         (/passes       → 301 /passes.html): the pass desk (Google Forms)
- *   team.html, ticket.html, scanner.html, results.html, admin.html (and css/, js/) come from public/:
- *   the team QR and staff pages, served as they are.
+ * Old links that end in .html keep working: they are sent (301, query kept) to the address without it.
  * Anything else is served from out/ if it exists, otherwise out/404.html with status 404.
  *
  * Run: `npm run build && npm start` (PORT defaults to 3000; Railway sets it for you).
@@ -26,20 +24,10 @@ const PORT = Number(process.env.PORT) || 3000;
 
 const PAGES = {
   '/': 'index.html',
-  '/about.html': 'about.html',
-  '/committee.html': 'committee.html',
-  '/profile.html': 'profile.html',
-  '/contact.html': 'contact.html',
-  '/passes.html': 'passes.html',
   '/privacy-policy/': 'privacy-policy.html',
 };
 const REDIRECTS = {
   '/index.html': '/',
-  '/about': '/about.html',
-  '/committee': '/committee.html',
-  '/profile': '/profile.html',
-  '/contact': '/contact.html',
-  '/passes': '/passes.html',
   '/privacy-policy': '/privacy-policy/',
   '/privacy-policy.html': '/privacy-policy/',
   '/privacy-policy/index.html': '/privacy-policy/',
@@ -136,7 +124,13 @@ createServer((req, res) => {
     return res.end();
   }
   if (path === '/js/config.js') return sendConfigJs(res, req);
-  const page = PAGES[path] ? join(ROOT, PAGES[path]) : fileFor(path);
+  // /about.html → /about (the page itself is still the .html file)
+  if (/^\/[a-z0-9-]+\.html$/i.test(path) && path !== '/404.html' && fileFor(path)) {
+    res.writeHead(301, { ...SECURITY_HEADERS, Location: path.slice(0, -5) + url.search });
+    return res.end();
+  }
+  const clean = /^\/[a-z0-9-]+$/i.test(path) && path !== '/404' ? fileFor(path + '.html') : null;
+  const page = PAGES[path] ? join(ROOT, PAGES[path]) : clean || fileFor(path);
   if (page) return send(res, req, 200, page);
   send(res, req, 404, join(ROOT, '404.html'));
 }).listen(PORT, () => console.log(`[astranova-web] serving ${ROOT} on http://localhost:${PORT}`));

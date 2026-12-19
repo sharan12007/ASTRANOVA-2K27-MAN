@@ -2,7 +2,7 @@
  * REGISTER buttons (Google Forms version: no payments on this site).
  * - An event's REGISTER opens the Google Form of the pass that covers it (new tab):
  *   tech events → Tech Pass form, non-tech → Non-Tech Pass form, Hackathon → Hackathon Pass form.
- * - Any other REGISTER (nav, schedule, workshop) opens the pass desk: /passes.html.
+ * - Any other REGISTER (nav, schedule, workshop) opens the pass desk: /passes.
  * Passes, prices and form links live in src/content/passes.ts.
  */
 import { passForEvent, formUrl } from '@/content/passes';
@@ -23,6 +23,6 @@ export function initRegistration(ctx) {
       return;
     }
     Cat.log('OFF TO THE PASS DESK', {type:'nav', bubble:'PICK A PASS!'});
-    location.href = '/passes.html';
+    location.href = '/passes';
   });
 }

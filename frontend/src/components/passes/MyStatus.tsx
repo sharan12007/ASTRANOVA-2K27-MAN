@@ -92,7 +92,7 @@ export function MyStatus() {
       <div className="box mine">
         <b>ALREADY REGISTERED?</b>
         <p>Sign in with the Google account (email) you gave in the form to see your payment status and, once approved, your team QR.</p>
-        <a className="pbtn" href="/profile.html?next=passes.html">
+        <a className="pbtn" href="/profile?next=passes.html">
           ▶ SIGN IN
         </a>
       </div>

@@ -1,15 +1,16 @@
 import { pageMetadata } from '@/lib/seo';
 import { SimpleHeader } from '@/components/shared/SimpleHeader';
 import { PageFx } from '@/components/shared/PageFx';
+import { ABOUT } from '@/content/about';
 import '@/styles/about.css';
 
 export const metadata = pageMetadata({
   title: 'About · Astranova 2K27',
   description:
     'About Astranova 2K27, a two-day national level technical symposium at Coimbatore Institute of Technology, Coimbatore, on 8–9 January 2027, and its president Prasanna Adithyaa R.',
-  path: '/about.html',
+  path: '/about',
   ogTitle: 'About Astranova 2K27',
-  ogDescription: 'A two-day national level technical symposium. Built by students, for players everywhere.',
+  ogDescription: 'A two-day national level IT technical symposium. Dream it, code it, launch it.',
 });
 
 export default function AboutPage() {
@@ -31,23 +32,14 @@ export default function AboutPage() {
           </p>
         </section>
 
-        <section className="stats" aria-label="Astranova in numbers">
-          <div className="stat">
-            <b>1,200+</b>
-            <span>PLAYERS</span>
-          </div>
-          <div className="stat">
-            <b>20</b>
-            <span>EVENTS</span>
-          </div>
-          <div className="stat">
-            <b>2</b>
-            <span>DAYS OF PLAY</span>
-          </div>
-          <div className="stat">
-            <b>10</b>
-            <span>HACKATHON FINALISTS</span>
-          </div>
+        <section className="stats" aria-label="Astranova at a glance">
+          {ABOUT.facts.map((f) => (
+            <div className="stat" key={f.k}>
+              <span>{f.k}</span>
+              <b>{f.v}</b>
+              <small>{f.s}</small>
+            </div>
+          ))}
         </section>
 
         <section>
@@ -76,7 +68,7 @@ export default function AboutPage() {
                 every player has a great two days.
               </p>
               <p>
-                Working with the vice president, the technical and non‑technical leads, the web and design teams and the
+                Working with the vice president, the technical and non‑technical leads, the web, design and social media teams and the
                 treasurers, he guides the team that turns Astranova from an idea into a symposium for thousands of
                 students.
               </p>
@@ -87,14 +79,13 @@ export default function AboutPage() {
         <section>
           <p className="kicker">{'// LEVEL SELECT'}</p>
           <h2>
-            Three kinds of <em>missions</em>
+            Five kinds of <em>missions</em>
           </h2>
           <div className="tracks">
-            <div className="track">
-              <h3>TECHNICAL</h3>
+            <div className="track t-tech">
+              <h3>TECH</h3>
               <p>Code, security, research and game-style challenges.</p>
               <ul>
-                <li>Hackathon</li>
                 <li>Paper Presentation</li>
                 <li>Competitive Programming</li>
                 <li>Capture The Flag</li>
@@ -105,8 +96,8 @@ export default function AboutPage() {
                 <li>Craziest Website Wins</li>
               </ul>
             </div>
-            <div className="track">
-              <h3>NON-TECHNICAL</h3>
+            <div className="track t-non">
+              <h3>NON-TECH</h3>
               <p>Games, quizzes and team challenges.</p>
               <ul>
                 <li>Anime Quiz</li>
@@ -118,12 +109,29 @@ export default function AboutPage() {
                 <li>Blindfold Maze</li>
               </ul>
             </div>
-            <div className="track">
+            <div className="track t-hack">
+              <h3>HACKATHON</h3>
+              <p>Build a working prototype for a real problem.</p>
+              <ul>
+                <li>Round 1 online, 3 January</li>
+                <li>Top 10 teams: final on campus, 9 January</li>
+                <li>Teams of 1 to 4</li>
+              </ul>
+            </div>
+            <div className="track t-ws">
               <h3>WORKSHOP</h3>
               <p>Learn by building, with an expert.</p>
               <ul>
-                <li>Hands-on workshop, Day 2, 2:30 to 4:00 PM</li>
+                <li>Hands-on, Day 2, 2:30 to 4:00 PM</li>
                 <li>Topic and resource person announced soon</li>
+              </ul>
+            </div>
+            <div className="track t-flag">
+              <h3>FLAGSHIP</h3>
+              <p>The headline mission of Astranova 2K27.</p>
+              <ul>
+                <li>Its own Flagship Pass</li>
+                <li>Full details announced soon</li>
               </ul>
             </div>
           </div>
@@ -162,14 +170,14 @@ export default function AboutPage() {
             <a className="pbtn" href="/#events">
               ▶ SEE ALL EVENTS
             </a>
-            <a className="pbtn ghost" href="/committee.html">
+            <a className="pbtn ghost" href="/committee">
               MEET THE CREW
             </a>
           </div>
         </section>
       </main>
 
-      <footer>© 2027 ASTRANOVA. BUILT BY STUDENTS, FOR PLAYERS EVERYWHERE.</footer>
+      <footer>© 2027 ASTRANOVA · DREAM IT. CODE IT. LAUNCH IT.</footer>
     </>
   );
 }

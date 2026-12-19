@@ -8,8 +8,8 @@ import { mailAnchor } from '@/lib/mail';
 /**
  * "Become a Sponsor": the React Bits FoldSend button. Press it and the paper plane folds, takes off
  * and a check mark appears; then the ready-made enquiry email opens through a real link (Gmail
- * compose on computers, the mail app on phones). The address under the button is the same link,
- * so the email can always be opened even where a browser blocks the automatic tab.
+ * compose on computers, the mail app on phones). The link is kept
+ * hidden; the button clicks it.
  */
 export function BecomeSponsor() {
   const link = useRef<HTMLAnchorElement>(null);
@@ -38,12 +38,10 @@ export function BecomeSponsor() {
         resetDelay={2600}
         disabled={false}
       />
-      <span className="spon-cta-note">
-        Email us at{' '}
-        <a ref={link} {...anchor}>
-          {SPONSOR_EMAIL}
-        </a>
-      </span>
+      {/* The button opens the ready-made email through this link (kept out of sight). */}
+      <a ref={link} {...anchor} hidden aria-hidden="true" tabIndex={-1}>
+        {SPONSOR_EMAIL}
+      </a>
     </div>
   );
 }

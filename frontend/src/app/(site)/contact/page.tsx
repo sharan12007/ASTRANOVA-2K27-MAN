@@ -1,15 +1,14 @@
 import { pageMetadata } from '@/lib/seo';
 import { SimpleHeader } from '@/components/shared/SimpleHeader';
 import { ContactForm } from '@/components/contact/ContactForm';
-import { QUERIES_EMAIL } from '@/content/contact';
-import { mailAnchor } from '@/lib/mail';
+import { COORDINATORS, telHref } from '@/content/contact';
 import '@/styles/contact.css';
 
 export const metadata = pageMetadata({
   title: 'Contact Us · Astranova 2K27',
   description:
     'Questions about Astranova 2K27 events, registration or the schedule? Send the organising team a message.',
-  path: '/contact.html',
+  path: '/contact',
 });
 
 export default function ContactPage() {
@@ -28,7 +27,7 @@ export default function ContactPage() {
         </h1>
         <p className="lead">
           Questions about events, registration, the schedule or rules? Send us a message and the team will reply to your
-          email.
+          email, or call a student coordinator.
         </p>
         <div className="grid">
           <div className="box panel">
@@ -42,8 +41,14 @@ export default function ContactPage() {
           </div>
           <aside className="side">
             <div className="box mini">
-              <b>EMAIL US</b>
-              <a {...mailAnchor(QUERIES_EMAIL, 'ASTRANOVA 2K27 query')}>{QUERIES_EMAIL}</a>
+              <b>STUDENT COORDINATORS</b>
+              {COORDINATORS.map((c) => (
+                <p className="coord" key={c.phone}>
+                  {c.name}
+                  <br />
+                  <a href={telHref(c.phone)}>{c.phone}</a>
+                </p>
+              ))}
             </div>
             <div className="box mini">
               <b>FOR PARTICIPANTS</b>

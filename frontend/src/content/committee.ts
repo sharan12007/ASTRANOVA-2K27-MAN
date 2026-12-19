@@ -1,150 +1,37 @@
 /**
  * Organizing committee: one hanging ID card per person.
  * `photo` takes an image path under /public (e.g. '/img/crew/president.jpg').
- * The front shows the role; the back (tap / click to flip) shows the student details.
+ * The front shows the role; the back (tap / click to flip) shows the student details (name, year, roll no., phone).
+ * Year, roll no. and phone are placeholders until the real details are filled in.
  */
 export interface CrewMember {
   role: string;
   name: string;
-  dept: string;
   year: string;
   roll: string;
-  email: string;
   phone: string;
   photo: string;
 }
 
 export const COMMITTEE: CrewMember[] = [
-  {
-    role: 'PRESIDENT',
-    name: 'PRASANNA ADITHYAA R',
-    dept: 'DEPARTMENT',
-    year: 'IV YEAR',
-    roll: 'ROLL NO.',
-    email: 'name@college.edu',
-    phone: '+91 00000 00000',
-    photo: '/img/president-prasanna.jpg',
-  },
-  {
-    role: 'VICE PRESIDENT',
-    name: 'FULL NAME',
-    dept: 'DEPARTMENT',
-    year: 'IV YEAR',
-    roll: 'ROLL NO.',
-    email: 'name@college.edu',
-    phone: '+91 00000 00000',
-    photo: '',
-  },
-  {
-    role: 'TECH LEAD',
-    name: 'FULL NAME',
-    dept: 'DEPARTMENT',
-    year: 'III YEAR',
-    roll: 'ROLL NO.',
-    email: 'name@college.edu',
-    phone: '+91 00000 00000',
-    photo: '',
-  },
-  {
-    role: 'TECH LEAD',
-    name: 'FULL NAME',
-    dept: 'DEPARTMENT',
-    year: 'III YEAR',
-    roll: 'ROLL NO.',
-    email: 'name@college.edu',
-    phone: '+91 00000 00000',
-    photo: '',
-  },
-  {
-    role: 'NON-TECH LEAD',
-    name: 'FULL NAME',
-    dept: 'DEPARTMENT',
-    year: 'III YEAR',
-    roll: 'ROLL NO.',
-    email: 'name@college.edu',
-    phone: '+91 00000 00000',
-    photo: '',
-  },
-  {
-    role: 'NON-TECH LEAD',
-    name: 'FULL NAME',
-    dept: 'DEPARTMENT',
-    year: 'III YEAR',
-    roll: 'ROLL NO.',
-    email: 'name@college.edu',
-    phone: '+91 00000 00000',
-    photo: '',
-  },
-  {
-    role: 'WEB TEAM',
-    name: 'FULL NAME',
-    dept: 'DEPARTMENT',
-    year: 'III YEAR',
-    roll: 'ROLL NO.',
-    email: 'name@college.edu',
-    phone: '+91 00000 00000',
-    photo: '',
-  },
-  {
-    role: 'WEB TEAM',
-    name: 'FULL NAME',
-    dept: 'DEPARTMENT',
-    year: 'II YEAR',
-    roll: 'ROLL NO.',
-    email: 'name@college.edu',
-    phone: '+91 00000 00000',
-    photo: '',
-  },
-  {
-    role: 'DESIGN',
-    name: 'FULL NAME',
-    dept: 'DEPARTMENT',
-    year: 'III YEAR',
-    roll: 'ROLL NO.',
-    email: 'name@college.edu',
-    phone: '+91 00000 00000',
-    photo: '',
-  },
-  {
-    role: 'DESIGN',
-    name: 'FULL NAME',
-    dept: 'DEPARTMENT',
-    year: 'II YEAR',
-    roll: 'ROLL NO.',
-    email: 'name@college.edu',
-    phone: '+91 00000 00000',
-    photo: '',
-  },
-  {
-    role: 'TREASURER',
-    name: 'FULL NAME',
-    dept: 'DEPARTMENT',
-    year: 'III YEAR',
-    roll: 'ROLL NO.',
-    email: 'name@college.edu',
-    phone: '+91 00000 00000',
-    photo: '',
-  },
-  {
-    role: 'TREASURER',
-    name: 'FULL NAME',
-    dept: 'DEPARTMENT',
-    year: 'III YEAR',
-    roll: 'ROLL NO.',
-    email: 'name@college.edu',
-    phone: '+91 00000 00000',
-    photo: '',
-  },
-  {
-    role: 'TREASURER',
-    name: 'FULL NAME',
-    dept: 'DEPARTMENT',
-    year: 'II YEAR',
-    roll: 'ROLL NO.',
-    email: 'name@college.edu',
-    phone: '+91 00000 00000',
-    photo: '',
-  },
+  { role: 'PRESIDENT', name: 'PRASANNA ADITHYAA R', year: 'IV YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '/img/president-prasanna.jpg' },
+  { role: 'VICE PRESIDENT', name: 'KAVIYA', year: 'IV YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'TECH LEAD', name: 'SABARI', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'TECH LEAD', name: 'AMUTHA', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'NON-TECH LEAD', name: 'SANTHOSH', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'NON-TECH LEAD', name: 'HEMA', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'WEB TEAM', name: 'LAKSHMI SURYA', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'WEB TEAM', name: 'SHARAN ESHWAR', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'WEB TEAM', name: 'HARISH', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'DESIGN', name: 'PRATHAP', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'DESIGN', name: 'DHARANEESH', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'DESIGN', name: 'DINESH', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'SOCIAL MEDIA', name: 'KAVIN', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'SOCIAL MEDIA', name: 'NIRANJAN BALAJI', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'SOCIAL MEDIA', name: 'RAGU', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'TREASURER', name: 'PRASANNA ADITHYAA', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'TREASURER', name: 'PRAANESH', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
+  { role: 'TREASURER', name: 'SWETHA', year: 'III YEAR', roll: 'ROLL NO.', phone: '+91 00000 00000', photo: '' },
 ];
 
 /** Hierarchy: one tier per level; groups of the same role sit side by side. */
@@ -162,7 +49,8 @@ export const TREE: { title: string; groups: [label: string, role: string][] }[] 
     title: 'TEAMS',
     groups: [
       ['WEB TEAM', 'WEB TEAM'],
-      ['DESIGN', 'DESIGN'],
+      ['DESIGN TEAM', 'DESIGN'],
+      ['SOCIAL MEDIA TEAM', 'SOCIAL MEDIA'],
     ],
   },
   { title: 'TREASURERS', groups: [['TREASURERS', 'TREASURER']] },

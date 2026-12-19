@@ -5,6 +5,7 @@ const regs = require('../controllers/registrations.controller');
 const teams = require('../controllers/teams.controller');
 const staff = require('../controllers/staff.controller');
 const admin = require('../controllers/admin.controller');
+const arcade = require('../controllers/arcade.controller');
 
 const router = express.Router();
 
@@ -15,6 +16,10 @@ router.get('/passes', passes.list);
 router.post('/forms/submission', regs.submission);   // Apps Script, X-Form-Secret
 router.get('/forms/decisions', regs.decisions);      // Apps Script, X-Form-Secret
 router.get('/me/registrations', regs.mine);
+
+// Arcade (home page game): leaderboard for registered players
+router.get('/arcade/leaderboard', arcade.leaderboard);
+router.post('/arcade/score', arcade.score);
 
 // Teams: one team QR; captain invites up to 3; planner per event
 router.get('/me/teams', teams.myTeams);

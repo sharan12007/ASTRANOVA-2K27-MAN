@@ -18,22 +18,22 @@ export function SiteNav({ page }: { page: 'home' | 'committee' }) {
           </span>
         </a>
         <nav className="links" id="links">
-          <a href="/about.html">ABOUT</a>
+          <a href="/about">ABOUT</a>
           <a href={sec('events')}>EVENTS</a>
           <a href={sec('arcade')}>ARCADE</a>
           <a href={sec('schedule')}>SCHEDULE</a>
           {home ? (
-            <a href="/committee.html">CREW</a>
+            <a href="/committee">CREW</a>
           ) : (
-            <a href="/committee.html" className="on" aria-current="page">
+            <a href="/committee" className="on" aria-current="page">
               CREW
             </a>
           )}
           <a href={sec('faq')}>FAQ</a>
-          <a href="/contact.html">CONTACT</a>
+          <a href="/contact">CONTACT</a>
           <a href="/privacy-policy/">PRIVACY</a>
           <AuthLink />
-          <a className="pbtn mint" href="/passes.html" style={{ padding: '12px 14px', fontSize: '9.5px' }}>
+          <a className="pbtn mint" href="/passes" style={{ padding: '12px 14px', fontSize: '9.5px' }}>
             REGISTER
           </a>
         </nav>

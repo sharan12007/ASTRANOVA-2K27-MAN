@@ -71,6 +71,7 @@ export function createCat() {
   function remark(p){
     const txt = s => (p.querySelector(s) || {}).textContent || '';
     if (p.matches('#evGrid .card')){ const n = txt('h3').trim(); return pick([`${n} LOOKS FUN!`, `TRY ${n}?`, `${txt('.card-foot span')} · ${n}`]); }
+    if (p.matches('.fact')) return `${txt('b')}!`;
     if (p.matches('.stat')) return `${txt('b')} ${txt('span')}!`.replace(/\s+/g, ' ');
     if (p.matches('.pass')) return pick(['GRAB A PASS!', 'FOUR PASSES, PICK YOURS']);
     if (p.matches('.cabinet')) return pick(['PLAY ME! ← →', 'BEAT MY SCORE?']);
@@ -111,7 +112,7 @@ export function createCat() {
       const fixedTop = !!p.closest('#nav, .reg');
       if (r.width > 0 && r.top < innerHeight - 30 && r.bottom > 0 && (fixedTop || r.top > 84)){
         const x = S.fx >= 1 ? r.right - 22 : r.left + r.width * S.fx;
-        return {x:clamp(x, 28, innerWidth - 28), y:Math.round(r.top), el:p};
+        return {x:clamp(x, 28, innerWidth - 28), y:Math.max(Math.round(r.top), 40), el:p}; // 40: the whole cat (36px tall) stays on screen
       }
     }
     if (p){ S.perch = null; S.glued = null; }

@@ -16,7 +16,7 @@ export function Hero() {
       <div className="hero-scan" aria-hidden="true" />
       <div className="hero-inner wrap">
         <div className="hero-copy">
-          <p className="tag hi" id="heroTag" data-full="// STUDENT TECHNICAL SYMPOSIUM · 08–09 JAN 2027" />
+          <p className="tag hi" id="heroTag" data-full="IT TECHNICAL SYMPOSIUM" />
           <h1 className="decode hi" id="heroTitle" aria-label="Astranova 2K27">
             ASTRANOVA
           </h1>

@@ -1,4 +1,4 @@
-/** Event briefing dialog. The engines open, fill and close it. (REGISTER goes to /passes.html.) */
+/** Event briefing dialog. The engines open, fill and close it. (REGISTER goes to /passes.) */
 export function EventDetailDialog() {
   return (
     <div className="reg evd" id="evd" role="dialog" aria-modal="true" aria-labelledby="evdName" hidden>

@@ -9,7 +9,7 @@ export const metadata = pageMetadata({
   title: 'Organizing Committee · Astranova 2K27',
   description:
     'Meet the organizing committee of Astranova 2K27, a two-day student technical symposium at Coimbatore Institute of Technology.',
-  path: '/committee.html',
+  path: '/committee',
   ogDescription: 'A two-day student technical symposium at Coimbatore Institute of Technology, 8–9 January 2027.',
 });
 

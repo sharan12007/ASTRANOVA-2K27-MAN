@@ -5,7 +5,7 @@ const lvl = (n: number) => 'LV.' + String(n + 1).padStart(2, '0');
 
 function EventCard({ e, n }: { e: AstraEvent; n: number }) {
   return (
-    <article className="card" data-fx="deal" data-c={e.c} data-evd={e.id} style={{ '--r': `${n % 2 ? 6 : -6}deg` }}>
+    <article className={e.feat ? `card feat feat-${e.feat}` : 'card'} data-fx="deal" data-c={e.c} data-evd={e.id} style={{ '--r': `${n % 2 ? 6 : -6}deg` }}>
       <div className="aura" />
       <div className="halo" />
       <div className="sheen" />
@@ -32,6 +32,7 @@ const TABS = [
   ['non', 'NON-TECH'],
   ['ws', 'WORKSHOPS'],
   ['hack', 'HACKATHON'],
+  ['flag', 'FLAGSHIP'],
 ] as const;
 
 /** Level select: every event as a card, with filter tabs. */

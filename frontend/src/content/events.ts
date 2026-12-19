@@ -1,12 +1,12 @@
 /**
  * Every event from the ASTRANOVA 2K27 event plan.
  * Tech details follow the technical events workflow; non-tech details follow the non-technical events workflow.
- * Card: `d` (short line) + foot. Detail view (ENTER): when, where, team, platform, about, rounds,
+ * Card: `d` (short line) + foot. Detail view (ENTER): when, team, platform, about, rounds,
  * rules (strings, or [label, text]), judge, tests, split (how bigger teams play).
  */
 import type { IconName } from './icons';
 
-export type EventCategory = 'tech' | 'non' | 'ws' | 'hack';
+export type EventCategory = 'tech' | 'non' | 'ws' | 'hack' | 'flag';
 
 export interface EventRound { n: string; when: string; p?: string }
 
@@ -14,6 +14,8 @@ export interface AstraEvent {
   id: string;
   /** category, drives the filter tabs */
   c: EventCategory;
+  /** featured mission: its card gets its own glow (hackathon, flagship, paper presentation, workshop) */
+  feat?: 'hack' | 'flag' | 'paper' | 'ws';
   /** pixel icon */
   i: IconName;
   /** title */
@@ -26,8 +28,7 @@ export interface AstraEvent {
   tag?: string;
   note?: string;
   when?: string;
-  where?: string;
-  platform?: string;
+    platform?: string;
   about: string[];
   rounds?: EventRound[];
   rulesTitle?: string;
@@ -40,50 +41,56 @@ export interface AstraEvent {
 
 const FEWER = 'A team may play with fewer members on the day, but not with new ones.';
 export const EVENTS: AstraEvent[] = [
-  {id:'hackathon', c:'hack', i:'bolt', t:'HACKATHON',
+  {id:'hackathon', c:'hack', feat:'hack', i:'bolt', t:'HACKATHON',
    d:'Pick a sponsor problem statement and build a working prototype online. The top 10 teams battle it out on campus.',
-   foot:'TOP 10 → FINAL', when:'03 JAN (ONLINE) · 09 JAN (FINAL)', where:'ONLINE, THEN ON CAMPUS',
+   team:'TEAM OF 1–4', foot:'TEAM 1–4 · TOP 10 → FINAL', when:'R1: 03 JAN 2027 (ONLINE) · FINAL: 09 JAN 2027',
    about:['The ASTRANOVA 2K27 Hackathon runs in two rounds: an online opening round that teams join from anywhere, and an offline final on campus for the ten strongest teams.'],
    rounds:[
      {n:'ROUND 1 · ONLINE', when:'PRE‑EVENT · 03 JAN 2027', p:'Teams select a problem statement from a curated set provided by our sponsors and the organising team, and develop a working prototype or solution within the given duration. Submissions are evaluated on innovation, technical feasibility and real‑world impact.'},
      {n:'ROUND 2 · OFFLINE FINAL', when:'DAY 2 · 09 JAN 2027 · 9:00 AM-5:30 PM', p:'Held on campus for the top 10 teams from Round 1. Teams receive a new problem statement on the day and build a complete solution within the event duration. Mentors are available to guide teams, and the final solutions are presented to a jury panel.'}
    ],
-   rules:['Problem statements are contributed by our sponsors and the organising team.', 'The top 10 teams from Round 1 qualify for the offline final.', 'A new problem statement is released on the day of the final.', 'Mentors guide the teams during the final round.'],
+   rules:['Problem statements are contributed by our sponsors and the organising team.', 'Teams of 1 to 4 members (a captain and up to 3 members).', 'The top 10 teams from Round 1 qualify for the offline final.', 'A new problem statement is released on the day of the final.', 'Mentors guide the teams during the final round.'],
    judge:'Round 1: innovation, technical feasibility and real‑world impact. Final: judged by a jury on innovation, implementation and presentation.'},
 
-  {id:'paper-presentation', c:'tech', i:'doc', t:'PAPER PRESENTATION',
+  {id:'flagship', c:'flag', feat:'flag', i:'crown', t:'FLAGSHIP EVENT',
+   d:'The headline mission of ASTRANOVA 2K27. The full briefing drops soon, so keep your Flagship Pass ready.',
+   foot:'DETAILS SOON', when:'DETAILS SOON',
+   about:['Our flagship event is the headline mission of ASTRANOVA 2K27, with its own pass.', 'The format, team size and timing will be announced here soon.'],
+   rules:['Needs the Flagship Pass.', 'Event details, team size and timing will be announced on this website.']},
+
+  {id:'paper-presentation', c:'tech', feat:'paper', i:'doc', t:'PAPER PRESENTATION',
    d:'Present original research and technical ideas to a panel of evaluators, then take their questions.',
-   team:'TEAM 1–4', when:'DAY 1 · 08 JAN 2027 · FROM 10:00 AM', where:'ON CAMPUS',
+   team:'TEAM 1–4', when:'DAY 1 · 08 JAN 2027 · FROM 10:00 AM',
    about:['A platform for students to present original research and technical ideas across emerging areas of engineering and technology.', 'Each team presents its paper before a panel of evaluators, followed by a short question‑and‑answer session. Presentations continue until every registered participant has presented.'],
    rules:['One presentation per team, followed by a short Q&A with the panel.', 'Presentations continue until every registered team has presented.', 'Resource persons for the evaluation panel will be announced in due course.'],
    judge:'Originality, technical depth, clarity and presentation.'},
 
   {id:'competitive-programming', c:'tech', i:'code', t:'COMPETITIVE PROGRAMMING',
-   d:'Algorithmic problems of rising difficulty on HackerRank, with a live leaderboard. Two rounds across both days.',
-   team:'SOLO', foot:'SOLO · 2 ROUNDS', when:'08 JAN (R1) · 09 JAN (R2) · 10:00-11:15 AM', where:'LAB', platform:'HACKERRANK',
-   about:['A test of algorithmic thinking and coding speed in two rounds on HackerRank: an open Round 1 on Day 1 and a harder Round 2 on Day 2 for the top performers. HackerRank judges every submission automatically.'],
+   d:'Algorithmic problems of rising difficulty on the HackerRank Desktop app, with a live leaderboard. Two rounds across both days.',
+   team:'SOLO', foot:'SOLO · 2 ROUNDS', when:'ROUND 1: DAY 1 · 08 JAN · 10:00–11:15 AM | ROUND 2: DAY 2 · 09 JAN · 10:00–11:15 AM', platform:'HACKERRANK DESKTOP APP',
+   about:['A test of algorithmic thinking and coding speed in two rounds on the HackerRank Desktop app: an open Round 1 on Day 1 and a harder Round 2 on Day 2 for the top performers. HackerRank judges every submission automatically.'],
    rounds:[
-     {n:'ROUND 1 · 75 MIN', when:'DAY 1 · 08 JAN 2027', p:'5 problems such as arrays, strings, sorting, greedy and simple maths. Partial-score test cases, so a half-working solution still earns marks. The top performers advance.'},
-     {n:'ROUND 2 · FINAL · 75 MIN', when:'DAY 2 · 09 JAN 2027', p:'4 problems on recursion, dynamic programming, graphs and data structures. The last problem is the hardest and decides close finishes.'}
+     {n:'ROUND 1 · 75 MIN', when:'DAY 1 · 08 JAN 2027 · 10:00–11:15 AM', p:'5 problems such as arrays, strings, sorting, greedy and simple maths. Partial-score test cases, so a half-working solution still earns marks. The top performers advance.'},
+     {n:'ROUND 2 · FINAL · 75 MIN', when:'DAY 2 · 09 JAN 2027 · 10:00–11:15 AM', p:'4 problems on recursion, dynamic programming, graphs and data structures. The last problem is the hardest and decides close finishes.'}
    ],
-   rules:['One system and one HackerRank account per participant, using the email registered on the website.', 'Only the HackerRank contest tab may be open. No other websites, AI tools, notes or phones.', 'Leaving the contest window, opening another tab or using a phone is a violation. A third violation means disqualification.', 'HackerRank’s plagiarism check flags copied code, and flagged solutions score zero.'],
+   rules:['One system and one HackerRank account per participant, using the email registered on the website.', 'The contest runs in the HackerRank Desktop app, which is installed on the lab systems. No other apps, websites, AI tools, notes or phones.', 'Leaving the HackerRank Desktop app, opening another window or using a phone is a violation. A third violation means disqualification.', 'HackerRank’s plagiarism check flags copied code, and flagged solutions score zero.'],
    judge:'Total HackerRank score, then the time of the last score-improving submission. Round 2 starts from zero and decides 1st and 2nd.',
    split:'Individual event: every member of your team enters on their own.'},
 
   {id:'craziest-website-wins', c:'tech', i:'web', t:'CRAZIEST WEBSITE WINS',
    d:'Build the most unusual website you can, where everyday interactions behave in unexpected ways.',
-   team:'TEAM 2–3', when:'DAY 1 · 08 JAN 2027 · 10:00 AM-12:05 PM', where:'LAB',
+   team:'TEAM 2–3', when:'DAY 1 · 08 JAN 2027 · 10:00 AM-12:05 PM',
    about:['A creative web development event that rewards imagination over convention: everyday interactions behave in unexpected ways, for example a Submit button that scrolls the page instead of submitting.', 'The site must still let a user finish its task, so the event tests real front-end skill, not only humour.'],
    rounds:[
      {n:'ROUND 1 · CHAOS BUILD', when:'10:00-10:55 AM', p:'Each team draws a theme card and 2 twist cards that must appear in the site, then has 50 minutes to build.'},
      {n:'ROUND 2 · FINAL TWIST', when:'11:05 AM-12:05 PM · TOP 8', p:'Finalists draw one new twist card, add it in 30 minutes, then give a 3-minute live demo.'}
    ],
-   rules:['HTML, CSS and JavaScript; any library loaded from a CDN.', 'The site must be built during the event. No starter templates or AI code tools.', 'Both twist cards must work, and a user must still be able to complete the task.', 'Submit a live link and a GitHub repo through the Google Form before the deadline.'],
+   rules:['HTML, CSS and JavaScript; any library loaded from a CDN.', 'The site must be built during the event. No starter templates.', 'Both twist cards must work, and a user must still be able to complete the task.', 'Submit a live link and a GitHub repo through the Google Form before the deadline.'],
    judge:'Creativity 30, originality 20, usability despite the chaos 20, technical execution 20, demo 10.'},
 
   {id:'imposter-the-code', c:'tech', i:'mask', t:'IMPOSTER: CODE',
    d:'A silent deduction game: solve the same code, then vote out the secret Imposter teams whose numbers don’t add up.',
-   team:'TEAM 4', when:'DAY 2 · 09 JAN 2027 · 11:40 AM-3:05 PM', where:'HALL', platform:'EVENT PORTAL',
+   team:'TEAM 4', when:'DAY 2 · 09 JAN 2027 · 11:40 AM-3:05 PM', platform:'EVENT PORTAL',
    about:['Every team solves the same short code each round. A few teams are secretly made Imposters and shown on the board with a fake answer, and the rest vote out the teams whose numbers do not add up.', 'Imposters are redrawn every round, so every team plays both sides.'],
    rounds:[{n:'PRACTICE ROUND', when:'11:40-11:55 AM'}, {n:'GAME ROUNDS · 25 MIN EACH', when:'3 TO 5 ROUNDS', p:'Secret role, 10 minutes to solve, read the board, vote, then the reveal.'}],
    rules:['Stay silent. No talking or signalling to other teams.', 'Solve in 10 minutes and type both checkpoints and your answer.', 'Read the board: honest numbers fit together, fake numbers do not.', 'Vote once per round. The most-voted teams are out.', 'One audit per game. No AI, compilers or websites.'],
@@ -92,7 +99,7 @@ export const EVENTS: AstraEvent[] = [
 
   {id:'syntax-speedway', c:'tech', i:'car', t:'SYNTAX SPEEDWAY',
    d:'The Day 1 main event. Your team is a race car: solve code puzzles to clear checkpoints and play power-up cards.',
-   team:'TEAM 2–4', when:'DAY 1 · 08 JAN 2027 · 12:35-3:45 PM', where:'LAB OR HALL',
+   team:'TEAM 2–4', when:'DAY 1 · 08 JAN 2027 · 12:35-3:45 PM',
    about:['A coding race: each team is a car, clears checkpoints by answering short code puzzles, and earns power-up cards that speed it up or slow rivals down.', 'No other tech event runs during the Qualifying Lap, so every Day 1 participant can race.'],
    rounds:[
      {n:'QUALIFYING LAP', when:'12:35-2:05 PM · ALL TEAMS', p:'Predict the output of short snippets, then find the buggy line.'},
@@ -103,30 +110,31 @@ export const EVENTS: AstraEvent[] = [
 
   {id:'bomb-diffuse', c:'tech', i:'bomb', t:'BOMB DIFFUSE',
    d:'Defuse a virtual bomb before the countdown ends. Every correct answer reveals the next wire to cut.',
-   team:'TEAM 3', when:'DAY 1 · 08 JAN 2027 · 2:15-3:45 PM', where:'HALL',
+   team:'TEAM 3', when:'DAY 1 · 08 JAN 2027 · 2:15-3:45 PM',
    about:['A technical quiz dressed as a bomb defusal: teams answer Computer Networks, Operating Systems, DBMS and aptitude questions, and each answer names the next wire to cut before a 6-minute countdown ends.'],
    rounds:[{n:'ROUND 1', when:'ALL TEAMS', p:'Bomb 1 (easy), then Bomb 2 (medium).'}, {n:'ROUND 2', when:'TOP TEAMS', p:'Bomb 3 (hard), then Bomb 4 (expert).'}],
    rules:['Solve together and hand your answer slip to the marshal.', 'Theory question: the option number is the wire. Aptitude question: the last digit of the answer is the wire.', 'Wrong answer: 30 seconds lost.', 'Cut all 6 wires before time runs out. The faster you finish, the more points you get.'],
    judge:'Defused: 100 + 10 per second left. Exploded: 10 per wire cut.',
    split:FEWER},
 
-  {id:'workshop', c:'ws', i:'brain', t:'WORKSHOP',
+  {id:'workshop', c:'ws', feat:'ws', i:'bulb', t:'WORKSHOP',
    d:'A hands‑on session with an industry or academic expert on a current technology.',
-   foot:'HANDS-ON', when:'DAY 2 · 09 JAN 2027 · 2:30-4:00 PM', where:'ON CAMPUS',
+   foot:'HANDS-ON', when:'DAY 2 · 09 JAN 2027 · 2:30-4:00 PM',
    about:['A hands‑on technical session led by an industry or academic expert, designed to give students practical exposure to a current technology.'],
    rules:['The workshop topic and resource person will be announced in due course.']},
 
   {id:'capture-the-flag', c:'tech', i:'flag', t:'CAPTURE THE FLAG',
    d:'Solve security puzzles in reverse engineering, forensics and binary exploitation to uncover hidden flags.',
-   team:'TEAM 2–3', when:'DAY 2 · 09 JAN 2027 · 10:00 AM-1:10 PM', where:'LAB', platform:'CTFd',
+   team:'TEAM OF 2 ONLY', when:'DAY 2 · 09 JAN 2027 · 10:00 AM-1:10 PM', platform:'CTFd',
    about:['A jeopardy-style cybersecurity contest: teams solve security puzzles to uncover hidden flags in reverse engineering, data forensics and binary exploitation.', 'It runs on a campus CTFd server, in a safe and controlled environment.'],
    rounds:[{n:'ROUND 1 · 1.5 HOURS', when:'10:00-11:30 AM · ALL TEAMS'}, {n:'ROUND 2 · 1.5 HOURS', when:'11:40 AM-1:10 PM · TOP 10 TEAMS'}],
-   rules:[['Categories', 'Reverse Engineering, Data Forensics and Binary Exploitation.'], 'Flag format: ASTRA{...}. Each challenge has one hint, costing 20% of its points.', 'Attack only the challenge files and servers. Do not share flags or hints.', 'Internet allowed for documentation and tools; AI chatbots are not.'],
-   judge:'Ranked on points, with ties broken by the time of the last correct flag. Round 2 starts from zero.'},
+   rules:[['Team size', 'Only teams of exactly 2 people are allowed.'], ['Categories', 'Reverse Engineering, Data Forensics and Binary Exploitation.'], 'Flag format: ASTRA{...}. Each challenge has one hint, costing 20% of its points.', 'Attack only the challenge files and servers. Do not share flags or hints.', 'Internet allowed for documentation and tools; AI chatbots are not.'],
+   judge:'Ranked on points, with ties broken by the time of the last correct flag. Round 2 starts from zero.',
+   split:'Teams of exactly 2 people only. A team of 3 or 4 must pick 2 players for the CTF.'},
 
   {id:'comic-codex', c:'tech', i:'book', t:'COMIC CODE',
    d:'A technical treasure hunt told through a comic book. The answers hide in the dialogue, panels and background.',
-   team:'TEAM 3', when:'DAY 2 · 09 JAN 2027 · 2:15-3:45 PM', where:'HALL',
+   team:'TEAM 3', when:'DAY 2 · 09 JAN 2027 · 2:15-3:45 PM',
    about:['A technical treasure hunt told through an original comic book. Each team gets the story chapter by chapter, and the answers to the technical questions are hidden in the panels: in dialogue, code fragments drawn into the art, background details and visual clues.', '5 chapters, 3 questions each, on C, Python, data structures, networks, DBMS and logic. No phones or internet.'],
    rulesTitle:'HOUSE RULES',
    rules:[
@@ -174,7 +182,7 @@ export const EVENTS: AstraEvent[] = [
 
   {id:'ipl-auction', c:'non', i:'ball', t:'IPL AUCTION', format:'TEAM OF 3', foot:'TEAM 3 · 3 ROUNDS',
    tag:'Bid smart. Build the best XI.',
-   when:'DAY 1 · 08 JAN 2027 · 1:30-4:00 PM', where:'AUDITORIUM AND PANEL HALLS',
+   when:'DAY 1 · 08 JAN 2027 · 1:30-4:00 PM',
    d:'A cricket quiz picks the top 20 teams, who then build a franchise in a live auction with a ₹100 crore purse.',
    about:['A cricket quiz picks the top 20 teams, who then build a franchise in a live auction with a fake ₹100 crore purse.', 'Hidden player ratings and a surprise Pitch Card decide the best squad.'],
    rounds:[
@@ -212,4 +220,4 @@ export const EVENTS: AstraEvent[] = [
    rules:['Only one member per team inside the room; the other two navigate from the live feed.', 'Only the assigned code words are allowed, not words like “left” or “forward”.', 'The blindfold stays on throughout. Removing it means disqualification.', 'No running or unsafe movement.'],
    judge:'+20 for collecting the object, +10 for finishing in time, −5 for each direct direction word.'}
 ];
-export const LABEL: Record<EventCategory, string> = {tech:'TECH', non:'NON-TECH', ws:'WORKSHOP', hack:'HACKATHON'};
+export const LABEL: Record<EventCategory, string> = {tech:'TECH', non:'NON-TECH', ws:'WORKSHOP', hack:'HACKATHON', flag:'FLAGSHIP'};

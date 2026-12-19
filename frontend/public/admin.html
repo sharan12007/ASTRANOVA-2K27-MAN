@@ -413,7 +413,7 @@
 /* staff header: who is signed in, sign out, switch account */
 (function () {
   const A = window.AstraAuth;
-  const page = location.pathname.split('/').pop() || 'scanner.html';
+  const page = (location.pathname.split('/').pop() || 'scanner').replace(/(\.html)?$/, '.html'); // clean URLs: /scanner → scanner.html
   document.querySelectorAll('[data-signout]').forEach(a => a.onclick = async e => { e.preventDefault(); await A.signOut(); location.href = 'profile.html?next=' + page; });
   document.querySelectorAll('[data-switch]').forEach(b => b.onclick = async () => { await A.signOut(); location.href = 'profile.html?next=' + page; });
   A.getUser().then(u => document.querySelectorAll('[data-signout]').forEach(a => { a.hidden = !u; }));

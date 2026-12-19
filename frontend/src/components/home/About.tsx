@@ -1,7 +1,7 @@
 import { ABOUT } from '@/content/about';
 
 /**
- * Player briefing: what the symposium is, with four count-up stats over the CRT Warp background.
+ * Player briefing: what the symposium is, with four quick-fact tiles over the CRT Warp background.
  * Reveals (typed kicker, word rise, wipe, pop + count-up) and the WebGL background are run by the home engine.
  */
 export function About() {
@@ -19,13 +19,12 @@ export function About() {
           <p className="lead" data-fx="wipe">
             {ABOUT.lead}
           </p>
-          <div className="stats" data-fx="pop">
-            {ABOUT.stats.map((s) => (
-              <div className="stat" key={s.label}>
-                <b data-count={s.count} data-suffix={s.suffix}>
-                  {s.count.toLocaleString('en-IN') + s.suffix}
-                </b>
-                <span>{s.label}</span>
+          <div className="stats facts" data-fx="pop">
+            {ABOUT.facts.map((f) => (
+              <div className="stat fact" key={f.k}>
+                <span className="fact-k">{f.k}</span>
+                <b>{f.v}</b>
+                <small>{f.s}</small>
               </div>
             ))}
           </div>
