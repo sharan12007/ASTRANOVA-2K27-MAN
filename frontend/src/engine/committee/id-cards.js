@@ -4,7 +4,7 @@
  */
 const W = 1024, H = 1440, MINT = '#4ef0b4', MINT3 = '#0e5e46';
 export const BG = '#081013';
-const SILVER = '#e4e9eb', SILVER3 = '#5e6a6f', MUTED = '#8a989d';
+const SILVER = '#e4e9eb', SILVER3 = '#5e6a6f';
 export const PX = n => `${n}px "Press Start 2P", monospace`;
 export const VT = n => `${n}px VT323, monospace`;
 const ASTRO = [
@@ -64,12 +64,11 @@ export function front(m, i, photo){
   g.fillStyle = SILVER; fitText(g, m.name, PX, 860, 46); g.fillText(m.name, W / 2, 1010);
   g.fillStyle = MINT; g.fillRect(90, 1045, W - 180, 92);
   g.fillStyle = BG; fitText(g, m.role, PX, W - 240, 40); g.fillText(m.role, W / 2, 1111);
-  g.fillStyle = MUTED; g.font = VT(54); g.fillText(`ID · AN27-${String(i + 1).padStart(3, '0')}`, W / 2, 1210);
   // barcode
   let x = 210, seed = (i + 1) * 9301;
   const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
   g.fillStyle = MINT;
-  while (x < W - 210){ const w = 4 + Math.floor(rnd() * 3) * 5; g.fillRect(x, 1240, w, 80); x += w + 6 + Math.floor(rnd() * 3) * 5; }
+  while (x < W - 210){ const w = 4 + Math.floor(rnd() * 3) * 5; g.fillRect(x, 1200, w, 80); x += w + 6 + Math.floor(rnd() * 3) * 5; }
   g.fillStyle = SILVER3; g.font = PX(18); g.fillText('TAP TO FLIP  ↻', W / 2, 1372);
   return c;
 }

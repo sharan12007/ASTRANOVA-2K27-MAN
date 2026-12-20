@@ -13,7 +13,7 @@ export interface CrewMember {
 }
 
 export const COMMITTEE: CrewMember[] = [
-  { role: 'PRESIDENT', name: 'PRASANNA ADITHYAA R', year: 'IV YEAR', phone: '+91 00000 00000', photo: '/img/president-prasanna.jpg' },
+  { role: 'PRESIDENT', name: 'MOHAMED SHAHEETH', year: 'IV YEAR', phone: '+91 74189 93206', photo: '/img/president-shaheeth.jpg' },
   { role: 'VICE PRESIDENT', name: 'KAVIYA', year: 'IV YEAR', phone: '+91 00000 00000', photo: '' },
   { role: 'TECH LEAD', name: 'SABARI', year: 'III YEAR', phone: '+91 00000 00000', photo: '' },
   { role: 'TECH LEAD', name: 'AMUTHA', year: 'III YEAR', phone: '+91 00000 00000', photo: '' },

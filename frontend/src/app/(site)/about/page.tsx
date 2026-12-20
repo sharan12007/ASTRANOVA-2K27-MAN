@@ -7,7 +7,7 @@ import '@/styles/about.css';
 export const metadata = pageMetadata({
   title: 'About · Astranova 2K27',
   description:
-    'About Astranova 2K27, a two-day national level technical symposium at Coimbatore Institute of Technology, Coimbatore, on 8–9 January 2027, and its president Prasanna Adithyaa R.',
+    'About Astranova 2K27, a two-day national level technical symposium at Coimbatore Institute of Technology, Coimbatore, on 8–9 January 2027, and its president Mohamed Shaheeth.',
   path: '/about',
   ogTitle: 'About Astranova 2K27',
   ogDescription: 'A two-day national level IT technical symposium. Dream it, code it, launch it.',
@@ -52,8 +52,8 @@ export default function AboutPage() {
               {/* eslint-disable-next-line @next/next/no-img-element -- static export */}
               <img
                 className="ph"
-                src="/img/president-prasanna.jpg"
-                alt="Prasanna Adithyaa R, President of Astranova 2K27"
+                src="/img/president-shaheeth.jpg"
+                alt="Mohamed Shaheeth, President of Astranova 2K27"
                 width="480"
                 height="480"
               />
@@ -61,9 +61,9 @@ export default function AboutPage() {
             </div>
             <div>
               <span className="role">PRESIDENT</span>
-              <h3>PRASANNA ADITHYAA R</h3>
+              <h3>MOHAMED SHAHEETH</h3>
               <p>
-                Prasanna Adithyaa R is the President of Astranova 2K27. He leads the organizing committee and is
+                Mohamed Shaheeth is the President of Astranova 2K27. He leads the organizing committee and is
                 responsible for the event as a whole, from planning the missions and bringing in sponsors to making sure
                 every player has a great two days.
               </p>
