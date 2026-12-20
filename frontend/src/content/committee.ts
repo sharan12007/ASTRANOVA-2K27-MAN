@@ -18,7 +18,7 @@ export const COMMITTEE: CrewMember[] = [
   { role: 'TECH LEAD', name: 'SABARI', year: 'III YEAR', phone: '+91 00000 00000', photo: '' },
   { role: 'TECH LEAD', name: 'AMUTHA', year: 'III YEAR', phone: '+91 00000 00000', photo: '' },
   { role: 'NON-TECH LEAD', name: 'SANTHOSH A', year: 'III YEAR', phone: '+91 99444 99797', photo: '/img/crew-santhosh.jpg' },
-  { role: 'NON-TECH LEAD', name: 'HEMA', year: 'III YEAR', phone: '+91 00000 00000', photo: '' },
+  { role: 'NON-TECH LEAD', name: 'HEMA', year: 'III YEAR', phone: '+91 80121 35977', photo: '/img/crew-hema.jpg' },
   { role: 'WEB TEAM', name: 'LAKSHMI SURYA', year: 'III YEAR', phone: '+91 00000 00000', photo: '' },
   { role: 'WEB TEAM', name: 'SHARAN ESHWAR', year: 'III YEAR', phone: '+91 00000 00000', photo: '' },
   { role: 'WEB TEAM', name: 'HARISH', year: 'III YEAR', phone: '+91 00000 00000', photo: '' },
