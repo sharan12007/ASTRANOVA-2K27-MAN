@@ -233,7 +233,7 @@ async function submitPayment(teamId, user, paymentId, body) {
 // Every sent payment with what the sheet shows. The sheet's script asks every few minutes.
 async function sheetPayments() {
   const { rows } = await db.query(
-    `select p.id, p.team_id, t.name as team_name, p.kind, p.amount::text, p.per_person::text, p.utr, p.status,
+    `select p.id, p.team_id, t.name as team_name, p.kind, p.pass_ids, p.amount::text, p.per_person::text, p.utr, p.status,
             p.submitted_at, p.decided_by, p.decided_at, p.reason, p.screenshot_url,
             (p.screenshot is not null) as has_screenshot,
             (select string_agg(pt.title, ' + ' order by pt.sort_order) from pass_types pt where pt.id = any(p.pass_ids)) as passes,

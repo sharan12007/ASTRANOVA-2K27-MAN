@@ -28,9 +28,10 @@
  *   - and syncSitePayments rewrites the SITE PAYMENTS tab: every payment a captain sent on the
  *     team page (team, captain, members, passes, amount, UTR, status), and saves each new
  *     payment screenshot in Google Drive (the Screenshot column links to it).
- *     Drive folder: set SCREENSHOT_FOLDER_ID in Script Properties to the id of the folder you
- *     already use (the part after /folders/ in its link); without it a folder
- *     "ASTRANOVA site payment screenshots" is made in your Drive.
+ *     Drive folder: the SAME folder that pass's Google Form saves its screenshots in (found by
+ *     itself; a payment for several passes goes to its first pass's folder). To use one folder
+ *     for everything instead, set SCREENSHOT_FOLDER_ID in Script Properties (the part after
+ *     /folders/ in the folder's link).
  *     These tabs are rewritten each time: do not type in them. The form tabs stay as they are.
  *  The website is where payments are approved. Do not change Payment status by hand any more.
  * ==================================================================
@@ -250,12 +251,43 @@ const SP_HEAD = ['#', 'Payment ID', 'Team ID', 'Team name', 'Passes', 'People pa
                  'Screenshot', 'Sent on', 'Status', 'Verified by', 'Verified on', 'Reason'];
 const SP_STATUS = { review: 'Under review', approved: 'Verified', rejected: 'Rejected' };
 
-function screenshotFolder_() {
+// Where a payment's screenshot goes:
+//  1. SCREENSHOT_FOLDER_ID in Script Properties, if set (one folder for all);
+//  2. otherwise the folder where that pass's Google Form already keeps its screenshots
+//     (found from a screenshot link in the form's tab; a payment with several passes uses its first pass);
+//  3. otherwise a folder "ASTRANOVA site payment screenshots".
+const folderCache_ = {};
+function screenshotFolder_(passIds) {
   const id = String(PropertiesService.getScriptProperties().getProperty('SCREENSHOT_FOLDER_ID') || '').trim();
-  if (id) return DriveApp.getFolderById(id);
-  const name = 'ASTRANOVA site payment screenshots';
-  const it = DriveApp.getFoldersByName(name);
-  return it.hasNext() ? it.next() : DriveApp.createFolder(name);
+  if (id) return folderCache_[''] || (folderCache_[''] = DriveApp.getFolderById(id));
+  const passId = (passIds || [])[0] || '';
+  if (passId && folderCache_[passId] === undefined) folderCache_[passId] = formFolder_(passId);
+  if (passId && folderCache_[passId]) return folderCache_[passId];
+  if (!folderCache_['*']) {
+    const name = 'ASTRANOVA site payment screenshots';
+    const it = DriveApp.getFoldersByName(name);
+    folderCache_['*'] = it.hasNext() ? it.next() : DriveApp.createFolder(name);
+  }
+  return folderCache_['*'];
+}
+
+// The Drive folder of the first screenshot uploaded through this pass's form, or null.
+function formFolder_(passId) {
+  const tab = Object.keys(SITE_PASS).filter(function (k) { return SITE_PASS[k] === passId; })[0];
+  const sh = tab && getSpreadsheet_().getSheetByName(tab);
+  if (!sh || sh.getLastRow() < 2) return null;
+  const values = sh.getRange(2, 1, Math.min(sh.getLastRow() - 1, 200), sh.getLastColumn()).getValues();
+  for (let r = 0; r < values.length; r++) {
+    for (let c = 0; c < values[r].length; c++) {
+      const m = /drive\.google\.com\/(?:open\?id=|file\/d\/)([A-Za-z0-9_-]{10,})/.exec(String(values[r][c]));
+      if (!m) continue;
+      try {
+        const parents = DriveApp.getFileById(m[1]).getParents();
+        if (parents.hasNext()) return parents.next();
+      } catch (err) { /* no access to that file: try the next */ }
+    }
+  }
+  return null;
 }
 
 // Runs after pullDecisions (every 5 minutes). Can also be run by hand.
@@ -269,13 +301,13 @@ function syncSitePayments() {
   const list = get('/api/forms/site-payments').payments || [];
 
   // new screenshots go to Drive (a few per run, so one run never takes too long)
-  let saved = 0, folder = null;
+  let saved = 0;
   list.forEach(function (p) {
     if (p.screenshot_url || !p.has_screenshot || saved >= 25) return;
     try {
       const shot = get('/api/forms/site-payments/' + encodeURIComponent(p.id) + '/screenshot');
       const ext = { 'image/png': 'png', 'image/webp': 'webp' }[shot.type] || 'jpg';
-      folder = folder || screenshotFolder_();
+      const folder = screenshotFolder_(p.pass_ids);
       const file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(shot.base64), shot.type,
         p.id + ' · ' + p.team_name + ' · UTR ' + p.utr + '.' + ext));
       p.screenshot_url = file.getUrl();
