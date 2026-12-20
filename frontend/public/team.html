@@ -55,6 +55,10 @@
 .tag.bad{border-color:var(--red);color:var(--red)}
 .ev .note{font:17px var(--vt);color:#ffd27a}
 .entry{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fakewarn{border:3px solid var(--red);background:rgba(255,80,80,.08);color:var(--ink);padding:12px 14px;margin:0;font:18px/1.35 var(--vt)}
+.fakewarn b{display:block;font:11px/1.7 var(--px);color:var(--red);margin-bottom:4px}
+.leaverow{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.due{font:16px var(--vt);color:#ffd27a}
 @media print{
   .qr{width:220px}
   .ev,.plist li{border-color:#000;background:#fff;color:#000}
@@ -111,6 +115,10 @@
       <p class="msg" id="peopleMsg" role="status" hidden></p>
       <p class="hint no-print" id="peopleNote"></p>
       <div class="no-print" id="unpaidBox" hidden></div>
+      <div class="leaverow no-print" id="leaveRow" hidden>
+        <button class="small-btn danger" type="button" id="btnLeave">LEAVE TEAM</button>
+        <span class="hint" id="leaveNote"></span>
+      </div>
     </div>
 
     <div class="box">
@@ -145,7 +153,7 @@
 <script src="js/vendor/supabase-2.120.0.js"></script>
 <script src="js/config.js?v=20261218i"></script>
 <script src="js/auth.js?v=20261218d"></script>
-<script src="js/astra-api.js?v=20261220c"></script>
+<script src="js/astra-api.js?v=20261220d"></script>
 <script src="js/astra-ui.js?v=20261220b"></script>
 <script>
 (function () {
@@ -159,6 +167,7 @@
   let teamId = q.get('team_id') || '';
   let T = null;              // current team view
   let picked = new Set();    // passes ticked in the picker
+  let myEmail = '';          // the signed-in Google email
 
   const broken = text => { $('brokenMsg').textContent = text; show('vBroken'); };
   const api = (path, opts) => Api.call('/api/teams/' + encodeURIComponent(teamId) + path, opts);
@@ -222,6 +231,13 @@
       let tag = pp.role === 'captain' ? '<span class="tag ok">★ CAPTAIN</span>'
         : pp.status === 'accepted' ? '<span class="tag ok">✓ IN TEAM</span>' : '<span class="tag wait">REQUEST WAITING</span>';
       if (pp.status === 'accepted' && hasPasses) tag += pp.paid ? ' <span class="tag ok">PAID</span>' : pp.in_review ? ' <span class="tag wait">PAYMENT UNDER REVIEW</span>' : ' <span class="tag bad">NOT PAID</span>';
+      const d = pp.passes_due;
+      if (d && d.count) {
+        const left = d.count + ' PASS' + (d.count === 1 ? '' : 'ES') + ' LEFT TO PAY · ' + rupees(d.amount);
+        tag += pp.status === 'accepted'
+          ? ` <span class="due" title="${esc(d.titles.join(' + '))}">${left}: CANNOT PLAY OR ENTER UNTIL PAID</span>`
+          : ` <span class="due" title="${esc(d.titles.join(' + '))}">${left} AFTER ACCEPTING</span>`;
+      }
       const btn = canEdit() && pp.role !== 'captain'
         ? `<button type="button" class="small-btn danger no-print" data-${pp.status === 'accepted' ? 'remove' : 'cancel'}="${esc(pp.email)}">${pp.status === 'accepted' ? 'REMOVE' : 'CANCEL'}</button>` : '';
       return `<li><b>${esc(pp.name || pp.email)}${pp.name ? ' · ' + esc(pp.email) : ''}${pp.college ? ' · ' + esc(pp.college) : ''}</b>${tag}${btn}</li>`;
@@ -230,7 +246,7 @@
     $('peopleNote').textContent = isCaptain()
       ? (v.team.locked ? 'The team is locked.' : v.people.length < v.max_people
         ? 'Add up to ' + (v.max_people - 1) + ' friends by their Google email. They must sign in on this website first, then they accept your request in their INBOX on the passes page.'
-          + (hasPasses ? ' Someone who joins now pays for all of your team’s passes before they can play.' : '')
+          + (hasPasses ? ' Your team has ' + v.due_per_person.count + ' pass' + (v.due_per_person.count === 1 ? '' : 'es') + ' (' + v.due_per_person.titles.join(' + ') + '): anyone who joins now has ' + rupees(v.due_per_person.amount) + ' left to pay and cannot play or enter until that is paid and approved.' : '')
         : 'Your team is full.')
       : 'Only the captain can add or remove people.';
     const u = unpaid();
@@ -241,7 +257,20 @@
       box.innerHTML = `<p class="warnbar" style="margin:14px 0 10px">${u.length} MEMBER${u.length === 1 ? ' HAS' : 'S HAVE'} NOT PAID: ${esc(u.map(x => x.name || x.email).join(', '))}. Every member holds the same passes: ${rupees(per)} each for ${esc(v.passes.map(p => p.title).join(' + '))}.</p>
         <button class="pbtn mint" type="button" id="btnPayMembers">PAY FOR ${u.length === 1 ? 'THIS MEMBER' : 'THESE MEMBERS'} · ${rupees(per * u.length)}</button>`;
     }
+    // LEAVE TEAM: anyone (the captain too) while nothing is paid for them
+    const mine = me();
+    const canLeave = !!mine && !v.team.locked && !mine.paid && !mine.in_review;
+    $('leaveRow').hidden = !mine || v.team.locked;
+    $('btnLeave').hidden = !canLeave;
+    $('leaveNote').textContent = !mine || v.team.locked ? ''
+      : mine.paid ? 'Your passes are paid, so you cannot leave this team.'
+      : mine.in_review ? 'A payment that covers you is under review, so you cannot leave now.'
+      : isCaptain() ? (nextCaptain() ? 'If you leave, ' + (nextCaptain().name || nextCaptain().email) + ' becomes the captain.' : 'You are the only member: leaving closes the team.')
+      : 'You can leave while your passes are not paid.';
   }
+
+  const me = () => T.people.find(x => x.status === 'accepted' && x.email === myEmail) || null;
+  const nextCaptain = () => accepted().find(x => x.email !== myEmail) || null;
 
   function renderPasses(v) {
     $('passList').innerHTML = v.passes.length
@@ -300,6 +329,7 @@
       }).join('')}</div>
       <p class="total">${pickedNow.length ? rupees(per) + ' × ' + n + ' = ' + rupees(per * n) : 'NO PASS CHOSEN'}</p>
       ${waiting ? '<p class="warnbar">' + waiting + ' REQUEST' + (waiting === 1 ? ' IS' : 'S ARE') + ' STILL WAITING. If you pay now, anyone who joins later pays for their own passes separately.</p>' : ''}
+      <p class="fakewarn" style="margin:0 0 12px"><b>⚠ WARNING</b>Pay the real amount and send the real screenshot. Fake, edited or reused payment screenshots get the whole team DISQUALIFIED.</p>
       <button class="pbtn mint" type="button" id="btnPay"${pickedNow.length ? '' : ' disabled'}>▶ PAY ${pickedNow.length ? rupees(per * n) : ''}</button>`;
   }
 
@@ -317,13 +347,13 @@
         <li>Pay, copy the 12-digit UPI reference (UTR) and take a screenshot of the successful payment.</li>
         <li>Type the UTR below, add the screenshot and press SEND. Your passes show UNDER REVIEW; once the organisers approve the payment, your events open and your team QR appears.</li>
       </ol>
+      <p class="fakewarn" role="alert"><b>⚠ WARNING · FAKE SCREENSHOTS = DISQUALIFIED</b>Every payment is matched with the bank statement: UTR and exact amount. A fake, edited, cropped-out or reused screenshot, or a UTR that is not yours, gets the WHOLE TEAM DISQUALIFIED from Astranova 2K27.</p>
       <form class="payform" id="payForm">
         <label>UPI REFERENCE (UTR) · 12 DIGITS<input id="utrIn" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="e.g. 412345678901" required></label>
         <label>PAYMENT SCREENSHOT · JPG OR PNG<input id="shotIn" type="file" accept="image/jpeg,image/png,image/webp" required></label>
         <img class="shotprev" id="shotPrev" alt="Your screenshot" hidden>
         <button class="pbtn mint wide" type="submit" id="btnSendPay">▶ SEND UTR AND SCREENSHOT</button>
       </form>
-      <p class="hint" style="margin:0">Reused or edited screenshots disqualify the team. The organisers match every payment with the bank.</p>
       <div class="row"><button class="pbtn ghost" type="button" id="btnCancelPay">CANCEL THIS PAYMENT</button></div>
     </div>`;
   }
@@ -479,7 +509,7 @@
     const r = await api(path, { method: 'POST', body });
     if (!r.ok) { msg($('peopleMsg'), upper(r.data.error), 'err'); return false; }
     await load();
-    msg($('peopleMsg'), okText, 'ok');
+    msg($('peopleMsg'), typeof okText === 'function' ? okText(r.data) : okText, 'ok');
     return true;
   }
 
@@ -488,7 +518,12 @@
     const email = $('inviteEmail').value.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return msg($('peopleMsg'), 'ENTER A VALID GOOGLE EMAIL', 'err');
     const b = $('btnInvite'); b.disabled = true; b.textContent = 'SENDING…';
-    const ok = await teamAction('/invite', { email }, '✓ REQUEST SENT. YOUR FRIEND ACCEPTS IT IN THEIR INBOX ON THE PASSES PAGE.');
+    const ok = await teamAction('/invite', { email }, r => {
+      const d = r.passes_due;
+      return '✓ REQUEST SENT. YOUR FRIEND ACCEPTS IT IN THEIR INBOX ON THE PASSES PAGE.'
+        + (d && d.count ? ' NOTE: ' + email.toUpperCase() + ' HAS ' + d.count + ' PASS' + (d.count === 1 ? '' : 'ES') + ' LEFT TO PAY (' + d.titles.join(' + ') + ' · ' + rupees(d.amount)
+          + '). AFTER THEY ACCEPT, PAY FOR THEM WITH "PAY FOR THIS MEMBER". THEY CANNOT PLAY OR ENTER UNTIL THAT PAYMENT IS APPROVED.' : '');
+    });
     b.disabled = false; b.textContent = 'SEND REQUEST';
     if (ok) $('inviteEmail').value = '';
   };
@@ -505,6 +540,18 @@
     }
   });
 
+  $('btnLeave').onclick = async () => {
+    const nc = isCaptain() ? nextCaptain() : null;
+    const text = isCaptain()
+      ? (nc ? 'Leave this team? ' + (nc.name || nc.email) + ' becomes the captain.' : 'Leave this team? You are the only member, so the team is closed and its waiting requests are cancelled.')
+      : 'Leave this team? You are taken out of its events. You can join or make another team afterwards.';
+    if (!confirm(text)) return;
+    const b = $('btnLeave'); b.disabled = true; b.textContent = 'LEAVING…';
+    const r = await api('/leave', { method: 'POST' });
+    if (!r.ok) { b.disabled = false; b.textContent = 'LEAVE TEAM'; return msg($('peopleMsg'), upper(r.data.error), 'err'); }
+    location.replace('passes.html');
+  };
+
   $('renameForm').onsubmit = async e => {
     e.preventDefault();
     const r = await api('', { method: 'PATCH', body: { name: $('renameInput').value } });
@@ -518,6 +565,7 @@
     let user = null;
     try { user = await Auth.getUser(); } catch (e) { /* signed out */ }
     if (!user) return show('vSignedOut');
+    myEmail = String(user.email || '').toLowerCase();
     if (!teamId) return location.replace('passes.html'); // your team is listed on the passes page
     if (!/^AN27TM-[A-Z2-9]{8}$/.test(teamId)) return broken('This team link is not valid.');
     await load();

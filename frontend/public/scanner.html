@@ -95,7 +95,7 @@ main{max-width:640px}
 <script src="js/vendor/supabase-2.120.0.js"></script>
 <script src="js/config.js?v=20261218i"></script>
 <script src="js/auth.js?v=20261218d"></script>
-<script src="js/astra-api.js?v=20261220c"></script>
+<script src="js/astra-api.js?v=20261220d"></script>
 <script src="js/astra-ui.js?v=20261220b"></script>
 <script>
 (function () {
@@ -253,13 +253,15 @@ main{max-width:640px}
       return;
     }
     if (d.mode === 'gate') {
-      const left = d.people.filter(p => !p.entered_at);
+      const left = d.people.filter(p => !p.entered_at && p.paid !== false);
       buzz(left.length > 0);
       $('result').innerHTML = header(d) + `
-        <div class="big-status ${left.length ? 'ok' : 'warn'}">${left.length ? '✓ VALID TEAM · TICK WHO IS HERE · ONE SCAN PER TEAM' : 'EVERYONE ALREADY ENTERED TODAY'}</div>
+        <div class="big-status ${left.length ? 'ok' : 'warn'}">${left.length ? '✓ VALID TEAM · TICK WHO IS HERE · ONE SCAN PER TEAM' : d.people.some(p => !p.entered_at) ? '✗ NOBODY LEFT WHO HAS PAID' : 'EVERYONE ALREADY ENTERED TODAY'}</div>
         <div class="who">${d.people.map(p => p.entered_at
           ? `<label class="done"><input type="checkbox" disabled checked> ${esc(p.name || p.email)} · ${esc(p.college || '')}<small>ENTERED ${esc(time(p.entered_at))}${p.entered_with ? ' WITH ' + esc(p.entered_with) : ''}</small></label>`
-          : `<label><input type="checkbox" value="${esc(p.email)}"${p.paid === false ? '' : ' checked'}> ${esc(p.name || p.email)} · ${esc(p.college || '')}<small>${p.role === 'captain' ? 'CAPTAIN' : ''}${p.paid === false ? ' <span class="tag bad">NOT PAID</span>' : ''}</small></label>`).join('')}</div>
+          : p.paid === false
+            ? `<label class="done"><input type="checkbox" disabled> ${esc(p.name || p.email)} · ${esc(p.college || '')}<small><span class="tag bad">NOT PAID · CANNOT ENTER</span></small></label>`
+            : `<label><input type="checkbox" value="${esc(p.email)}" checked> ${esc(p.name || p.email)} · ${esc(p.college || '')}<small>${p.role === 'captain' ? 'CAPTAIN' : ''}</small></label>`).join('')}</div>
         ${left.length ? '<button class="pbtn mint wide" type="button" id="btnGate">✓ LET IN TICKED PEOPLE</button>' : ''}
         <p class="msg" id="resMsg" hidden></p>`;
       const b = $('btnGate');
@@ -284,7 +286,7 @@ main{max-width:640px}
       const title = esc(d.event.title);
       if (!p.enough) {
         buzz(false);
-        $('result').innerHTML = html + `<div class="big-status bad">✗ NOT ENOUGH MEMBERS · ${title} NEEDS AT LEAST ${p.min_size} PLAYERS, THIS TEAM HAS ${p.team_size}</div>`;
+        $('result').innerHTML = html + `<div class="big-status bad">✗ NOT ENOUGH PAID MEMBERS · ${title} NEEDS AT LEAST ${p.min_size} PLAYERS, THIS TEAM HAS ${p.team_size} PAID${p.unpaid ? ' (' + p.unpaid + ' NOT PAID)' : ''}</div>`;
         return;
       }
       const doneHere = d.entries.filter(e => e.code === 'played' && justDone.has(e.id)).length;
@@ -299,7 +301,9 @@ main{max-width:640px}
         <div class="big-status warn">WHO IS PLAYING? · ${rule}</div>
         <div class="who">${p.people.map(x => x.checked_in
           ? `<label class="done"><input type="checkbox" disabled checked> ${esc(x.name)}<small>CHECKED IN${justDone.size ? ' NOW' : ''}</small></label>`
-          : `<label><input type="checkbox" value="${esc(x.email)}"${x.planned ? ' checked' : ''}> ${esc(x.name)}<small>${x.planned ? 'PLANNED' : ''}${x.at_gate === false ? ' · NOT AT GATE' : ''}</small></label>`).join('')}</div>
+          : x.paid === false
+            ? `<label class="done"><input type="checkbox" disabled> ${esc(x.name)}<small><span class="tag bad">NOT PAID · CANNOT PLAY</span></small></label>`
+            : `<label><input type="checkbox" value="${esc(x.email)}"${x.planned ? ' checked' : ''}> ${esc(x.name)}<small>${x.planned ? 'PLANNED' : ''}${x.at_gate === false ? ' · NOT AT GATE' : ''}</small></label>`).join('')}</div>
         <p class="hint" id="pickCount"></p><button class="pbtn mint wide" type="button" id="btnCreate">✓ CHECK IN TICKED PLAYERS</button>
         ${anyPlanned || !d.entries.length ? '' : '<p class="hint">Planned players are ticked. Untick anyone absent and tick who is playing instead.</p>'}
         ${d.entries.filter(e => e.code === 'played').map(e => canJudge(d.event.id) ? `<button class="small-btn danger" type="button" data-undo="${esc(e.id)}">UNDO ${esc(e.members.map(m => m.name).join(' + '))}</button> ` : '').join('')}

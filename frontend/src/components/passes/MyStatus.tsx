@@ -39,6 +39,9 @@ interface Invite {
   captain_name: string | null;
   captain_college: string | null;
   passes: string;
+  /** passes the team already has: joining means these are left to pay (price per person) */
+  passes_due?: number;
+  due_amount?: string;
 }
 interface State {
   regs: Reg[];
@@ -168,6 +171,9 @@ export function MyStatus() {
             <small>
               {i.captain_name ? 'Captain ' + i.captain_name + (i.captain_college ? ', ' + i.captain_college : '') : ''}
               {i.passes ? ' · ' + i.passes : ''}
+              {i.passes_due
+                ? ` · You will have ${i.passes_due} pass${i.passes_due === 1 ? '' : 'es'} left to pay (₹${Number(i.due_amount || 0).toLocaleString('en-IN')}): you can play only after it is paid and approved.`
+                : ''}
               {team
                 ? ' · You are already in a team: leave it first to join this one.'
                 : ' · Accepting one request cancels your other requests.'}

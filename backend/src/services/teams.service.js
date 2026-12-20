@@ -87,6 +87,11 @@ async function listInvites(email) {
             coalesce((select string_agg(pt.title, ' + ' order by pt.sort_order)
                         from orders o join pass_types pt on pt.id = o.pass_id
                        where o.team_id = t.id and o.status in ${LIVE}), '') as passes,
+            -- joining this team means paying for all of its passes (price per person)
+            (select count(*)::int from pass_types pt
+              where pt.id in (select pass_id from orders o where o.team_id = t.id and o.status in ${LIVE})) as passes_due,
+            (select coalesce(sum(pt.amount), 0)::text from pass_types pt
+              where pt.id in (select pass_id from orders o where o.team_id = t.id and o.status in ${LIVE})) as due_amount,
             tp.invited_at
        from team_people tp
        join teams t on t.id = tp.team_id
@@ -114,7 +119,24 @@ async function teamEventIds(teamId, c) {
   return new Set(rows.map(r => r.event_id));
 }
 
+// What one person must pay to hold the same passes as the rest of the team:
+// every pass the team has (approved or under review). → { pass_ids, titles, count, per_person }
+async function passesDue(teamId, c) {
+  const run = c || db;
+  const { rows } = await run.query(
+    `select pt.id, pt.title, pt.amount from pass_types pt
+      where pt.id in (select pass_id from orders where team_id = $1 and status in ${LIVE})
+      order by pt.sort_order, pt.id`, [teamId]);
+  return {
+    pass_ids: rows.map(r => r.id),
+    titles: rows.map(r => r.title),
+    count: rows.length,
+    per_person: rows.reduce((s, r) => s + Number(r.amount), 0)
+  };
+}
+
 /* ---------------- requests ---------------- */
+// Returns what the invited person will have left to pay (the team's passes), so the captain is told.
 async function invite(teamId, user, email) {
   await assertOpen();
   return db.tx(async c => {
@@ -140,8 +162,10 @@ async function invite(teamId, user, email) {
     if (other.rows.length) throw new HttpError(409, 'this person is already in another team');
     await c.query(
       `insert into team_people (team_id, email, role, status) values ($1, $2, 'member', 'invited')
-       on conflict (team_id, email) do update set status = 'invited', user_id = null, invited_at = now(), responded_at = null`,
+       on conflict (team_id, email) do update set status = 'invited', role = 'member', user_id = null,
+         invited_at = now(), responded_at = null, paid = false`,
       [teamId, email]);
+    return passesDue(teamId, c);
   });
 }
 
@@ -191,6 +215,74 @@ async function removePerson(teamId, user, email) {
     await c.query(
       `delete from entries e where e.team_id = $1
           and not exists (select 1 from entry_members m where m.entry_id = e.id)`, [teamId]);
+  });
+}
+
+/* ---------------- leaving a team ---------------- */
+// Anyone in the team (the captain too) may leave while nothing has been paid for them:
+// no approved payment and no payment under review covers them.
+// The captain leaving: the next member (in the order they were added, as the team page lists them) becomes captain.
+// The last person leaving: waiting requests and unsent payments are cancelled and the team is
+// closed (deleted if it never had a pass order, otherwise kept empty for the records).
+async function leave(teamId, user) {
+  await assertOpen();
+  return db.tx(async c => {
+    const t = (await c.query('select id from teams where id = $1 for update', [teamId])).rows[0];
+    if (!t) throw new HttpError(404, 'team not found');
+    const me = (await c.query(
+      `select tp.email, tp.role, tp.paid,
+              exists (select 1 from payments p where p.team_id = tp.team_id and p.status = 'review'
+                       and tp.email = any(p.emails)) as in_review
+         from team_people tp
+        where tp.team_id = $1 and tp.status = 'accepted' and (tp.email = $2 or tp.user_id = $3::uuid)
+        limit 1`, [teamId, user.email, user.id])).rows[0];
+    if (!me) throw new HttpError(404, 'you are not in this team');
+    if (me.paid) throw new HttpError(409, 'your passes are paid, so you cannot leave this team. Contact the organisers if you must change teams');
+    if (me.in_review) throw new HttpError(409, 'a payment that covers you is under review, so you cannot leave now. If the organisers reject it, you can leave');
+    const played = await c.query(
+      `select 1 from entry_members em join entry_rounds er on er.entry_id = em.entry_id
+        where em.team_id = $1 and em.email = $2 and er.checked_in_at is not null limit 1`, [teamId, me.email]);
+    if (played.rows.length) throw new HttpError(409, 'you have already played an event with this team and cannot leave');
+
+    // an unsent payment that counted this person no longer fits the team
+    await c.query(
+      `update payments set status = 'cancelled' where team_id = $1 and status = 'awaiting' and $2 = any(emails)`,
+      [teamId, me.email]);
+    await c.query(
+      `update team_people set status = 'removed', role = 'member', responded_at = now()
+        where team_id = $1 and email = $2`, [teamId, me.email]);
+    await c.query('delete from entry_members where team_id = $1 and email = $2', [teamId, me.email]);
+    await c.query(
+      `delete from entries e using events ev
+        where e.team_id = $1 and ev.id = e.event_id
+          and (select count(*) from entry_members m where m.entry_id = e.id) < greatest(ev.min_size, 1)
+          and not exists (select 1 from entry_rounds er where er.entry_id = e.id and er.checked_in_at is not null)`, [teamId]);
+
+    let newCaptain = null;
+    let closed = false;
+    if (me.role === 'captain') {
+      const next = (await c.query(
+        `select email, user_id from team_people where team_id = $1 and status = 'accepted'
+          order by invited_at, responded_at nulls last limit 1`, [teamId])).rows[0];
+      if (next) {
+        // the new captain's account may still be marked as captain of a team they left before
+        if (next.user_id) await c.query('update teams set captain_user_id = null where captain_user_id = $1 and id <> $2', [next.user_id, teamId]);
+        await c.query('update teams set captain_user_id = $2 where id = $1', [teamId, next.user_id]);
+        await c.query(`update team_people set role = 'captain' where team_id = $1 and email = $2`, [teamId, next.email]);
+        newCaptain = next.email;
+      } else {
+        closed = true;
+        await c.query(`update team_people set status = 'removed', responded_at = now() where team_id = $1 and status = 'invited'`, [teamId]);
+        await c.query(`update payments set status = 'cancelled' where team_id = $1 and status = 'awaiting'`, [teamId]);
+        const records = await c.query(
+          `select 1 from orders where team_id = $1 union all select 1 from registrations where team_id = $1 limit 1`, [teamId]);
+        if (records.rows.length) await c.query('update teams set captain_user_id = null where id = $1', [teamId]);
+        else await c.query('delete from teams where id = $1', [teamId]);
+      }
+    }
+    await c.query(`insert into audit_log (actor, action, details) values ($1, 'team.leave', $2)`,
+      [me.email, JSON.stringify({ team_id: teamId, was_captain: me.role === 'captain', new_captain: newCaptain, team_closed: closed })]);
+    return { team_id: teamId, new_captain: newCaptain, team_closed: closed };
   });
 }
 
@@ -408,7 +500,7 @@ async function ensureDefaultEntries(eventId) {
       if (has.rows.length) return;
       const ev = await eventConfig(eventId, c);
       const people = (await c.query(
-        `select email from team_people where team_id = $1 and status = 'accepted'
+        `select email from team_people where team_id = $1 and status = 'accepted' and paid
           order by (role = 'captain') desc, invited_at`, [r.team_id])).rows.map(x => x.email);
       await insertGroups(c, r.team_id, eventId, defaultGroups(ev, people));
     });
@@ -425,7 +517,7 @@ async function applyDefaultsIfLocked(teamId) {
     const row = await c.query('select defaults_applied from teams where id = $1 for update', [teamId]);
     if (row.rows[0].defaults_applied) return;
     const people = (await c.query(
-      `select email from team_people where team_id = $1 and status = 'accepted'
+      `select email from team_people where team_id = $1 and status = 'accepted' and paid
         order by (role = 'captain') desc, invited_at`, [teamId])).rows.map(r => r.email);
     const evIds = [...(await teamEventIds(teamId, c))];
     for (const eventId of evIds) {
@@ -548,6 +640,7 @@ async function teamView(teamId, viewer) {
   });
 
   const at = await lockAt();
+  const due = await passesDue(teamId);
   const accepted = people.filter(p => p.status === 'accepted');
   // ONE team QR, made once a payment is approved. Inside: the code the scanner looks up, plus the
   // team's details as plain text, so any phone camera also shows who the team is.
@@ -568,7 +661,16 @@ async function teamView(teamId, viewer) {
       approved: passes.some(p => p.status === 'paid'),
       qr
     },
-    people: people.map(p => ({ email: p.email, role: p.role, status: p.status, paid: !!p.paid, in_review: !!p.in_review && !p.paid, name: p.full_name || null, college: p.college || null })),
+    // what a member who is not paid (or a waiting request) must pay to hold the team's passes
+    people: people.map(p => {
+      const owes = passes.length && !p.paid && !(p.in_review && p.status === 'accepted');
+      return {
+        email: p.email, role: p.role, status: p.status, paid: !!p.paid, in_review: !!p.in_review && !p.paid,
+        name: p.full_name || null, college: p.college || null,
+        passes_due: owes ? { count: due.count, titles: due.titles, amount: due.per_person } : null
+      };
+    }),
+    due_per_person: due,
     max_people: TEAM_MAX,
     passes,
     events: evOut,
@@ -583,7 +685,7 @@ async function teamView(teamId, viewer) {
 
 module.exports = {
   TEAM_MAX, lockAt, isLocked, assertOpen, lockAsCaptain, membership, requireMember, myTeams, listInvites,
-  teamPassIds, teamEventIds, invite, accept, decline, removePerson, rename, savePlan,
+  teamPassIds, teamEventIds, passesDue, invite, accept, decline, leave, removePerson, rename, savePlan,
   createTeam, cancelInvite, addEntry, removeEntry,
   applyDefaultsIfLocked, teamView, eventConfig, writeEntries, ensureDefaultEntries
 };

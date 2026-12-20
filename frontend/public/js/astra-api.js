@@ -33,7 +33,8 @@
     var headers = { 'Content-Type': 'application/json' };
     if (opts.auth !== false) {
       var t = await token();
-      if (!t) return { ok: false, status: 401, data: { error: 'please sign in first' } };
+      if (!t) t = await refreshed(); // a token lost while the laptop slept: try once to renew it
+      if (!t) { showEnded(); return { ok: false, status: 401, data: { error: 'please sign in first' } }; }
       headers.Authorization = 'Bearer ' + t;
     }
     var ctl = new AbortController();
@@ -56,6 +57,7 @@
         clearTimeout(timer);
         return call(path, opts, true);
       }
+      if (res.status === 401 && opts.auth !== false) showEnded();
       return { ok: res.ok, status: res.status, data: data };
     } catch (err) {
       return { ok: false, status: 0, data: { error: err.name === 'AbortError' ? 'request timed out' : 'cannot reach the API at ' + (BASE || '(no address)') + ' (network error, or this site is missing from ALLOWED_ORIGINS)' } };
@@ -73,11 +75,57 @@
     return URL.createObjectURL(await res.blob());
   }
 
-  // Staff pages (admin, scanner, results) stay signed in while open: the token is renewed every
-  // 20 minutes and whenever the tab comes back, so a shift of 6+ hours needs no new sign-in.
-  if (/(admin|scanner|results)(\.html)?$/.test(location.pathname.replace(/\/$/, ''))) {
-    setInterval(function () { token().then(function (t) { if (t) refreshed(); }); }, 20 * 60 * 1000);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) token(); });
+  // Staff pages (admin, scanner, results) stay signed in while open, all day: the sign-in token
+  // (valid about an hour) is renewed well before it runs out, checked every 5 minutes and whenever
+  // the tab comes back, the window gets focus or the network returns (a laptop waking from sleep).
+  var STAFF = /(admin|scanner|results)(\.html)?$/.test(location.pathname.replace(/\/$/, ''));
+  var RENEW_BEFORE = 20 * 60; // seconds left on the token when it is renewed
+
+  async function keepAlive() {
+    var c = window.AstraAuth && window.AstraAuth.client;
+    if (!c) return;
+    try {
+      var r = await c.auth.getSession(); // renews an expired token by itself
+      var s = r.data && r.data.session;
+      if (!s) return;
+      var left = (s.expires_at || 0) - Math.floor(Date.now() / 1000);
+      if (left < RENEW_BEFORE) await refreshed();
+      hideEnded();
+    } catch (e) { /* offline: tried again on the next tick */ }
+  }
+
+  // The sign-in really ended (signed out in another tab, or the account was removed):
+  // a bar with one button to sign in again and come straight back to this page.
+  function showEnded() {
+    if (!STAFF || document.getElementById('astraSessionBar')) return;
+    var bar = document.createElement('div');
+    bar.id = 'astraSessionBar';
+    bar.setAttribute('role', 'alert');
+    bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:9999;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 14px;background:#3a1414;border-bottom:3px solid #ff6b6b;color:#fff;font:18px VT323,monospace';
+    bar.innerHTML = '<span>YOUR SIGN-IN HAS ENDED. SIGN IN AGAIN TO KEEP WORKING (YOU COME BACK TO THIS PAGE).</span>';
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pbtn mint';
+    b.textContent = '▶ SIGN IN AGAIN';
+    b.onclick = function () {
+      var page = (location.pathname.split('/').pop() || 'admin').replace(/(\.html)?$/, '.html');
+      if (window.AstraAuth && window.AstraAuth.signIn) window.AstraAuth.signIn(page);
+      else location.href = 'profile.html?next=' + page;
+    };
+    bar.appendChild(b);
+    document.body.appendChild(bar);
+  }
+  function hideEnded() {
+    var bar = document.getElementById('astraSessionBar');
+    if (bar) bar.remove();
+  }
+
+  if (STAFF) {
+    setInterval(keepAlive, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) keepAlive(); });
+    window.addEventListener('focus', keepAlive);
+    window.addEventListener('online', keepAlive);
+    keepAlive();
   }
 
   window.AstraApi = { call: call, blob: blob };

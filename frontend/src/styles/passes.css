@@ -125,6 +125,8 @@ p.lead{font-size:clamp(17px,2.2vw,20px);color:var(--silver2);max-width:720px;mar
 .notes b{display:block;font:10px var(--px);letter-spacing:.1em;color:var(--mint);margin-bottom:12px}
 .notes ul{margin:0;padding-left:20px;color:var(--silver2)}
 .notes li{margin:6px 0}
+.notes li.warn{color:#ffb4b4}
+.notes li.warn b{display:inline;font:inherit;letter-spacing:0;color:#ff6b6b;margin:0}
 
 @media (max-width:860px){.tickets{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:420px){.steps{grid-template-columns:1fr}.ticket{grid-template-columns:minmax(0,1fr) 54px}.t-stub i{width:24px}}

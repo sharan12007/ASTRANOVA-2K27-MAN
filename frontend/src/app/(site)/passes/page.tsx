@@ -17,7 +17,7 @@ export const metadata = pageMetadata({
 const STEPS: [string, string][] = [
   ['MAKE YOUR TEAM', 'Sign in. The captain makes the team and sends requests; friends accept them in their INBOX. 1 to 4 people.'],
   ['CHOOSE PASSES & PAY', 'The captain ticks one or more passes. Everyone gets the same passes: price per person × members. Pay by UPI.'],
-  ['SEND UTR & SCREENSHOT', 'On the team page, type the 12-digit UTR and upload the payment screenshot. The organisers check every payment.'],
+  ['SEND UTR & SCREENSHOT', 'On the team page, type the 12-digit UTR and upload the payment screenshot. The organisers check every payment: fake screenshots disqualify the team.'],
   ['REGISTER FOR EVENTS', 'Once your payment is approved, your team gets its one QR and the events open: press REGISTER and tick who plays.'],
 ];
 
@@ -62,9 +62,20 @@ export default function PassesPage() {
             <li>Every member of a team holds the same passes. The captain pays for everyone: pass prices × members.</li>
             <li>Tech and Non-Tech cannot be combined: choose the Tech + Non-Tech Pass. Upgrading later costs the full ₹349 per person.</li>
             <li>You can buy more passes later from the team page. Their events open once that payment is approved.</li>
-            <li>Someone who joins after you paid pays for all of the team&apos;s passes before they can play.</li>
+            <li>
+              Someone who joins after you paid has all of the team&apos;s passes left to pay. They cannot play or enter
+              until that payment is approved.
+            </li>
+            <li>
+              Anyone can leave their team (the captain too) while their passes are not paid. If the captain leaves, the
+              next member becomes captain.
+            </li>
             <li>Each event has its own team size. Register a team of 4 as two pairs for a 2-player event; the team page tells you when more members are needed.</li>
-            <li>Pay the exact amount shown (paise included). Reused or edited screenshots disqualify the team.</li>
+            <li>Pay the exact amount shown (paise included).</li>
+            <li className="warn">
+              <b>⚠ FAKE, EDITED OR REUSED PAYMENT SCREENSHOTS GET THE WHOLE TEAM DISQUALIFIED.</b> Every payment is
+              matched with the bank statement.
+            </li>
             <li>
               Questions? <a href="/contact">Contact us</a>.
             </li>

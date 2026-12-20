@@ -8,6 +8,7 @@
    POST  /api/teams/:team_id/remove    { email }              captain
    POST  /api/teams/:team_id/accept                           the invited person
    POST  /api/teams/:team_id/decline                          the invited person
+   POST  /api/teams/:team_id/leave                            anyone in the team, while nothing is paid for them
    PUT   /api/teams/:team_id/plan      { event_id, entries:[[email,…],…] }  captain
    POST  /api/me/hello                 I signed in: captains can now send me requests (and my profile is saved)
    POST  /api/teams                    { name }   make a team; I am its captain
@@ -162,9 +163,19 @@ const rename = wrap(async (req, res) => {
 const invite = wrap(async (req, res) => {
   const user = await auth.requireUser(req);
   const id = teamIdOf(req);
-  await teams.invite(id, user, emailOf(req));
+  const due = await teams.invite(id, user, emailOf(req));
   console.log('[teams] request sent', { team_id: id });
-  res.json({ ok: true });
+  // the person invited holds none of the team's passes yet: the captain is told what is left to pay
+  res.json({ ok: true, passes_due: due });
+});
+
+// Anyone in the team leaves (only while nothing is paid for them). The captain leaving hands over to the next member.
+const leave = wrap(async (req, res) => {
+  const user = await auth.requireUser(req);
+  const id = teamIdOf(req);
+  const out = await teams.leave(id, user);
+  console.log('[teams] person left', { team_id: id, team_closed: out.team_closed, captain_changed: !!out.new_captain });
+  res.json({ ok: true, ...out });
 });
 
 const remove = wrap(async (req, res) => {
@@ -209,6 +220,6 @@ const plan = wrap(async (req, res) => {
 });
 
 module.exports = {
-  myTeams, myInvites, view, rename, invite, remove, accept, decline, plan,
+  myTeams, myInvites, view, rename, invite, remove, accept, decline, leave, plan,
   hello, create, cancelInvite, addEntry, removeEntry, createPayment, cancelPayment, submitPayment
 };

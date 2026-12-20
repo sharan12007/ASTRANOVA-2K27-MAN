@@ -37,6 +37,7 @@ router.post('/teams/:team_id/invite', teams.invite);
 router.post('/teams/:team_id/remove', teams.remove);
 router.post('/teams/:team_id/accept', teams.accept);
 router.post('/teams/:team_id/decline', teams.decline);
+router.post('/teams/:team_id/leave', teams.leave);            // anyone not paid for; the captain hands over
 router.put('/teams/:team_id/plan', teams.plan);
 router.post('/teams/:team_id/cancel-invite', teams.cancelInvite);
 router.post('/teams/:team_id/entries', teams.addEntry);

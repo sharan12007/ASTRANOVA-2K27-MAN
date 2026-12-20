@@ -165,15 +165,17 @@ async function lookup(staffCtx, body) {
     const solo = ev.max_size === 1;
     const planned = new Set(list.flatMap(e => e.members));
     const checked = new Set(list.filter(e => e.rounds.some(r => r.round_no === 1 && r.checked_in_at)).flatMap(e => e.members));
+    const paidCount = people.filter(p => p.paid).length; // only paid members may play
     pick = {
       solo, min_size: ev.min_size, max_size: ev.max_size, max_entries: ev.max_entries,
-      team_size: people.length,
-      enough: people.length >= (solo ? 1 : ev.min_size),
+      team_size: paidCount,
+      unpaid: people.length - paidCount,
+      enough: paidCount >= (solo ? 1 : ev.min_size),
       // one check-in per team per event round (solo events too); to change the players, undo it first
       locked: checked.size > 0,
       people: people.map(p => ({
         email: p.email, name: p.full_name || p.email, at_gate: entered ? entered.has(p.email) : null,
-        planned: planned.has(p.email), checked_in: checked.has(p.email)
+        planned: planned.has(p.email), checked_in: checked.has(p.email), paid: !!p.paid
       }))
     };
   }
@@ -201,10 +203,15 @@ async function gateCheckIn(staffCtx, body) {
   const team = await findTeam(body);
   const day = body.day;
   if (!DAYS[day]) throw new HttpError(400, 'day: use day1 or day2');
-  const people = new Set((await accepted(team.id)).map(p => p.email));
+  const people = new Map((await accepted(team.id)).map(p => [p.email, p]));
   const emails = [...new Set((Array.isArray(body.emails) ? body.emails : []).map(e => String(e).toLowerCase()))];
   if (!emails.length) throw new HttpError(400, 'tick at least one person');
-  for (const email of emails) if (!people.has(email)) throw new HttpError(400, `${email} is not in this team`);
+  for (const email of emails) {
+    const p = people.get(email);
+    if (!p) throw new HttpError(400, `${email} is not in this team`);
+    // a member whose passes are not paid (approved) does not get in
+    if (!p.paid) throw new HttpError(409, `NOT PAID: ${p.full_name || email} has passes left to pay and cannot enter`);
+  }
   // ONE gate scan per team per day: whoever is ticked at that scan goes in; a second scan of the
   // same team QR (from any member's phone) is refused. A gate coordinator can undo to reopen it.
   return db.tx(async c => {
@@ -267,12 +274,15 @@ async function createEntryAndCheckIn(staffCtx, body) {
   return db.tx(async c => {
     await c.query('select id from teams where id = $1 for update', [team.id]);
     const ev = await teams.eventConfig(round.event_id, c);
-    const people = (await c.query(
-      `select email from team_people where team_id = $1 and status = 'accepted'`, [team.id])).rows.map(r => r.email);
-    const stranger = emails.find(e => !people.includes(e));
+    const rows = (await c.query(
+      `select email, paid from team_people where team_id = $1 and status = 'accepted'`, [team.id])).rows;
+    const people = rows.filter(r => r.paid).map(r => r.email); // only paid members may play
+    const stranger = emails.find(e => !rows.some(r => r.email === e));
     if (stranger) throw new HttpError(400, `${stranger} is not in this team`);
+    const unpaid = emails.find(e => !people.includes(e));
+    if (unpaid) throw new HttpError(409, `NOT PAID: ${unpaid} has passes left to pay and cannot play`);
     if (ev.max_size > 1 && people.length < ev.min_size) {
-      throw new HttpError(409, `NOT ENOUGH MEMBERS: ${ev.title} needs at least ${ev.min_size}, this team has ${people.length}`);
+      throw new HttpError(409, `NOT ENOUGH PAID MEMBERS: ${ev.title} needs at least ${ev.min_size}, this team has ${people.length}`);
     }
     const ent = (await c.query(
       `select e.id, e.label,
