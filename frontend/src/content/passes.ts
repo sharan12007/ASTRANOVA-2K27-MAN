@@ -51,7 +51,7 @@ export const PASSES: Pass[] = [
     title: 'TECH + NON-TECH PASS',
     code: 'TN',
     price: '₹349',
-    formId: '1LsIj49CxWw-MOhg0cNvJnJxkT7Awz1_IXZwx8eR9whY',
+    formId: '15Ax9K4LQEn4c7r47l2O1X3z4Rdd3e48l9brjS1dC41E',
     blurb: 'Every technical and every non-technical event on 8–9 January, in one pass.',
     events: [...titlesOf('tech'), ...titlesOf('non')],
   },
