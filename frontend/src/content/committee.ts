@@ -22,7 +22,7 @@ export const COMMITTEE: CrewMember[] = [
   { role: 'WEB TEAM', name: 'LAKSHMI SURYA', year: 'III YEAR', phone: '+91 63699 13406', photo: '/img/crew-lakshmi-surya.jpg' },
   { role: 'WEB TEAM', name: 'SHARAN ESHWAR', year: 'III YEAR', phone: '+91 63816 07802', photo: '/img/crew-sharan.jpg' },
   { role: 'WEB TEAM', name: 'G P HARISH', year: 'III YEAR', phone: '+91 90924 13432', photo: '/img/crew-harish.jpg' },
-  { role: 'DESIGN', name: 'PRATHAP', year: 'III YEAR', phone: '+91 00000 00000', photo: '' },
+  { role: 'DESIGN', name: 'PRATHAP', year: 'III YEAR', phone: '+91 90803 66689', photo: '/img/crew-prathap.jpg' },
   { role: 'DESIGN', name: 'DHARANEESH', year: 'III YEAR', phone: '+91 63831 22851', photo: '/img/crew-dharaneesh.jpg' },
   { role: 'DESIGN', name: 'DINESH', year: 'III YEAR', phone: '+91 93440 63139', photo: '/img/crew-dinesh.jpg' },
   { role: 'SOCIAL MEDIA', name: 'KAVIN', year: 'III YEAR', phone: '+91 63800 76200', photo: '/img/crew-kavin.jpg' },
