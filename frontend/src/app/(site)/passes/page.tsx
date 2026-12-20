@@ -4,6 +4,7 @@ import { SimpleHeader } from '@/components/shared/SimpleHeader';
 import { PassHighlight } from '@/components/passes/PassHighlight';
 import { MyStatus } from '@/components/passes/MyStatus';
 import { MyTickets } from '@/components/passes/MyTickets';
+import { FilledForm } from '@/components/passes/FilledForm';
 import { PASSES, PASS_RULES, formUrl } from '@/content/passes';
 import '@/styles/passes.css';
 
@@ -76,6 +77,7 @@ export default function PassesPage() {
                 <a className="pbtn mint wide" href={formUrl(p)} target="_blank" rel="noopener noreferrer">
                   ▶ REGISTER · {p.title}
                 </a>
+                <FilledForm passId={p.id} />
               </div>
               <div className="t-stub" aria-hidden="true">
                 <span>AN27 · {p.code}</span>

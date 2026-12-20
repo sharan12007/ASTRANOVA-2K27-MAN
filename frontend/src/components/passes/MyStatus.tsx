@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getConfig } from '@/lib/config';
 import { getClient, onUserChange } from '@/lib/auth';
+import { WhatsAppGroups } from './WhatsAppGroups';
 
 /**
  * Pass desk, signed-in part: my form registrations (waiting / approved / rejected),
@@ -11,6 +12,7 @@ import { getClient, onUserChange } from '@/lib/auth';
  */
 interface Reg {
   id: string;
+  pass_id: string;
   pass_title: string;
   team_name: string;
   status: 'pending' | 'approved' | 'rejected';
@@ -143,6 +145,7 @@ export function MyStatus() {
                 {r.status === 'pending' ? ' · Your QR appears here once an admin approves the payment.' : ''}
                 {r.status === 'rejected' && r.reason ? ' · Reason: ' + r.reason : ''}
               </small>
+              {r.status === 'pending' && <WhatsAppGroups passIds={[r.pass_id]} />}
             </div>
           </div>
         ))}

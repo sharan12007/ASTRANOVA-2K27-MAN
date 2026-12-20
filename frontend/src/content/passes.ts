@@ -90,6 +90,42 @@ export const PASS_RULES = {
   team: 'Captain + up to 3 members',
 };
 
+/**
+ * WhatsApp groups. A pass's buyers see the links of its groups after they say they filled the form,
+ * on their registration while it waits, and on their ticket once approved.
+ * EDIT HERE ONLY to change a link.
+ */
+export interface Group {
+  label: string;
+  url: string;
+}
+export const GROUPS = {
+  tech: { label: 'TECH EVENTS', url: 'https://chat.whatsapp.com/IkBcaRulXZRA7UXuWRlejm' },
+  paper: { label: 'PAPER PRESENTATION', url: 'https://chat.whatsapp.com/LpKt1F02WbbLoUouALtpUn' },
+  nontech: { label: 'NON-TECH EVENTS', url: 'https://chat.whatsapp.com/LpKt1F02WbbLoUouALtpUn' },
+  workshop: { label: 'WORKSHOP', url: 'https://chat.whatsapp.com/Fqf7QJTQ0kSGo3HP3RcvL1' },
+  hackathon: { label: 'HACKATHON', url: 'https://chat.whatsapp.com/BwZMNjWCjO52ImHT7LvKmQ' },
+  flagship: { label: 'FLAGSHIP', url: 'https://chat.whatsapp.com/KO8ym1iBof9JMg3e7mqBYL' },
+} satisfies Record<string, Group>;
+
+const GROUPS_OF: Record<PassId, Group[]> = {
+  tech: [GROUPS.tech, GROUPS.paper],
+  'non-tech': [GROUPS.nontech],
+  'tech-non-tech': [GROUPS.tech, GROUPS.paper, GROUPS.nontech],
+  workshop: [GROUPS.workshop],
+  hackathon: [GROUPS.hackathon],
+  flagship: [GROUPS.flagship],
+};
+
+/** The WhatsApp groups of one or more passes (by pass id), without repeats. */
+export function groupsFor(ids: (string | null | undefined)[]): Group[] {
+  const out: Group[] = [];
+  for (const id of ids) {
+    for (const g of GROUPS_OF[id as PassId] || []) if (!out.includes(g)) out.push(g);
+  }
+  return out;
+}
+
 export const formUrl = (p: Pass) => `https://docs.google.com/forms/d/${p.formId}/viewform`;
 
 export const passById = (id: string | null | undefined) => PASSES.find((p) => p.id === id) || null;

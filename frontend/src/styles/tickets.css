@@ -17,3 +17,15 @@
 .tk-qr img{display:block;width:220px;height:220px;background:#fff;padding:8px;image-rendering:pixelated}
 .tk-qr small{display:block;max-width:220px;margin-top:8px;color:var(--muted);font-size:13px;line-height:1.4}
 @media (max-width:620px){.tk{grid-template-columns:1fr}.tk-qr img{margin:0 auto}.tk-qr small{margin:8px auto 0}}
+
+/* WhatsApp group links (passes page, profile page, tickets) */
+.wa{margin:12px 0 16px;padding:12px 14px;border:2px dashed #25d366;background:rgba(37,211,102,.06)}
+.wa b{display:block;font:9px var(--px);letter-spacing:.08em;color:#25d366;margin:0 0 6px}
+.wa p{font:17px var(--vt);color:var(--silver2);margin:0 0 10px}
+.wa-links{display:flex;flex-wrap:wrap;gap:8px}
+.wa-links a{display:inline-flex;align-items:center;gap:6px;font:9px var(--px);letter-spacing:.06em;padding:10px 12px;
+  color:#062b14;background:#25d366;text-decoration:none;box-shadow:4px 4px 0 #0d6b33}
+.wa-links a:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 #0d6b33}
+.filled-btn{margin-top:10px;width:100%;background:transparent;color:var(--silver);border:3px solid var(--silver3);
+  font:9.5px var(--px);letter-spacing:.08em;padding:12px 14px;cursor:pointer}
+.filled-btn:hover{border-color:#25d366;color:#25d366}

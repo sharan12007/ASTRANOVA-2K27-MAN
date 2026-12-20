@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { getConfig } from '@/lib/config';
 import { getClient, onUserChange } from '@/lib/auth';
+import { WhatsAppGroups } from './WhatsAppGroups';
 import '@/styles/tickets.css';
 
 /**
@@ -87,6 +88,7 @@ export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
                   </li>
                 ))}
             </ul>
+            <WhatsAppGroups passIds={v.passes.map((p) => p.id)} />
             <a className="pbtn mint" href={'/team?team_id=' + encodeURIComponent(v.team.id)}>
               ▶ OPEN TEAM PAGE
             </a>
