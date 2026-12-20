@@ -1,6 +1,6 @@
 /**
  * Draws the front and back faces of each committee ID card (and the strap) onto canvases
- * that the lanyard uses as textures. The back shows name, role, year, roll no. and phone.
+ * that the lanyard uses as textures. The back shows name, role, year and phone.
  */
 const W = 1024, H = 1440, MINT = '#4ef0b4', MINT3 = '#0e5e46';
 export const BG = '#081013';
@@ -78,10 +78,10 @@ export function back(m){
   base(g);
   g.fillStyle = MINT; g.font = PX(38); g.fillText('STUDENT DETAILS', W / 2, 262);
   g.fillStyle = SILVER3; g.font = PX(18); g.fillText('ASTRANOVA 2K27 · CREW PASS', W / 2, 310);
-  const rows = [['NAME', m.name], ['ROLE', m.role], ['YEAR', m.year], ['ROLL NO.', m.roll], ['PHONE', m.phone]];
+  const rows = [['NAME', m.name], ['ROLE', m.role], ['YEAR', m.year], ['PHONE', m.phone]];
   g.textAlign = 'left';
   rows.forEach(([k, v], n) => {
-    const y = 420 + n * 170;
+    const y = 440 + n * 200;
     g.fillStyle = MINT; g.font = PX(24); g.fillText('■ ' + k, 110, y);
     g.fillStyle = SILVER; fitText(g, v, VT, W - 220, 80); g.fillText(v, 110, y + 76);
     g.fillStyle = MINT3; for (let d = 110; d < W - 110; d += 24) g.fillRect(d, y + 106, 14, 4);
