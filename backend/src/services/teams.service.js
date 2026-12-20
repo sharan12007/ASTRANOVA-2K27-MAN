@@ -135,8 +135,35 @@ async function passesDue(teamId, c) {
   };
 }
 
+// Passes a person already holds: those of a team where they are marked paid (approved).
+// The Tech + Non-Tech Pass also counts as the Tech Pass and the Non-Tech Pass.
+async function personPasses(email, c) {
+  const run = c || db;
+  const { rows } = await run.query(
+    `select distinct o.pass_id from team_people tp
+       join orders o on o.team_id = tp.team_id and o.status = 'paid'
+      where tp.email = $1 and tp.paid`, [email]);
+  const held = new Set(rows.map(r => r.pass_id));
+  if (held.has('tech-non-tech')) { held.add('tech'); held.add('non-tech'); }
+  return held;
+}
+
+// A team that has bought passes takes a new person only if they already hold the same passes.
+// Returns '' (may join) or the decline message.
+async function joinBlock(c, teamId, email, forCaptain) {
+  const due = await passesDue(teamId, c);
+  if (!due.count) return '';
+  const held = await personPasses(email, c);
+  const missing = due.pass_ids.filter(id => !held.has(id));
+  if (!missing.length) return '';
+  const titles = due.titles.filter((t, i) => missing.includes(due.pass_ids[i])).join(' + ');
+  return forCaptain
+    ? `DECLINED: ${email} does not have your team's passes (${titles}). Your team has already bought its passes, so only someone who already holds the same passes can be added`
+    : `DECLINED: this team has already bought ${titles} and you do not have ${missing.length === 1 ? 'this pass' : 'these passes'}, so you cannot join it. Make your own team or join a team that has not paid yet`;
+}
+
 /* ---------------- requests ---------------- */
-// Returns what the invited person will have left to pay (the team's passes), so the captain is told.
+// A team with passes: the person must already hold the same passes, or the request is declined.
 async function invite(teamId, user, email) {
   await assertOpen();
   return db.tx(async c => {
@@ -160,12 +187,14 @@ async function invite(teamId, user, email) {
       `select t.name from team_people tp join teams t on t.id = tp.team_id
         where tp.email = $1 and tp.status = 'accepted' and tp.team_id <> $2 limit 1`, [email, teamId]);
     if (other.rows.length) throw new HttpError(409, 'this person is already in another team');
+    const block = await joinBlock(c, teamId, email, true);
+    if (block) throw new HttpError(409, block);
     await c.query(
       `insert into team_people (team_id, email, role, status) values ($1, $2, 'member', 'invited')
        on conflict (team_id, email) do update set status = 'invited', role = 'member', user_id = null,
          invited_at = now(), responded_at = null, paid = false`,
       [teamId, email]);
-    return passesDue(teamId, c);
+    return null; // nothing left to pay: the team has no passes yet, or the person already holds them
   });
 }
 
@@ -181,9 +210,13 @@ async function accept(teamId, user) {
     const n = (await c.query(
       `select count(*)::int as n from team_people where team_id = $1 and status = 'accepted'`, [teamId])).rows[0].n;
     if (n >= TEAM_MAX) throw new HttpError(409, `this team is already full (${TEAM_MAX} people)`);
+    const block = await joinBlock(c, teamId, user.email, false);
+    if (block) throw new HttpError(409, block);
+    // joining a team with passes is only possible holding them: then this person counts as paid
+    const holds = (await passesDue(teamId, c)).count > 0;
     const r = await c.query(
-      `update team_people set status = 'accepted', user_id = $3::uuid, responded_at = now(), paid = false
-        where team_id = $1 and email = $2 and status = 'invited'`, [teamId, user.email, user.id]);
+      `update team_people set status = 'accepted', user_id = $3::uuid, responded_at = now(), paid = $4
+        where team_id = $1 and email = $2 and status = 'invited'`, [teamId, user.email, user.id, holds]);
     if (!r.rowCount) throw new HttpError(404, 'no waiting request for your account');
     // the person's other waiting requests are cancelled
     await c.query(
@@ -685,7 +718,7 @@ async function teamView(teamId, viewer) {
 
 module.exports = {
   TEAM_MAX, lockAt, isLocked, assertOpen, lockAsCaptain, membership, requireMember, myTeams, listInvites,
-  teamPassIds, teamEventIds, passesDue, invite, accept, decline, leave, removePerson, rename, savePlan,
+  teamPassIds, teamEventIds, passesDue, personPasses, invite, accept, decline, leave, removePerson, rename, savePlan,
   createTeam, cancelInvite, addEntry, removeEntry,
   applyDefaultsIfLocked, teamView, eventConfig, writeEntries, ensureDefaultEntries
 };

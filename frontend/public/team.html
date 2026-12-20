@@ -298,7 +298,7 @@
         const left = d.count + ' PASS' + (d.count === 1 ? '' : 'ES') + ' LEFT TO PAY · ' + rupees(d.amount);
         tag += pp.status === 'accepted'
           ? ` <span class="due" title="${esc(d.titles.join(' + '))}">${left}: CANNOT PLAY OR ENTER UNTIL PAID</span>`
-          : ` <span class="due" title="${esc(d.titles.join(' + '))}">${left} AFTER ACCEPTING</span>`;
+          : ` <span class="due" title="${esc(d.titles.join(' + '))}">CANNOT JOIN: DOES NOT HAVE ${esc(d.titles.join(' + '))}</span>`;
       }
       const btn = canEdit() && pp.role !== 'captain'
         ? `<button type="button" class="small-btn danger no-print" data-${pp.status === 'accepted' ? 'remove' : 'cancel'}="${esc(pp.email)}">${pp.status === 'accepted' ? 'REMOVE' : 'CANCEL'}</button>` : '';
@@ -308,7 +308,7 @@
     $('peopleNote').textContent = isCaptain()
       ? (v.team.locked ? 'The team is locked.' : v.people.length < v.max_people
         ? 'Add up to ' + (v.max_people - 1) + ' friends by their Google email. They must sign in on this website first, then they accept your request in their INBOX on the passes page.'
-          + (hasPasses ? ' Your team has ' + v.due_per_person.count + ' pass' + (v.due_per_person.count === 1 ? '' : 'es') + ' (' + v.due_per_person.titles.join(' + ') + '): anyone who joins now has ' + rupees(v.due_per_person.amount) + ' left to pay and cannot play or enter until that is paid and approved.' : '')
+          + (hasPasses ? ' Your team has already bought ' + v.due_per_person.titles.join(' + ') + ': only someone who already holds the same pass' + (v.due_per_person.count === 1 ? '' : 'es') + ' can be added. Anyone else is declined.' : ' Add everyone before you pay: once your team has bought passes, only someone who already holds the same passes can join.')
         : 'Your team is full.')
       : 'Only the captain can add or remove people.';
     const u = unpaid();
@@ -390,7 +390,7 @@
         return `<label class="${picked.has(o.id) ? 'on' : ''} ${why ? 'off' : ''}"><span><input type="checkbox" data-pass="${esc(o.id)}"${picked.has(o.id) ? ' checked' : ''}${why ? ' disabled' : ''}>${esc(o.title)}</span><small>${rupees(o.price)} per person${why ? ' · ' + esc(why) : ''}</small></label>`;
       }).join('')}</div>
       <p class="total">${pickedNow.length ? rupees(per) + ' × ' + n + ' = ' + rupees(per * n) : 'NO PASS CHOSEN'}</p>
-      ${waiting ? '<p class="warnbar">' + waiting + ' REQUEST' + (waiting === 1 ? ' IS' : 'S ARE') + ' STILL WAITING. If you pay now, anyone who joins later pays for their own passes separately.</p>' : ''}
+      ${waiting ? '<p class="warnbar">' + waiting + ' REQUEST' + (waiting === 1 ? ' IS' : 'S ARE') + ' STILL WAITING. Once you pay, they can no longer join (they would not have your passes). Let them accept first, or pay without them.</p>' : ''}
       <p class="fakewarn" style="margin:0 0 12px"><b>⚠ WARNING</b>Pay the real amount and send the real screenshot. Fake, edited or reused payment screenshots get the whole team DISQUALIFIED.</p>
       <button class="pbtn mint" type="button" id="btnPay"${pickedNow.length ? '' : ' disabled'}>▶ PAY ${pickedNow.length ? rupees(per * n) : ''}</button>`;
   }
@@ -580,12 +580,7 @@
     const email = $('inviteEmail').value.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return msg($('peopleMsg'), 'ENTER A VALID GOOGLE EMAIL', 'err');
     const b = $('btnInvite'); b.disabled = true; b.textContent = 'SENDING…';
-    const ok = await teamAction('/invite', { email }, r => {
-      const d = r.passes_due;
-      return '✓ REQUEST SENT. YOUR FRIEND ACCEPTS IT IN THEIR INBOX ON THE PASSES PAGE.'
-        + (d && d.count ? ' NOTE: ' + email.toUpperCase() + ' HAS ' + d.count + ' PASS' + (d.count === 1 ? '' : 'ES') + ' LEFT TO PAY (' + d.titles.join(' + ') + ' · ' + rupees(d.amount)
-          + '). AFTER THEY ACCEPT, PAY FOR THEM WITH "PAY FOR THIS MEMBER". THEY CANNOT PLAY OR ENTER UNTIL THAT PAYMENT IS APPROVED.' : '');
-    });
+    const ok = await teamAction('/invite', { email }, '✓ REQUEST SENT. YOUR FRIEND ACCEPTS IT IN THEIR INBOX ON THE PASSES PAGE.');
     b.disabled = false; b.textContent = 'SEND REQUEST';
     if (ok) $('inviteEmail').value = '';
   };

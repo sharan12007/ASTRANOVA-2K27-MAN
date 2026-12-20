@@ -163,10 +163,9 @@ const rename = wrap(async (req, res) => {
 const invite = wrap(async (req, res) => {
   const user = await auth.requireUser(req);
   const id = teamIdOf(req);
-  const due = await teams.invite(id, user, emailOf(req));
+  await teams.invite(id, user, emailOf(req)); // declined (409) when the team has passes the person does not hold
   console.log('[teams] request sent', { team_id: id });
-  // the person invited holds none of the team's passes yet: the captain is told what is left to pay
-  res.json({ ok: true, passes_due: due });
+  res.json({ ok: true });
 });
 
 // Anyone in the team leaves (only while nothing is paid for them). The captain leaving hands over to the next member.

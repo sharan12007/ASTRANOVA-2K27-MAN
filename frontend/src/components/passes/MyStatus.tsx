@@ -208,7 +208,7 @@ export function MyStatus() {
               {i.captain_name ? 'Captain ' + i.captain_name + (i.captain_college ? ', ' + i.captain_college : '') : ''}
               {i.passes ? ' · ' + i.passes : ''}
               {i.passes_due
-                ? ` · You will have ${i.passes_due} pass${i.passes_due === 1 ? '' : 'es'} left to pay (₹${Number(i.due_amount || 0).toLocaleString('en-IN')}): you can play only after it is paid and approved.`
+                ? ' · This team has already bought its passes: you can join only if you already hold the same passes, otherwise ACCEPT is declined.'
                 : ''}
               {team
                 ? ' · You are already in a team: leave it first to join this one.'

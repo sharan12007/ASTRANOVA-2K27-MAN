@@ -63,8 +63,8 @@ export default function PassesPage() {
             <li>Tech and Non-Tech cannot be combined: choose the Tech + Non-Tech Pass. Upgrading later costs the full ₹349 per person.</li>
             <li>You can buy more passes later from the team page. Their events open once that payment is approved.</li>
             <li>
-              Someone who joins after you paid has all of the team&apos;s passes left to pay. They cannot play or enter
-              until that payment is approved.
+              Add everyone before you pay. Once a team has bought passes, only someone who already holds the same passes
+              can join it; anyone else is declined.
             </li>
             <li>
               Anyone can leave their team (the captain too) while their passes are not paid. If the captain leaves, the
