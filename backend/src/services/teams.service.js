@@ -64,7 +64,8 @@ async function lockAsCaptain(c, teamId, user) {
 
 async function myTeams(user) {
   const { rows } = await db.query(
-    `select t.id, t.name, tp.role, tp.paid,
+    `select t.id, t.name, tp.role, tp.paid, t.solo,
+            (select count(*)::int from team_people x where x.team_id = t.id and x.status = 'accepted') as members,
             coalesce((select string_agg(pt.title || case when o.status = 'review' then ' (UNDER REVIEW)' else '' end,
                                         ' + ' order by pt.sort_order)
                         from orders o join pass_types pt on pt.id = o.pass_id
@@ -169,6 +170,9 @@ async function invite(teamId, user, email) {
   return db.tx(async c => {
     const t = await lockAsCaptain(c, teamId, user);
     if (email === String(t.captain_email).toLowerCase()) throw new HttpError(400, 'you are already the captain of this team');
+    if ((await c.query('select solo from teams where id = $1', [teamId])).rows[0].solo) {
+      throw new HttpError(409, 'you chose to play alone. Press PLAY WITH A TEAM INSTEAD on your team page to add members');
+    }
     const cur = await c.query('select status from team_people where team_id = $1 and email = $2', [teamId, email]);
     const st = cur.rows[0] && cur.rows[0].status;
     if (st === 'invited') throw new HttpError(409, 'a request is already waiting for this email');
@@ -372,7 +376,8 @@ async function writeEntries(c, teamId, ev, entries) {
 
 
 /* ---------------- making a team on the site ---------------- */
-async function createTeam(user, name) {
+// solo: PLAY ALONE (a team of one that sends no requests); otherwise PLAY WITH A TEAM.
+async function createTeam(user, name, solo) {
   await assertOpen();
   return db.tx(async c => {
     await c.query(`select team_id from team_people where email = $1 for update`, [user.email]);
@@ -383,8 +388,8 @@ async function createTeam(user, name) {
     if (taken.rows.length) throw new HttpError(409, 'you already captain a team');
     const id = ids.newTeamId();
     await c.query(
-      `insert into teams (id, captain_user_id, name, qr_code, site_made) values ($1, $2::uuid, $3, $4, true)`,
-      [id, user.id, name, ids.newQrCode()]);
+      `insert into teams (id, captain_user_id, name, qr_code, site_made, solo) values ($1, $2::uuid, $3, $4, true, $5)`,
+      [id, user.id, name, ids.newQrCode(), !!solo]);
     await c.query(
       `insert into team_people (team_id, email, user_id, role, status, responded_at)
        values ($1, $2, $3::uuid, 'captain', 'accepted', now())`, [id, user.email, user.id]);
@@ -393,6 +398,23 @@ async function createTeam(user, name) {
       `update team_people set status = 'declined', responded_at = now()
         where email = $1 and status = 'invited' and team_id <> $2`, [user.email, id]);
     return id;
+  });
+}
+
+// Switch between playing alone and with a team (captain). To play alone the captain must be the only
+// member; waiting requests are then cancelled. A team that has bought passes can switch to a team,
+// but only people who already hold the same passes can then join (see joinBlock).
+async function setSolo(teamId, user, solo) {
+  await assertOpen();
+  return db.tx(async c => {
+    await lockAsCaptain(c, teamId, user);
+    if (solo) {
+      const n = (await c.query(
+        `select count(*)::int as n from team_people where team_id = $1 and status = 'accepted'`, [teamId])).rows[0].n;
+      if (n > 1) throw new HttpError(409, 'your team has members: remove them first to play alone');
+      await c.query(`update team_people set status = 'removed', responded_at = now() where team_id = $1 and status = 'invited'`, [teamId]);
+    }
+    await c.query('update teams set solo = $2 where id = $1', [teamId, !!solo]);
   });
 }
 
@@ -574,7 +596,7 @@ async function applyDefaultsIfLocked(teamId) {
 async function teamView(teamId, viewer) {
   await applyDefaultsIfLocked(teamId);
   const team = (await db.query(
-    `select t.id, t.name, t.qr_code, t.captain_user_id, t.form_team_id from teams t where t.id = $1`, [teamId])).rows[0];
+    `select t.id, t.name, t.qr_code, t.captain_user_id, t.form_team_id, t.solo from teams t where t.id = $1`, [teamId])).rows[0];
   if (!team) throw new HttpError(404, 'team not found');
 
   const people = (await db.query(
@@ -688,6 +710,7 @@ async function teamView(teamId, viewer) {
       id: team.id,
       form_team_id: team.form_team_id || null, // the Team ID from the Google Sheet (TP-001 …)
       name: team.name,
+      solo: !!team.solo, // PLAY ALONE: no requests; only passes with a one-person event
       my_role: viewer.role,
       locked: !!at && Date.now() >= at.getTime(),
       lock_at: at,
@@ -719,6 +742,6 @@ async function teamView(teamId, viewer) {
 module.exports = {
   TEAM_MAX, lockAt, isLocked, assertOpen, lockAsCaptain, membership, requireMember, myTeams, listInvites,
   teamPassIds, teamEventIds, passesDue, personPasses, invite, accept, decline, leave, removePerson, rename, savePlan,
-  createTeam, cancelInvite, addEntry, removeEntry,
+  createTeam, setSolo, cancelInvite, addEntry, removeEntry,
   applyDefaultsIfLocked, teamView, eventConfig, writeEntries, ensureDefaultEntries
 };

@@ -117,6 +117,10 @@
       <p class="msg" id="peopleMsg" role="status" hidden></p>
       <p class="hint no-print" id="peopleNote"></p>
       <div class="no-print" id="unpaidBox" hidden></div>
+      <div class="leaverow no-print" id="modeRow" hidden>
+        <button class="small-btn" type="button" id="btnMode"></button>
+        <span class="hint" id="modeNote"></span>
+      </div>
       <div class="leaverow no-print" id="leaveRow" hidden>
         <button class="small-btn danger" type="button" id="btnLeave">LEAVE TEAM</button>
         <span class="hint" id="leaveNote"></span>
@@ -252,7 +256,7 @@
   function render(v) {
     T = v;
     const t = v.team;
-    $('tId').textContent = t.form_team_id ? t.form_team_id + ' · ' + t.id : t.id;
+    $('tId').textContent = (t.solo ? 'PLAYING ALONE · ' : '') + (t.form_team_id ? t.form_team_id + ' · ' + t.id : t.id);
     $('tName').textContent = t.name || 'TEAM WITHOUT A NAME';
     $('renameRow').hidden = !canEdit();
     $('renameInput').value = t.name || '';
@@ -264,7 +268,7 @@
     const review = v.payments.filter(p => p.status === 'review').length;
     if (t.locked) { sb.className = 'okbar'; sb.textContent = 'REGISTRATION IS CLOSED. THIS IS YOUR FINAL TEAM AND LINE-UP.'; }
     else if (v.payments.some(p => p.status === 'awaiting') && isCaptain()) { const a = v.payments.find(p => p.status === 'awaiting'); sb.className = 'warnbar'; sb.textContent = 'NEXT: PAY ₹' + Number(a.amount).toFixed(2) + ' BY UPI, THEN SEND THE UTR AND THE SCREENSHOT BELOW (STEP 2).'; }
-    else if (!v.passes.length) { sb.className = 'warnbar'; sb.textContent = 'NEXT: ' + (accepted().length < 2 && isCaptain() ? 'ADD YOUR TEAM MEMBERS, THEN ' : '') + 'CHOOSE YOUR PASSES AND PAY (STEP 2).'; }
+    else if (!v.passes.length) { sb.className = 'warnbar'; sb.textContent = 'NEXT: ' + (accepted().length < 2 && isCaptain() && !t.solo ? 'ADD YOUR TEAM MEMBERS, THEN ' : '') + 'CHOOSE YOUR PASS' + (t.solo ? '' : 'ES') + ' AND PAY (STEP 2).'; }
     else if (review && !t.approved) { sb.className = 'warnbar'; sb.textContent = '⏳ PAYMENT UNDER REVIEW. ONCE THE ORGANISERS APPROVE IT, YOUR EVENTS OPEN FOR REGISTRATION AND YOUR TEAM QR APPEARS.'; }
     else if (review) { sb.className = 'warnbar'; sb.textContent = '⏳ A NEWER PAYMENT IS UNDER REVIEW. ITS PASSES AND MEMBERS OPEN ONCE THE ORGANISERS APPROVE IT. REGISTER FOR YOUR APPROVED EVENTS BELOW.'; }
     else if (!t.name && isCaptain()) { sb.className = 'warnbar'; sb.textContent = '✓ PAYMENT APPROVED. NEXT: GIVE YOUR TEAM A NAME ABOVE, THEN REGISTER FOR YOUR EVENTS (STEP 3).'; }
@@ -304,8 +308,10 @@
         ? `<button type="button" class="small-btn danger no-print" data-${pp.status === 'accepted' ? 'remove' : 'cancel'}="${esc(pp.email)}">${pp.status === 'accepted' ? 'REMOVE' : 'CANCEL'}</button>` : '';
       return `<li><b>${esc(pp.name || pp.email)}${pp.name ? ' · ' + esc(pp.email) : ''}${pp.college ? ' · ' + esc(pp.college) : ''}</b>${tag}${btn}</li>`;
     }).join('');
-    $('inviteForm').hidden = !(canEdit() && v.people.length < v.max_people);
-    $('peopleNote').textContent = isCaptain()
+    $('inviteForm').hidden = !(canEdit() && !v.team.solo && v.people.length < v.max_people);
+    $('peopleNote').textContent = v.team.solo
+      ? 'You are playing alone: no team requests. Alone you can buy only passes with an event one person can play; Hackathon and Flagship need a team of 2 or more.'
+      : isCaptain()
       ? (v.team.locked ? 'The team is locked.' : v.people.length < v.max_people
         ? 'Add up to ' + (v.max_people - 1) + ' friends by their Google email. They must sign in on this website first, then they accept your request in their INBOX on the passes page.'
           + (hasPasses ? ' Your team has already bought ' + v.due_per_person.titles.join(' + ') + ': only someone who already holds the same pass' + (v.due_per_person.count === 1 ? '' : 'es') + ' can be added. Anyone else is declined.' : ' Add everyone before you pay: once your team has bought passes, only someone who already holds the same passes can join.')
@@ -319,6 +325,15 @@
       box.innerHTML = `<p class="warnbar" style="margin:14px 0 10px">${u.length} MEMBER${u.length === 1 ? ' HAS' : 'S HAVE'} NOT PAID: ${esc(u.map(x => x.name || x.email).join(', '))}. Every member holds the same passes: ${rupees(per)} each for ${esc(v.passes.map(p => p.title).join(' + '))}.</p>
         <button class="pbtn mint" type="button" id="btnPayMembers">PAY FOR ${u.length === 1 ? 'THIS MEMBER' : 'THESE MEMBERS'} · ${rupees(per * u.length)}</button>`;
     }
+    // PLAY ALONE <-> PLAY WITH A TEAM (captain, before the lock)
+    const invitedN = v.people.filter(x => x.status === 'invited').length;
+    const toTeam = v.team.solo, toSolo = !v.team.solo && accepted().length === 1 && !invitedN && !hasPasses;
+    $('modeRow').hidden = !(canEdit() && (toTeam || toSolo));
+    $('btnMode').textContent = toTeam ? 'PLAY WITH A TEAM INSTEAD' : 'PLAY ALONE INSTEAD';
+    $('modeNote').textContent = toTeam
+      ? (hasPasses ? 'You can switch, but your passes are already bought: only someone who holds the same passes could join.' : 'Add friends to open every pass (2 or more people).')
+      : 'No team requests; only passes with an event one person can play.';
+
     // LEAVE TEAM: anyone (the captain too) while nothing is paid for them
     const mine = me();
     const canLeave = !!mine && !v.team.locked && !mine.paid && !mine.in_review;
@@ -384,7 +399,7 @@
       return '';
     };
     const per = pickedNow.reduce((s, id) => s + opts.find(o => o.id === id).price, 0);
-    return `<p class="hint">${v.passes.length ? 'Add more passes:' : 'Tick one or more passes.'} Every member gets the same passes, so the amount is the pass prices × ${n} member${n === 1 ? '' : 's'}.</p>
+    return `<p class="hint">${v.passes.length ? 'Add more passes:' : 'Tick one or more passes.'} ${v.team.solo ? 'You pay for yourself: the pass price × 1.' : 'Every member gets the same passes, so the amount is the pass prices × ' + n + ' member' + (n === 1 ? '' : 's') + '.'}${n < 2 ? ' Alone, only passes with an event one person can play are open' + (v.team.solo ? '.' : ': when 2 or more people are in the team, every pass opens.') : ''}</p>
       <div class="passpick">${opts.map(o => {
         const why = picked.has(o.id) ? '' : blockedNow(o.id);
         return `<label class="${picked.has(o.id) ? 'on' : ''} ${why ? 'off' : ''}"><span><input type="checkbox" data-pass="${esc(o.id)}"${picked.has(o.id) ? ' checked' : ''}${why ? ' disabled' : ''}>${esc(o.title)}</span><small>${rupees(o.price)} per person${why ? ' · ' + esc(why) : ''}</small></label>`;
@@ -607,6 +622,17 @@
     const r = await api('/leave', { method: 'POST' });
     if (!r.ok) { b.disabled = false; b.textContent = 'LEAVE TEAM'; return msg($('peopleMsg'), upper(r.data.error), 'err'); }
     location.replace('passes.html');
+  };
+
+  $('btnMode').onclick = async () => {
+    const solo = !T.team.solo;
+    if (!solo && !confirm('Play with a team? You can then send requests to friends (2 to 4 people open every pass).')) return;
+    const b = $('btnMode'); b.disabled = true;
+    const r = await api('/mode', { method: 'POST', body: { solo } });
+    b.disabled = false;
+    if (!r.ok) return msg($('peopleMsg'), upper(r.data.error), 'err');
+    render(r.data);
+    msg($('peopleMsg'), solo ? '✓ YOU ARE PLAYING ALONE' : '✓ YOU CAN NOW ADD MEMBERS BY THEIR GOOGLE EMAIL', 'ok');
   };
 
   $('renameForm').onsubmit = async e => {

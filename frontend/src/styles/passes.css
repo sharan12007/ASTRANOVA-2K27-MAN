@@ -138,3 +138,6 @@ p.lead{font-size:clamp(17px,2.2vw,20px);color:var(--silver2);max-width:720px;mar
 .tag.wait{border-color:#7a6233;color:#ffd27a}
 .tag.bad{border-color:var(--red,#ff6b7a);color:var(--red,#ff6b7a)}
 .ticket.held .pbtn{background:transparent;color:var(--mint);border:2px solid var(--mint3);box-shadow:none;cursor:default;text-align:center}
+/* who can buy a pass: alone or team-only */
+.t-who{font:9px/1.6 var(--px);letter-spacing:.06em;color:#ffd27a;margin:0 0 10px}
+.t-who.ok{color:var(--mint)}

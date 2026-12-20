@@ -34,6 +34,8 @@ interface Team {
   approved: boolean;
   paid: boolean;
   waiting: number;
+  solo: boolean;
+  members: number;
 }
 interface Invite {
   team_id: string;
@@ -158,12 +160,13 @@ export function MyStatus() {
     setBusy('');
   }
 
-  async function makeTeam(e: React.FormEvent) {
-    e.preventDefault();
-    if (name.trim().length === 1) return setErr('A TEAM NAME NEEDS AT LEAST 2 LETTERS, OR LEAVE IT EMPTY FOR NOW');
-    setBusy('make');
+  // PLAY ALONE (solo) or PLAY WITH A TEAM
+  async function makeTeam(e: React.FormEvent | null, solo = false) {
+    e?.preventDefault();
+    if (!solo && name.trim().length === 1) return setErr('A TEAM NAME NEEDS AT LEAST 2 LETTERS, OR LEAVE IT EMPTY FOR NOW');
+    setBusy(solo ? 'solo' : 'make');
     try {
-      const r = await call('/api/teams', 'POST', { name: name.trim() });
+      const r = await call('/api/teams', 'POST', solo ? { solo: true } : { name: name.trim() });
       window.location.assign(teamUrl(r.team_id));
       return;
     } catch (e2) {
@@ -178,7 +181,7 @@ export function MyStatus() {
       <div className="box mine" id="inbox">
         <b>MY TEAM</b>
         <p>Sign in with Google to make your team, see requests from your friends, choose passes and pay.</p>
-        {want && <p className="msg ok">YOU CHOSE {want}. SIGN IN, MAKE YOUR TEAM, AND THE PASS IS TICKED FOR YOU.</p>}
+        {want && <p className="msg ok">YOU CHOSE {want}. SIGN IN, PLAY ALONE OR MAKE YOUR TEAM, AND THE PASS IS TICKED FOR YOU.</p>}
         <a
           className="pbtn"
           href={'/profile?next=' + encodeURIComponent('passes.html' + (goQuery() ? '?' + goQuery() : ''))}
@@ -248,13 +251,15 @@ export function MyStatus() {
                   : 'NO PASSES YET'}
             </span>
             <strong>
-              {team.name} {team.role === 'captain' ? '★ CAPTAIN' : ''}
+              {team.name} {team.solo ? '· PLAYING ALONE' : team.role === 'captain' ? '★ CAPTAIN' : ''}
             </strong>
             <small>
               {team.passes ||
-                (team.role === 'captain'
-                  ? 'Next: add your members, then choose passes and pay on the team page.'
-                  : 'Your captain chooses the passes and pays.')}
+                (team.solo
+                  ? 'Next: choose your pass and pay on your page.'
+                  : team.role === 'captain'
+                    ? 'Next: add your members, then choose passes and pay on the team page.'
+                    : 'Your captain chooses the passes and pays.')}
               {team.waiting ? ' · ' + team.waiting + ' request' + (team.waiting === 1 ? '' : 's') + ' waiting' : ''}
               {team.pass_ids.length && !team.paid ? ' · You have not paid yet: ask your captain to pay for you.' : ''}
             </small>
@@ -262,7 +267,7 @@ export function MyStatus() {
           </div>
           <div className="acts">
             <a className="pbtn mint" href={teamUrl(team.id)}>
-              ▶ OPEN TEAM PAGE
+              {team.solo ? '▶ OPEN MY PAGE' : '▶ OPEN TEAM PAGE'}
             </a>
           </div>
         </div>
@@ -278,33 +283,50 @@ export function MyStatus() {
       )}
       {st && !team && want && (
         <p className="msg ok">
-          YOU CHOSE {want}. MAKE YOUR TEAM BELOW (A TEAM OF 1 IS FINE) OR ACCEPT A REQUEST: YOUR TEAM PAGE THEN OPENS
-          WITH THE PASS TICKED, READY TO PAY.
+          YOU CHOSE {want}. PLAY ALONE OR MAKE A TEAM BELOW (OR ACCEPT A REQUEST): YOUR PAGE THEN OPENS WITH THE PASS
+          TICKED, READY TO PAY.
         </p>
       )}
       {st && !team && st.profileOk && (
-        <form className="row-item" onSubmit={makeTeam}>
-          <div>
-            <strong>Make a team and be its captain</strong>
-            <small>
-              Or wait for a friend&apos;s request above. A team is 1 to 4 people; you can play alone too. The team name
-              can wait: you need it before registering for events.
-            </small>
+        <>
+          <div className="row-item">
+            <div>
+              <strong>▶ PLAY ALONE</strong>
+              <small>
+                No team needed: choose your pass and pay for yourself. Alone you can buy only passes with an event one
+                person can play (Tech, Non-Tech, Tech + Non-Tech, Workshop). Hackathon and Flagship need a team of 2 or
+                more.
+              </small>
+            </div>
+            <div className="acts">
+              <button className="pbtn mint" type="button" disabled={!!busy} onClick={() => makeTeam(null, true)}>
+                PLAY ALONE
+              </button>
+            </div>
           </div>
-          <div className="acts">
-            <input
-              className="team-name"
-              value={name}
-              maxLength={40}
-              placeholder="team name (optional)"
-              aria-label="Team name"
-              onChange={(e) => setName(e.target.value)}
-            />
-            <button className="pbtn mint" type="submit" disabled={busy === 'make'}>
-              MAKE TEAM
-            </button>
-          </div>
-        </form>
+          <form className="row-item" onSubmit={(e) => makeTeam(e)}>
+            <div>
+              <strong>▶ PLAY WITH A TEAM</strong>
+              <small>
+                Make a team and be its captain, or wait for a friend&apos;s request above. 2 to 4 people open every pass.
+                Add everyone before you pay. The team name can wait: you need it before registering for events.
+              </small>
+            </div>
+            <div className="acts">
+              <input
+                className="team-name"
+                value={name}
+                maxLength={40}
+                placeholder="team name (optional)"
+                aria-label="Team name"
+                onChange={(e) => setName(e.target.value)}
+              />
+              <button className="pbtn mint" type="submit" disabled={!!busy}>
+                MAKE TEAM
+              </button>
+            </div>
+          </form>
+        </>
       )}
 
       {waitingRegs.length > 0 && <b style={{ marginTop: 22 }}>EARLIER FORM REGISTRATIONS</b>}

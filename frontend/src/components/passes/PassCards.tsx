@@ -12,6 +12,7 @@ const teamUrl = (id: string, pass: string) => '/team?team_id=' + encodeURICompon
 interface Mine {
   teamId: string;
   held: string[];
+  members: number;
 }
 
 /** Why the signed-in player's team cannot add this pass (it already has it, or a pass that covers it), or ''. */
@@ -29,6 +30,7 @@ function heldReason(id: string, held: string[]): string {
  */
 export function PassCards() {
   const [open, setOpen] = useState<Set<string> | null>(null); // null: not known yet, show every pass
+  const [soloOk, setSoloOk] = useState<Set<string> | null>(null); // passes with an event one person can play
   const [mine, setMine] = useState<Mine | null>(null);
 
   useEffect(() => {
@@ -36,6 +38,7 @@ export function PassCards() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!d || !Array.isArray(d.passes)) return;
+        setSoloOk(new Set((d.passes as { id: string; solo_ok?: boolean }[]).filter((p) => p.solo_ok).map((p) => p.id)));
         setOpen(
           new Set(
             (d.passes as { id: string; on_sale?: boolean }[]).filter((p) => p.on_sale !== false).map((p) => p.id),
@@ -53,7 +56,7 @@ export function PassCards() {
         });
         const d = await r.json().catch(() => ({}));
         const t = Array.isArray(d.teams) ? d.teams[0] : null;
-        setMine(t ? { teamId: t.id, held: t.pass_ids || [] } : null);
+        setMine(t ? { teamId: t.id, held: t.pass_ids || [], members: Number(t.members) || 1 } : null);
       } catch {
         setMine(null);
       }
@@ -79,7 +82,11 @@ export function PassCards() {
   return (
     <div className="tickets">
       {list.map((p, i) => {
-        const why = mine ? heldReason(p.id, mine.held) : '';
+        const solo = soloOk ? soloOk.has(p.id) : null; // null: not known yet
+        const why = mine
+          ? heldReason(p.id, mine.held) ||
+            (solo === false && mine.members < 2 ? 'NEEDS A TEAM OF 2+: ADD A MEMBER FIRST' : '')
+          : '';
         return (
           <article
             className={'ticket' + (why ? ' held' : '')}
@@ -97,6 +104,9 @@ export function PassCards() {
               </div>
               <h2>{p.title}</h2>
               <p className="t-blurb">{p.blurb}</p>
+              {solo !== null && (
+                <p className={'t-who' + (solo ? ' ok' : '')}>{solo ? '▶ ALONE OR WITH A TEAM' : '▶ TEAM OF 2 OR MORE ONLY'}</p>
+              )}
               <ul className="t-events">
                 {p.events.map((e) => (
                   <li key={e}>{e}</li>

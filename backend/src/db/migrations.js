@@ -432,6 +432,15 @@ const MIGRATIONS = [
           from teams t
          where t.id = tp.team_id and t.site_made`);
     }
+  },
+  {
+    version: 11,
+    name: 'play alone (solo) or with a team',
+    async run(c) {
+      // A solo player is a team of one that sends no requests. Alone (solo, or a team of one so far)
+      // only passes with an event playable by one person can be bought.
+      await c.query(`alter table teams add column if not exists solo boolean not null default false`);
+    }
   }
 
 ];

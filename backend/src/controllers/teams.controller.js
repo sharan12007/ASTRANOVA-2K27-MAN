@@ -11,7 +11,8 @@
    POST  /api/teams/:team_id/leave                            anyone in the team, while nothing is paid for them
    PUT   /api/teams/:team_id/plan      { event_id, entries:[[email,…],…] }  captain
    POST  /api/me/hello                 I signed in: captains can now send me requests (and my profile is saved)
-   POST  /api/teams                    { name }   make a team; I am its captain
+   POST  /api/teams                    { name } | { solo: true }   make a team (or play alone); I am its captain
+   POST  /api/teams/:team_id/mode      { solo }   captain: play alone / play with a team
    POST  /api/teams/:team_id/cancel-invite  { email }  captain
    POST  /api/teams/:team_id/entries   { event_id, members:[email,…] }  captain: register one entry
    DELETE /api/teams/:team_id/entries/:entry_id                         captain
@@ -79,17 +80,29 @@ const hello = wrap(async (req, res) => {
   res.json({ ok: true, profile_complete: !!profile });
 });
 
+// { name } PLAY WITH A TEAM, or { solo: true } PLAY ALONE (named after the player).
 const create = wrap(async (req, res) => {
   const user = await auth.requireUser(req);
+  const solo = !!(req.body && req.body.solo);
   // The team name is optional here; it is needed before the team registers for an event.
-  const name = String((req.body && req.body.name) || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  let name = String((req.body && req.body.name) || '').replace(/\s+/g, ' ').trim().slice(0, 40);
   if (name.length === 1) throw new HttpError(400, 'name: at least 2 characters, or leave it empty for now');
   const profile = await auth.getProfile(user);
   if (!profile) throw new HttpError(400, 'please complete your profile (name, college, phone) first');
   await store.upsertParticipant(user, profile);
-  const id = await teams.createTeam(user, name);
-  console.log('[teams] team made on the site', { team_id: id });
+  if (solo && !name) name = profile.full_name.replace(/\s+/g, ' ').trim().slice(0, 40);
+  const id = await teams.createTeam(user, name, solo);
+  console.log('[teams] team made on the site', { team_id: id, solo });
   res.json({ ok: true, team_id: id });
+});
+
+// { solo: true|false }  captain: play alone / play with a team
+const mode = wrap(async (req, res) => {
+  const user = await auth.requireUser(req);
+  const id = teamIdOf(req);
+  await teams.setSolo(id, user, !!(req.body && req.body.solo));
+  const m = await teams.requireMember(id, user);
+  res.json({ ok: true, ...(await fullView(id, m)) });
 });
 
 const cancelInvite = wrap(async (req, res) => {
@@ -220,5 +233,5 @@ const plan = wrap(async (req, res) => {
 
 module.exports = {
   myTeams, myInvites, view, rename, invite, remove, accept, decline, leave, plan,
-  hello, create, cancelInvite, addEntry, removeEntry, createPayment, cancelPayment, submitPayment
+  hello, create, mode, cancelInvite, addEntry, removeEntry, createPayment, cancelPayment, submitPayment
 };

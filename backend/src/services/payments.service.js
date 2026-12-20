@@ -60,11 +60,16 @@ function upiLink(upi, p) {
 }
 
 /* ---------------- which passes a team may add ---------------- */
-// held: pass ids the team already has (paid or under review). Returns why a pass cannot be added, or ''.
-function blockReason(passId, held, picked, pass) {
+// held: pass ids the team already has (paid or under review); members: people in the team (accepted).
+// Returns why a pass cannot be added, or ''.
+// Alone (a solo player, or a team of one so far) only passes with an event one person can play are open;
+// with 2 or more members every pass is.
+const TEAM_ONLY = 'needs a team of 2 or more: none of its events can be played alone';
+function blockReason(passId, held, picked, pass, members) {
   const has = id => held.includes(id);
   if (pass && pass.sale_until && Date.now() >= new Date(pass.sale_until).getTime()) return `${pass.title} registration is closed`;
   if (has(passId)) return 'your team already has this pass';
+  if (pass && members != null && members < 2 && !pass.solo_ok) return TEAM_ONLY;
   if (passId === 'tech' && has('tech-non-tech')) return 'already included in your Tech + Non-Tech Pass';
   if (passId === 'non-tech' && has('tech-non-tech')) return 'already included in your Tech + Non-Tech Pass';
   if (passId === 'tech' && (has('non-tech') || picked.includes('non-tech'))) return 'Tech and Non-Tech cannot be combined: choose the Tech + Non-Tech Pass';
@@ -76,17 +81,22 @@ function blockReason(passId, held, picked, pass) {
 async function passCatalog(c) {
   const run = c || db;
   return (await run.query(
-    `select id, title, amount, sale_until, sort_order from pass_types where active order by sort_order, id`)).rows;
+    `select p.id, p.title, p.amount, p.sale_until, p.sort_order,
+            exists (select 1 from pass_events pe join events e on e.id = pe.event_id
+                     where pe.pass_id = p.id and e.min_size <= 1) as solo_ok
+       from pass_types p where p.active order by p.sort_order, p.id`)).rows;
 }
 
 // For the team page: every pass with its price and whether it can be added now.
 async function passOptions(teamId) {
   const held = await teams.teamPassIds(teamId);
   const all = await passCatalog();
+  const members = (await db.query(
+    `select count(*)::int as n from team_people where team_id = $1 and status = 'accepted'`, [teamId])).rows[0].n;
   return all.map(p => ({
-    id: p.id, title: p.title, price: Number(p.amount), sale_until: p.sale_until,
+    id: p.id, title: p.title, price: Number(p.amount), sale_until: p.sale_until, solo_ok: p.solo_ok,
     held: held.includes(p.id),
-    blocked: blockReason(p.id, held, [], p) || null
+    blocked: blockReason(p.id, held, [], p, members) || null
   }));
 }
 
@@ -137,7 +147,7 @@ async function createPayment(teamId, user, body) {
       for (const id of want) {
         const pass = catalog.find(p => p.id === id);
         if (!pass) throw new HttpError(400, `passes: unknown pass "${id}"`);
-        const why = blockReason(id, held, want.filter(x => x !== id), pass);
+        const why = blockReason(id, held, want.filter(x => x !== id), pass, people.length);
         if (why) throw new HttpError(409, `${pass.title}: ${why}`);
       }
       const unpaid = people.filter(p => !p.covered);

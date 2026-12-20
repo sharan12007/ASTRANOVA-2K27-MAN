@@ -11,6 +11,7 @@ async function listPasses() {
   const { rows } = await db.query(`
     select p.id, p.title, p.amount::text as amount, p.sale_until,
            (p.sale_until is null or p.sale_until > now()) as on_sale,
+           coalesce(bool_or(e.min_size <= 1), false) as solo_ok, -- has an event one person can play
            coalesce(json_agg(json_build_object('id', e.id, 'title', e.title, 'category', e.category)
                     order by e.category, e.title) filter (where e.id is not null), '[]') as events
       from pass_types p
