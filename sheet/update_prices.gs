@@ -90,9 +90,11 @@ function applyPrice_(form, pass) {
   const made = !q;
   if (made) {
     const added = form.addMultipleChoiceItem().setTitle(TEAM_SIZE_Q);
-    form.moveItem(added.getIndex(), pay.getIndex() + 1); // to the top of PAYMENT
     q = form.getItemById(added.getId());
   }
+  // always at the top of PAYMENT (also fixes one left at the end of the form by an earlier run)
+  const qFrom = q.getIndex(), qTo = pay.getIndex() + 1;
+  if (qFrom !== qTo) form.moveItem(qFrom, qFrom < qTo ? qTo - 1 : qTo);
   q.asMultipleChoiceItem()
     .setRequired(true)
     .setHelpText('Count the captain too. Pay exactly this amount. It must match the members you added.')
