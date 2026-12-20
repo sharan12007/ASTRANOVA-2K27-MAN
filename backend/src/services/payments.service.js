@@ -33,16 +33,18 @@ async function setting(key, c) {
   return rows[0] ? rows[0].value : '';
 }
 
+// The treasurer's UPI ID (Kavitha, 20 Dec). The admin page can change it; empty there means this one.
+const DEFAULT_UPI = { upi_id: 'prasannaadithyaa28@okhdfcbank', upi_name: 'Prasanna Adithyaa R' };
+
 async function upiSettings() {
-  return {
-    upi_id: (await setting('upi_id')).trim(),
-    upi_name: (await setting('upi_name')).trim() || 'ASTRANOVA 2K27'
-  };
+  const id = (await setting('upi_id')).trim();
+  if (!id) return { ...DEFAULT_UPI };
+  return { upi_id: id, upi_name: (await setting('upi_name')).trim() || DEFAULT_UPI.upi_name };
 }
 
 async function saveUpiSettings(actor, upiId, upiName) {
   const id = String(upiId || '').trim();
-  const name = String(upiName || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'ASTRANOVA 2K27';
+  const name = String(upiName || '').replace(/\s+/g, ' ').trim().slice(0, 40) || DEFAULT_UPI.upi_name;
   if (id && !/^[A-Za-z0-9._-]{2,64}@[A-Za-z0-9.-]{2,40}$/.test(id)) throw new HttpError(400, 'upi_id: looks like name@bank');
   for (const [k, v] of [['upi_id', id], ['upi_name', name]]) {
     await db.query(`insert into app_settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value`, [k, v]);
