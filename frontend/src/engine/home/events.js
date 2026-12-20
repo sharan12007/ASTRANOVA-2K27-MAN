@@ -43,7 +43,7 @@ export function initEvents(ctx) {
         ${e.tests ? sec('WHAT IT TESTS', `<p>${e.tests}</p>`) : ''}
         ${e.split ? sec('TEAM SIZE', `<p class="evd-team">${e.split}</p>`) : ''}
         ${passLine(e)}
-        <div class="evd-cta"><button class="pbtn mint" type="button" data-reg="${e.t}">${passForEvent(e.id) ? '▶ REGISTER' : '▶ SEE PASSES'}</button><button class="pbtn ghost" type="button" data-evd-close>◀ BACK</button></div>`;
+        <div class="evd-cta"><button class="pbtn mint" type="button" data-reg="${e.t}" data-ev="${e.id}">${passForEvent(e.id) ? '▶ REGISTER' : '▶ SEE PASSES'}</button><button class="pbtn ghost" type="button" data-evd-close>◀ BACK</button></div>`;
     }
     function open(id){
       const e = byId(id); if (!e || m.classList.contains('open')) return;

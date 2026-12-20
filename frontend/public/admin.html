@@ -29,6 +29,12 @@
 .seg button.on.red{background:var(--red);border-color:var(--red)}
 .hk-links a{word-break:break-all}
 .staffnav{display:flex;gap:16px;flex-wrap:wrap;justify-content:flex-end}.staffnav a{color:inherit;text-decoration:none}.staffnav a:hover{color:var(--mint)}.staffnav [hidden]{display:none}
+.etstats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.etstats span{font:17px var(--vt);padding:4px 10px;border:2px solid var(--line);color:var(--silver2)}
+.etstats span b{color:var(--ink);font-weight:400}
+.etstats span.ok{border-color:var(--mint3)} .etstats span.wait{border-color:#7a6233;color:#ffd27a}
+.etent{display:block;margin:0 0 4px}
+tr.notreg td{opacity:.78}
 </style>
 </head>
 <body>
@@ -107,20 +113,28 @@
     </div>
 
     <div class="box" id="etBox">
-      <p class="kicker">// TEAMS PER EVENT · REGISTERED</p>
-      <p class="hint">Every team whose captain pressed REGISTER for the event (one row per entry: a team of 4 can enter as
-        two pairs). PAYMENT says whether the pass is still under review or approved; treat UNDER REVIEW as provisional
-        until 7 January. The Google Sheet gets the same lists, one tab per event, every 10 minutes. Hackathon is not here.</p>
+      <p class="kicker">// TEAMS PER EVENT · APPROVED PASSES</p>
+      <p class="hint">Every team whose payment for a pass covering the event is APPROVED: one row per team. REGISTERED shows
+        who plays (each entry with its players); NOT REGISTERED YET means the captain has not pressed REGISTER for it.
+        Teams still under review are only counted, rejected ones drop off. Updates by itself every minute and after every
+        approval or rejection. The Google Sheet gets the same lists, one tab per event. Hackathon is not here.</p>
       <div class="row" style="margin:0 0 12px">
         <select id="etEvent" style="flex:1 1 260px" aria-label="Event"></select>
-        <input id="etSearch" type="search" placeholder="Search team name, Team ID, captain or mobile" style="flex:2 1 260px">
+        <select id="etShow" style="flex:0 1 210px" aria-label="Show">
+          <option value="all">ALL APPROVED TEAMS</option>
+          <option value="reg">REGISTERED ONLY</option>
+          <option value="not">NOT REGISTERED YET</option>
+        </select>
+        <input id="etSearch" type="search" placeholder="Search team, Team ID, player, captain or mobile" style="flex:2 1 260px">
+        <button class="pbtn ghost" type="button" id="etReload">↻ REFRESH</button>
         <button class="pbtn" type="button" id="etCsv">⬇ THIS LIST (CSV)</button>
       </div>
-      <p class="hint" id="etInfo"></p>
+      <div class="etstats" id="etInfo"></div>
       <div class="scroll"><table class="list">
-        <thead><tr><th>#</th><th>TEAM</th><th>PLAYERS</th><th>CAPTAIN</th><th>MOBILE</th><th>EMAIL</th><th>PASS</th><th>PAYMENT</th></tr></thead>
+        <thead><tr><th>#</th><th>TEAM</th><th>REGISTERED TO PLAY</th><th>MEMBERS</th><th>CAPTAIN</th><th>PASS</th><th>APPROVED</th></tr></thead>
         <tbody id="etRows"><tr><td colspan="7" class="hint">LOADING…</td></tr></tbody>
       </table></div>
+      <p class="hint" id="etStamp"></p>
     </div>
 
     <div class="box" id="hkBox">
@@ -188,13 +202,23 @@
 
     <div class="box">
       <p class="kicker">// TEAMS</p>
+      <div class="etstats" id="tmInfo"></div>
+      <div class="row" style="margin:0 0 12px">
+        <select id="tmShow" style="flex:0 1 220px" aria-label="Show teams">
+          <option value="approved">APPROVED TEAMS</option>
+          <option value="review">PAYMENT UNDER REVIEW</option>
+          <option value="unpaid">NOT PAID YET</option>
+          <option value="all">ALL TEAMS</option>
+        </select>
+        <input id="tmSearch" type="search" placeholder="Search team, Team ID, captain or mobile" style="flex:2 1 220px">
+      </div>
       <div class="row" style="margin:0 0 12px">
         <button class="pbtn" type="button" id="btnCsv">⬇ ALL TEAM LISTS (CSV)</button>
         <select id="csvEvent" style="flex:1 1 220px"></select>
         <button class="pbtn" type="button" id="btnCsvEvent">⬇ THIS EVENT</button>
       </div>
       <div class="scroll"><table class="list">
-        <thead><tr><th>TEAM</th><th>CAPTAIN</th><th>PASSES</th><th>PEOPLE</th><th>PLANNED</th></tr></thead>
+        <thead><tr><th>#</th><th>TEAM</th><th>CAPTAIN</th><th>PASSES</th><th>MEMBERS</th><th>EVENTS REGISTERED</th></tr></thead>
         <tbody id="teamRows"></tbody>
       </table></div>
     </div>
@@ -425,58 +449,75 @@
     msg($('payMsg'), path === 'approve'
       ? `✓ APPROVED · TEAM ${r.data.team_id}${r.data.new_team ? ' (NEW, QR READY)' : ' (PASS ADDED)'}${r.data.notes && r.data.notes.length ? ' · ⚠ ' + r.data.notes.join(' · ') : ''}`
       : path === 'reject' ? '✓ REJECTED' : '✓ BACK TO PENDING', 'ok');
-    loadPay(); loadTeams(); if (path === 'approve') loadEventTeams();
+    loadPay(); loadTeams(); loadEventTeams();
   };
 
-  /* ---------------- Teams per event (payment verified) ---------------- */
-  let ET = [];
+  /* ---------------- Teams per event (approved passes) ---------------- */
+  let ET = [], etAt = null;
   const etList = () => ET.find(l => l.id === $('etEvent').value) || ET[0] || { teams: [] };
   const etShown = () => {
     const q = $('etSearch').value.trim().toLowerCase();
-    const l = etList();
-    return !q ? l.teams : l.teams.filter(t => [t.team_name, t.form_team_id, t.team_id, t.bought_by, t.phone, t.email]
-      .some(v => String(v || '').toLowerCase().includes(q)));
+    const show = $('etShow').value;
+    return etList().teams
+      .filter(t => show === 'all' || (show === 'reg' ? t.registered : !t.registered))
+      .filter(t => !q || [t.team_name, t.form_team_id, t.team_id, t.bought_by, t.phone, t.email, t.player_names]
+        .some(v => String(v || '').toLowerCase().includes(q)));
   };
+  const size = l => l.max_size === 1 ? 'SOLO' : 'TEAM OF ' + (l.min_size === l.max_size ? l.min_size : l.min_size + '–' + l.max_size);
 
   function renderEventTeams() {
     const l = etList(), list = etShown();
-    $('etInfo').textContent = l.title ? `${l.title} · ${l.teams.length} TEAM${l.teams.length === 1 ? '' : 'S'} (${l.pass_titles.join(' + ')})` + (list.length !== l.teams.length ? ` · ${list.length} MATCH` : '') : '';
-    $('etRows').innerHTML = list.length ? list.map((t, i) => `<tr>
+    const n = l.teams ? l.teams.length : 0;
+    $('etInfo').innerHTML = l.title ? [
+      `<span><b>${esc(l.title)}</b> · ${esc(size(l))}</span>`,
+      `<span class="ok"><b>${n}</b> APPROVED TEAM${n === 1 ? '' : 'S'}</span>`,
+      `<span class="ok"><b>${l.registered}</b> REGISTERED · ${l.entries} ENTR${l.entries === 1 ? 'Y' : 'IES'}</span>`,
+      `<span><b>${n - l.registered}</b> NOT REGISTERED YET</span>`,
+      l.waiting ? `<span class="wait"><b>${l.waiting}</b> MORE WAITING FOR PAYMENT APPROVAL</span>` : '',
+      `<span>${esc(l.pass_titles.join(' + '))}</span>`
+    ].join('') : '';
+    $('etRows').innerHTML = list.length ? list.map((t, i) => `<tr class="${t.registered ? '' : 'notreg'}">
       <td>${i + 1}</td>
       <td><b>${esc(t.team_name)}</b><br><span class="hint">${esc(t.form_team_id ? t.form_team_id + ' · ' : '')}${esc(t.team_id)}</span></td>
-      <td>${esc(t.players)}<br><span class="hint">${esc(t.player_names)}</span></td>
-      <td>${esc(t.bought_by || '—')}</td>
-      <td>${t.phone ? `<a href="tel:${esc(t.phone)}">${esc(t.phone)}</a>` : '—'}</td>
-      <td class="hint">${esc(t.email)}</td>
+      <td>${t.registered
+        ? t.entries.map(e => `<span class="etent">${t.entries.length > 1 ? '<span class="tag">ENTRY ' + esc(e.label) + '</span> ' : '<span class="tag ok">✓</span> '}${esc(e.players.join(', '))}</span>`).join('')
+        : '<span class="tag wait">NOT REGISTERED YET</span>'}</td>
+      <td>${t.paid_members} PAID${t.members !== t.paid_members ? ' <span class="hint">OF ' + t.members + '</span>' : ''}</td>
+      <td>${esc(t.bought_by || '—')}<br>${t.phone ? `<a href="tel:${esc(t.phone)}">${esc(t.phone)}</a>` : ''}<br><span class="hint">${esc(t.email)}${t.college ? ' · ' + esc(t.college) : ''}</span></td>
       <td>${esc(t.pass_title)}</td>
-      <td>${t.status === 'Approved' ? '<span class="tag ok">✓ APPROVED</span>' : '<span class="tag wait">⏳ UNDER REVIEW</span>'}<br><span class="hint">${esc(t.verified_by || '')} ${esc(t.verified_at ? dateTime(t.verified_at) : '')}</span></td></tr>`).join('')
-      : `<tr><td colspan="8" class="hint">${l.teams.length ? 'NO TEAM MATCHES THAT SEARCH.' : 'NO TEAM HAS REGISTERED FOR THIS EVENT YET.'}</td></tr>`;
+      <td><span class="tag ok">✓ APPROVED</span><br><span class="hint">${esc(t.verified_by || '')}${t.verified_at ? '<br>' + esc(dateTime(t.verified_at)) : ''}</span></td></tr>`).join('')
+      : `<tr><td colspan="7" class="hint">${n ? 'NO TEAM MATCHES.' : 'NO TEAM HAS AN APPROVED PASS FOR THIS EVENT YET.'}</td></tr>`;
+    $('etStamp').textContent = etAt ? 'Updated ' + dateTime(etAt) + '.' : '';
   }
 
   async function loadEventTeams() {
     const r = await Api.call('/api/admin/event-teams');
     if (!r.ok) { $('etRows').innerHTML = `<tr><td colspan="7" class="msg err">${esc(upper(r.data.error))}</td></tr>`; return; }
     const keep = $('etEvent').value;
-    ET = r.data.lists;
+    ET = r.data.lists; etAt = r.data.updated_at;
     const groups = [];
     ET.forEach(l => { const g = l.pass_titles.join(' + '); let x = groups.find(y => y.g === g); if (!x) groups.push(x = { g, ls: [] }); x.ls.push(l); });
     $('etEvent').innerHTML = groups.map(x => `<optgroup label="${esc(x.g)}">${x.ls.map(l =>
-      `<option value="${esc(l.id)}">${esc(l.title)} · ${l.teams.length}</option>`).join('')}</optgroup>`).join('');
+      `<option value="${esc(l.id)}">${esc(l.title)} · ${l.registered}/${l.teams.length} REGISTERED</option>`).join('')}</optgroup>`).join('');
     if (ET.some(l => l.id === keep)) $('etEvent').value = keep;
     renderEventTeams();
   }
 
   $('etEvent').onchange = renderEventTeams;
+  $('etShow').onchange = renderEventTeams;
   $('etSearch').oninput = renderEventTeams;
+  $('etReload').onclick = () => { loadEventTeams(); loadTeams(); };
+  // the lists stay current while the page is open
+  setInterval(() => { if (!document.hidden) { loadEventTeams(); loadTeams(); } }, 60000);
   $('etCsv').onclick = () => {
     const l = etList();
     const cell = v => { const s = v == null ? '' : String(v); const safe = /^[=+\-@]/.test(s) ? "'" + s : s; return /[",\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe; };
-    const head = ['event', 'sheet_team_id', 'team', 'players', 'player_names', 'captain', 'mobile', 'email', 'pass', 'payment', 'verified_by', 'verified_on', 'site_team_id'];
-    const lines = [head.join(',')].concat(etShown().map(t => [l.title, t.form_team_id, t.team_name, t.players, t.player_names, t.bought_by, t.phone, t.email,
-      t.pass_title, t.status, t.verified_by, t.verified_at ? dateTime(t.verified_at) : '', t.team_id].map(cell).join(',')));
+    const head = ['event', 'sheet_team_id', 'team', 'registered', 'entries', 'players', 'player_names', 'paid_members', 'members', 'captain', 'mobile', 'email', 'college', 'pass', 'approved_by', 'approved_on', 'site_team_id'];
+    const lines = [head.join(',')].concat(etShown().map(t => [l.title, t.form_team_id, t.team_name, t.registered ? 'yes' : 'no', t.entries.length, t.players, t.player_names,
+      t.paid_members, t.members, t.bought_by, t.phone, t.email, t.college, t.pass_title, t.verified_by, t.verified_at ? dateTime(t.verified_at) : '', t.team_id].map(cell).join(',')));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
-    a.download = 'astranova-verified-' + String(l.id || 'event').replace(/[^a-z0-9-]+/gi, '-') + '.csv';
+    a.download = 'astranova-approved-' + String(l.id || 'event').replace(/[^a-z0-9-]+/gi, '-') + '.csv';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
@@ -557,16 +598,30 @@
             <button class="small-btn danger" type="button" data-del="${esc(s.email)}">REMOVE</button></td></tr>`).join('');
   }
 
+  let TM = [], TMC = { approved: 0, review: 0, unpaid: 0 };
+  const TM_TAG = { approved: '<span class="tag ok">✓ APPROVED</span>', review: '<span class="tag wait">⏳ UNDER REVIEW</span>', unpaid: '<span class="tag">NOT PAID YET</span>' };
+  function renderTeams() {
+    const show = $('tmShow').value, q = $('tmSearch').value.trim().toLowerCase();
+    const list = TM.filter(t => show === 'all' || t.status === show)
+      .filter(t => !q || [t.name, t.id, t.form_team_id, t.captain, t.captain_phone, t.captain_email].some(v => String(v || '').toLowerCase().includes(q)));
+    $('tmInfo').innerHTML = `<span class="ok"><b>${TMC.approved}</b> APPROVED</span><span class="wait"><b>${TMC.review}</b> UNDER REVIEW</span><span><b>${TMC.unpaid}</b> NOT PAID YET</span><span><b>${TM.length}</b> TEAMS IN ALL</span>`;
+    $('teamRows').innerHTML = list.length ? list.map((t, i) => `<tr>
+      <td>${i + 1}</td>
+      <td><b>${esc(t.name || '(no name yet)')}</b><br><span class="hint">${esc(t.form_team_id ? t.form_team_id + ' · ' : '')}${esc(t.id)}</span></td>
+      <td>${esc(t.captain || '—')}<br><span class="hint">${esc(t.captain_phone || '')}${t.college ? ' · ' + esc(t.college) : ''}</span></td>
+      <td>${TM_TAG[t.status]}${t.passes ? '<br>' + esc(t.passes) : ''}${t.review_passes ? '<br><span class="hint">UNDER REVIEW: ' + esc(t.review_passes) + '</span>' : ''}${t.approved_at ? '<br><span class="hint">APPROVED ' + esc(dateTime(t.approved_at)) + '</span>' : ''}</td>
+      <td>${t.passes ? t.paid_people + ' PAID' + (t.paid_people !== t.people ? ' <span class="hint">OF ' + t.people + '</span>' : '') : t.people}${t.waiting ? ' <span class="tag wait">' + t.waiting + ' WAITING</span>' : ''}</td>
+      <td>${t.events_total ? (t.events_planned < t.events_total ? '<span class="tag wait">' : '<span class="tag ok">') + t.events_planned + ' / ' + t.events_total + '</span>' : '—'}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="hint">NO TEAMS HERE.</td></tr>';
+  }
   async function loadTeams() {
     const r = await Api.call('/api/admin/teams');
     if (!r.ok) return;
-    $('teamRows').innerHTML = r.data.teams.map(t => `<tr>
-      <td>${esc(t.name)}<br><span class="hint">${esc(t.form_team_id ? t.form_team_id + " · " : "")}${esc(t.id)}</span></td>
-      <td>${esc(t.captain)}<br><span class="hint">${esc(t.captain_phone)} · ${esc(t.college)}</span></td>
-      <td>${esc(t.passes || '—')}</td>
-      <td>${t.people}${t.waiting ? ' <span class="tag wait">' + t.waiting + ' WAITING</span>' : ''}</td>
-      <td>${t.events_planned < t.events_total ? '<span class="tag wait">' : '<span class="tag ok">'}${t.events_planned} / ${t.events_total}</span></td></tr>`).join('');
+    TM = r.data.teams; TMC = r.data.counts || TMC;
+    renderTeams();
   }
+  $('tmShow').onchange = renderTeams;
+  $('tmSearch').oninput = renderTeams;
 
   function roleChanged() {
     const admin = $('sRole').value === 'admin';

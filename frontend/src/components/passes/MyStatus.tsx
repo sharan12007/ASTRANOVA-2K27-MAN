@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getConfig } from '@/lib/config';
 import { getClient, onUserChange } from '@/lib/auth';
+import { EVENTS } from '@/content/events';
+import { PASSES, passForEvent } from '@/content/passes';
 import { WhatsAppGroups } from './WhatsAppGroups';
 
 /**
@@ -72,7 +74,35 @@ async function call(path: string, method = 'GET', body?: unknown) {
   return data;
 }
 
-const teamUrl = (id: string) => '/team?team_id=' + encodeURIComponent(id);
+/**
+ * ?go=<event id> (an event's REGISTER) or ?pass=<pass id> (a pass card): the team page opens with that
+ * pass ticked. Kept through sign-in, MAKE TEAM and ACCEPT.
+ */
+function goQuery(): string {
+  if (typeof location === 'undefined') return '';
+  const q = new URLSearchParams(location.search);
+  const go = q.get('go') || '';
+  const pass = q.get('pass') || '';
+  if (/^[a-z0-9-]{2,60}$/.test(go)) return 'go=' + encodeURIComponent(go);
+  if (/^[a-z0-9-]{2,40}$/.test(pass)) return 'pass=' + encodeURIComponent(pass);
+  return '';
+}
+/** What the visitor came for, in words: "COMPETITIVE PROGRAMMING (TECH PASS)". */
+function goLabel(): string {
+  if (typeof location === 'undefined') return '';
+  const q = new URLSearchParams(location.search);
+  const ev = EVENTS.find((e) => e.id === q.get('go'));
+  if (ev) {
+    const p = passForEvent(ev.id);
+    return ev.t + (p ? ' (' + p.title + ')' : '');
+  }
+  const p = PASSES.find((x) => x.id === q.get('pass'));
+  return p ? p.title : '';
+}
+const teamUrl = (id: string) => {
+  const g = goQuery();
+  return '/team?team_id=' + encodeURIComponent(id) + (g ? '&' + g : '');
+};
 
 export function MyStatus() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -80,6 +110,7 @@ export function MyStatus() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
   const [name, setName] = useState('');
+  const [want, setWant] = useState(''); // the event or pass the visitor came for
 
   const load = useCallback(async () => {
     try {
@@ -105,6 +136,7 @@ export function MyStatus() {
     () =>
       onUserChange((u) => {
         setSignedIn(!!u);
+        setWant(goLabel()); // read once the browser is known (static page)
         if (u) load();
         else setSt(null);
       }),
@@ -146,7 +178,11 @@ export function MyStatus() {
       <div className="box mine" id="inbox">
         <b>MY TEAM</b>
         <p>Sign in with Google to make your team, see requests from your friends, choose passes and pay.</p>
-        <a className="pbtn" href="/profile?next=passes.html">
+        {want && <p className="msg ok">YOU CHOSE {want}. SIGN IN, MAKE YOUR TEAM, AND THE PASS IS TICKED FOR YOU.</p>}
+        <a
+          className="pbtn"
+          href={'/profile?next=' + encodeURIComponent('passes.html' + (goQuery() ? '?' + goQuery() : ''))}
+        >
           ▶ SIGN IN
         </a>
       </div>
@@ -233,7 +269,17 @@ export function MyStatus() {
       )}
       {st && !team && !st.profileOk && (
         <p>
-          Save your profile (name, college, phone) first: <a href="/profile?next=passes.html">open my profile</a>.
+          Save your profile (name, college, phone) first:{' '}
+          <a href={'/profile?next=' + encodeURIComponent('passes.html' + (goQuery() ? '?' + goQuery() : ''))}>
+            open my profile
+          </a>
+          .
+        </p>
+      )}
+      {st && !team && want && (
+        <p className="msg ok">
+          YOU CHOSE {want}. MAKE YOUR TEAM BELOW (A TEAM OF 1 IS FINE) OR ACCEPT A REQUEST: YOUR TEAM PAGE THEN OPENS
+          WITH THE PASS TICKED, READY TO PAY.
         </p>
       )}
       {st && !team && st.profileOk && (

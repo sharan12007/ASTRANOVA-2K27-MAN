@@ -6,7 +6,8 @@ import { getClient, onUserChange } from '@/lib/auth';
 import { PASSES, PASS_RULES, type Pass } from '@/content/passes';
 
 const vars = (i: number) => ({ '--i': i }) as CSSProperties;
-const teamUrl = (id: string) => '/team?team_id=' + encodeURIComponent(id);
+// the team page opens with this pass ticked
+const teamUrl = (id: string, pass: string) => '/team?team_id=' + encodeURIComponent(id) + '&pass=' + encodeURIComponent(pass);
 
 interface Mine {
   teamId: string;
@@ -110,7 +111,7 @@ export function PassCards() {
                   {why}
                 </span>
               ) : (
-                <a className="pbtn mint wide" href={mine ? teamUrl(mine.teamId) : '#inbox'}>
+                <a className="pbtn mint wide" href={mine ? teamUrl(mine.teamId, p.id) : '?pass=' + p.id + '#inbox'}>
                   {mine ? '▶ BUY IT ON YOUR TEAM PAGE' : '▶ GET IT ON YOUR TEAM PAGE'}
                 </a>
               )}

@@ -59,6 +59,8 @@
 .fakewarn b{display:block;font:11px/1.7 var(--px);color:var(--red);margin-bottom:4px}
 .leaverow{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .due{font:16px var(--vt);color:#ffd27a}
+.ev.go{border-color:var(--mint);box-shadow:0 0 0 3px var(--mint3)}
+.gobar{border:3px solid var(--mint);background:var(--panel2);padding:12px 14px;margin:0 0 14px;font:19px/1.35 var(--vt);color:var(--ink)}
 @media print{
   .qr{width:220px}
   .ev,.plist li{border-color:#000;background:#fff;color:#000}
@@ -165,6 +167,10 @@
   const Auth = window.AstraAuth, Api = window.AstraApi;
   const q = new URLSearchParams(location.search);
   let teamId = q.get('team_id') || '';
+  // From an event's REGISTER (?go=<event id>) or a pass card (?pass=<pass id>): that pass is ticked for the captain.
+  const goEvent = /^[a-z0-9-]{2,60}$/.test(q.get('go') || '') ? q.get('go') : '';
+  const goPass = /^[a-z0-9-]{2,40}$/.test(q.get('pass') || '') ? q.get('pass') : '';
+  const goQuery = goEvent ? 'go=' + encodeURIComponent(goEvent) : goPass ? 'pass=' + encodeURIComponent(goPass) : '';
   let T = null;              // current team view
   let picked = new Set();    // passes ticked in the picker
   let myEmail = '';          // the signed-in Google email
@@ -177,6 +183,62 @@
     if (r.status === 401) return show('vSignedOut');
     if (!r.ok) return broken(r.status === 404 ? 'This team was not found, or you are not in it.' : upper(r.data.error) + '.');
     render(r.data);
+    if (goEvent || goPass) { await applyGo(); goDone = true; }
+  }
+  let goDone = false;
+
+  // Takes the visitor to the right place for the event (or pass) they came for.
+  async function applyGo() {
+    if (goDone) return;
+    history.replaceState(null, '', location.pathname + '?team_id=' + encodeURIComponent(teamId));
+    let passIds = goPass ? [goPass] : [];
+    let evTitle = '';
+    if (goEvent) {
+      const r = await Api.call('/api/passes', { auth: false });
+      const all = (r.ok && r.data.passes) || [];
+      passIds = all.filter(p => (p.events || []).some(e => e.id === goEvent)).map(p => p.id);
+      const e = all.flatMap(p => p.events || []).find(x => x.id === goEvent);
+      evTitle = e ? e.title : '';
+    }
+    const bar = text => {
+      let b = $('goBar');
+      if (!b) { b = document.createElement('p'); b.id = 'goBar'; b.className = 'gobar'; b.setAttribute('role', 'status'); }
+      b.textContent = text;
+      return b;
+    };
+    const to = el => el && el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    // 1. the team already has an approved pass for this event: straight to its REGISTER spot
+    const ev = goEvent && T.events.find(x => x.id === goEvent);
+    if (ev && ev.status === 'paid') {
+      const box = document.querySelector(`.ev[data-ev="${CSS.escape(goEvent)}"]`);
+      if (box) {
+        box.classList.add('go');
+        box.prepend(bar(isCaptain()
+          ? (ev.can_register && T.team.name ? '▶ ' + ev.title + ': TICK WHO PLAYS AND PRESS REGISTER.' : '▶ ' + ev.title + (ev.note ? ': ' + ev.note : !T.team.name ? ': GIVE YOUR TEAM A NAME FIRST (TOP OF THIS PAGE).' : ''))
+          : '▶ ' + ev.title + ': YOUR CAPTAIN REGISTERS WHO PLAYS.'));
+        to(box);
+      }
+      return;
+    }
+    const area = $('payArea');
+    const show = text => { area.prepend(bar(text)); to(area.closest('.box')); };
+    const title = (evTitle ? evTitle + ' · ' : '');
+    // 2. the pass is bought and its payment is under review
+    if (ev) return show(title + 'YOUR PAYMENT FOR THIS PASS IS UNDER REVIEW. THE EVENT OPENS FOR REGISTRATION ONCE THE ORGANISERS APPROVE IT.');
+    // 3. not bought yet: tick the first pass that covers it and can be added
+    const opts = T.pass_options.filter(o => passIds.includes(o.id));
+    const pick = opts.find(o => !o.held && !o.blocked);
+    if (!opts.length) return show(title + 'THIS EVENT IS NOT IN ANY PASS ON SALE RIGHT NOW.');
+    if (!isCaptain()) return show(title + 'ASK YOUR CAPTAIN TO ADD THE ' + (pick || opts[0]).title + ' ON THIS PAGE. EVERY MEMBER GETS THE SAME PASSES.');
+    if (T.team.locked) return show(title + 'REGISTRATION IS CLOSED.');
+    if (awaiting()) return show(title + 'FINISH THE PAYMENT BELOW FIRST (OR CANCEL IT), THEN ADD THE ' + (pick || opts[0]).title + '.');
+    if (T.passes.length && unpaid().length) return show(title + 'PAY FOR THE MEMBERS WHO HAVE NOT PAID (STEP 1) FIRST, THEN ADD THE ' + (pick || opts[0]).title + '.');
+    if (!pick) return show(title + opts[0].title + ': ' + String(opts[0].blocked || 'cannot be added').toUpperCase() + '.');
+    if (!T.upi.id) return show(title + 'PAYMENTS OPEN SOON. COME BACK IN A LITTLE WHILE.');
+    picked = new Set([pick.id]);
+    renderPasses(T);
+    show(title + '✓ ' + pick.title + ' TICKED FOR YOU. CHECK THE AMOUNT AND PRESS PAY. ONCE THE PAYMENT IS APPROVED, YOU REGISTER FOR THE EVENT HERE.');
   }
 
   const nameOf = email => { const p = T.people.find(x => x.email === email); return (p && p.name) || email; };
@@ -564,8 +626,17 @@
     if (!Auth || !Auth.ready || !Api) return broken('Sign-in is not set up on this site.');
     let user = null;
     try { user = await Auth.getUser(); } catch (e) { /* signed out */ }
-    if (!user) return show('vSignedOut');
+    if (!user) {
+      $('teamSignIn').href = 'profile.html?next=' + encodeURIComponent('team.html?' + (teamId ? 'team_id=' + teamId + (goQuery ? '&' : '') : '') + goQuery);
+      return show('vSignedOut');
+    }
     myEmail = String(user.email || '').toLowerCase();
+    if (!teamId && goQuery) {
+      const r = await Api.call('/api/me/teams');
+      const t = r.ok && r.data.teams && r.data.teams[0];
+      if (t) return location.replace('/team?team_id=' + encodeURIComponent(t.id) + '&' + goQuery);
+      return location.replace('/passes?' + goQuery + '#inbox'); // make a team first; the pass desk brings you back
+    }
     if (!teamId) return location.replace('passes.html'); // your team is listed on the passes page
     if (!/^AN27TM-[A-Z2-9]{8}$/.test(teamId)) return broken('This team link is not valid.');
     await load();

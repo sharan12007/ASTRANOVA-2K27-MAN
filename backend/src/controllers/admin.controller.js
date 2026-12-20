@@ -67,24 +67,43 @@ const deleteStaff = wrap(async (req, res) => {
   res.json(await staffSvc.listStaff());
 });
 
+// Every team (empty, closed teams left out): approved passes, passes under review, people paid,
+// events of the approved passes and how many of them the team has registered for.
 const teamList = wrap(async (req, res) => {
   await staffSvc.requireAdmin(req);
   const { rows } = await db.query(
-    `select t.id, t.form_team_id, t.name, coalesce(cp.full_name, p.full_name) as captain,
+    `select t.id, t.form_team_id, t.name, t.created_at,
+            coalesce(cp.full_name, p.full_name) as captain, cp.email as captain_email,
             coalesce(cp.phone, p.phone) as captain_phone, coalesce(cp.college, p.college) as college,
             (select count(*)::int from team_people x where x.team_id = t.id and x.status = 'accepted') as people,
+            (select count(*)::int from team_people x where x.team_id = t.id and x.status = 'accepted' and x.paid) as paid_people,
             (select count(*)::int from team_people x where x.team_id = t.id and x.status = 'invited') as waiting,
-            (select string_agg(pt.title, ' + ' order by pt.sort_order) from orders o join pass_types pt on pt.id = o.pass_id
-              where o.team_id = t.id and o.status = 'paid') as passes,
+            (select string_agg(pt.title, ' + ' order by pt.sort_order) from pass_types pt
+              where pt.id in (select o.pass_id from orders o where o.team_id = t.id and o.status = 'paid')) as passes,
+            (select string_agg(pt.title, ' + ' order by pt.sort_order) from pass_types pt
+              where pt.id in (select o.pass_id from orders o where o.team_id = t.id and o.status = 'review')
+                and pt.id not in (select o.pass_id from orders o where o.team_id = t.id and o.status = 'paid')) as review_passes,
+            (select max(coalesce(py.decided_at, r.decided_at, o.paid_at)) from orders o
+               left join payments py on py.id = o.payment_id left join registrations r on r.id = o.registration_id
+              where o.team_id = t.id and o.status = 'paid') as approved_at,
             (select count(distinct pe.event_id)::int from orders o join pass_events pe on pe.pass_id = o.pass_id
               where o.team_id = t.id and o.status = 'paid') as events_total,
-            (select count(distinct e.event_id)::int from entries e where e.team_id = t.id) as events_planned
+            (select count(distinct e.event_id)::int from entries e
+              where e.team_id = t.id and e.event_id in (select pe.event_id from orders o join pass_events pe on pe.pass_id = o.pass_id
+                                                         where o.team_id = t.id and o.status = 'paid')) as events_planned
        from teams t
-       join team_people cp on cp.team_id = t.id and cp.role = 'captain'
+       join team_people cp on cp.team_id = t.id and cp.role = 'captain' and cp.status = 'accepted'
        left join participants p on p.user_id = cp.user_id
       order by t.created_at`);
+  rows.forEach(r => {
+    r.status = r.passes ? 'approved' : r.review_passes ? 'review' : 'unpaid';
+  });
+  const order = { approved: 0, review: 1, unpaid: 2 };
+  rows.sort((a, b) => order[a.status] - order[b.status]
+    || String(a.name || '').localeCompare(String(b.name || '')) || a.id.localeCompare(b.id));
+  const counts = rows.reduce((o, r) => ({ ...o, [r.status]: o[r.status] + 1 }), { approved: 0, review: 0, unpaid: 0 });
   res.set('Cache-Control', 'no-store');
-  res.json({ teams: rows });
+  res.json({ counts, teams: rows });
 });
 
 const csvCell = v => {

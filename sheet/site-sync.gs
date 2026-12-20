@@ -22,8 +22,8 @@
  *   - every 5 minutes pullDecisions writes the decision back here:
  *     Payment status (Verified / Rejected), Verified by, Verified on, Site sync (site team id);
  *   - right after that, syncEventTabs rewrites one tab per event ("EV · PAPER PRESENTATION" …)
- *     with every team that REGISTERED for that event on the website (one row per entry,
- *     with the player count and whether its payment is under review or approved).
+ *     with every team whose pass for that event is APPROVED (one row per team: who is
+ *     registered to play, or NOT REGISTERED YET; teams still under review are left out).
  *     Hackathon is left out (it has its own sheet).
  *   - and syncSitePayments rewrites the SITE PAYMENTS tab: every payment a captain sent on the
  *     team page (team, captain, members, passes, amount, UTR, status), and saves each new
@@ -195,7 +195,7 @@ function pullDecisions() {
   syncSitePayments();
 }
 
-/* ---------------- per-event tabs (teams that registered for the event) ---------------- */
+/* ---------------- per-event tabs (teams with an approved pass for the event) ---------------- */
 
 const EV_PREFIX = 'EV · ';
 const EV_HEAD = ['#', 'Team ID', 'Team name', 'Players', 'Player names', 'Captain', 'Mobile', 'Email', 'Pass',
