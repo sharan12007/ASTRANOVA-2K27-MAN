@@ -29,9 +29,46 @@ async function findTeam({ code, team_id }) {
   }
   const c = codeFromScan(code);
   if (!QR_CODE_RE.test(c)) throw new HttpError(400, 'not an Astranova team QR');
-  const { rows } = await db.query('select id, name from teams where qr_code = $1', [c]);
+  // one QR per pass (teams that paid on the site), or the older single team QR
+  const byPass = await db.query(
+    `select t.id, t.name, q.pass_id from team_pass_qr q join teams t on t.id = q.team_id where q.qr_code = $1`, [c]);
+  if (byPass.rows[0]) return byPass.rows[0];
+  const { rows } = await db.query('select id, name, null::text as pass_id from teams where qr_code = $1', [c]);
   if (!rows[0]) throw new HttpError(404, 'QR not recognised: this team does not exist');
   return rows[0];
+}
+
+// What the scanner shows for any team QR: the team, its people, and for the scanned pass
+// (or every approved pass) each event with the line-ups the captain registered.
+async function teamCard(team, people) {
+  const passes = (await db.query(
+    `select pt.id, pt.title from orders o join pass_types pt on pt.id = o.pass_id
+      where o.team_id = $1 and o.status = 'paid' and ($2::text is null or pt.id = $2)
+      group by pt.id, pt.title, pt.sort_order order by pt.sort_order`, [team.id, team.pass_id || null])).rows;
+  const nameOf = email => (people.find(p => p.email === email) || {}).full_name || email;
+  const out = [];
+  for (const ps of passes) {
+    const evs = (await db.query(
+      `select e.id, e.title, e.min_size, e.max_size from pass_events pe join events e on e.id = pe.event_id
+        where pe.pass_id = $1 order by e.sort_order`, [ps.id])).rows;
+    const entries = evs.length ? (await db.query(
+      `select e.event_id, e.label,
+              coalesce((select json_agg(m.email order by m.email) from entry_members m where m.entry_id = e.id), '[]') as members
+         from entries e where e.team_id = $1 and e.event_id = any($2) order by e.event_id, e.label`,
+      [team.id, evs.map(e => e.id)])).rows : [];
+    out.push({
+      id: ps.id, title: ps.title,
+      events: evs.map(ev => ({
+        id: ev.id, title: ev.title, min_size: ev.min_size, max_size: ev.max_size,
+        entries: entries.filter(x => x.event_id === ev.id).map(x => ({ label: x.label, players: x.members.map(nameOf) }))
+      }))
+    });
+  }
+  return {
+    scanned_pass: team.pass_id ? (passes[0] ? passes[0].title : 'PASS NOT APPROVED') : null,
+    people: people.map(p => ({ name: p.full_name || p.email, email: p.email, college: p.college, role: p.role, paid: !!p.paid })),
+    passes: out
+  };
 }
 
 async function getRound(eventId, roundNo) {
@@ -44,7 +81,7 @@ async function getRound(eventId, roundNo) {
 
 async function accepted(teamId) {
   const { rows } = await db.query(
-    `select tp.email, tp.role, coalesce(tp.full_name, p.full_name) as full_name, coalesce(tp.college, p.college) as college
+    `select tp.email, tp.role, tp.paid, coalesce(tp.full_name, p.full_name) as full_name, coalesce(tp.college, p.college) as college
        from team_people tp left join participants p on p.user_id = tp.user_id
       where tp.team_id = $1 and tp.status = 'accepted'
       order by (tp.role = 'captain') desc, tp.invited_at`, [teamId]);
@@ -83,7 +120,7 @@ async function lookup(staffCtx, body) {
   const passes = (await db.query(
     `select pt.title from orders o join pass_types pt on pt.id = o.pass_id
       where o.team_id = $1 and o.status = 'paid' order by pt.sort_order`, [team.id])).rows.map(r => r.title);
-  const base = { team: { id: team.id, name: team.name, passes }, mode: body.mode };
+  const base = { team: { id: team.id, name: team.name, passes }, mode: body.mode, card: await teamCard(team, people) };
 
   if (body.mode === 'gate') {
     const day = body.day;
@@ -103,7 +140,7 @@ async function lookup(staffCtx, body) {
       people: people.map(p => {
         const hit = g.find(x => x.email === p.email);
         return {
-          email: p.email, name: p.full_name, college: p.college, role: p.role,
+          email: p.email, name: p.full_name, college: p.college, role: p.role, paid: !!p.paid,
           entered_at: hit ? hit.checked_in_at : null,
           entered_with: hit && hit.team_id !== team.id ? hit.team_name : null
         };

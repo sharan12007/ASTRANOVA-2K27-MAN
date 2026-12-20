@@ -16,6 +16,10 @@
 <style>
 .qr{display:block;width:min(260px,70vw);height:auto;margin:6px auto 14px;background:#fff;padding:8px;image-rendering:pixelated}
 .qrbox{text-align:center}
+.qrs{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 26px}
+.qrs figure{margin:0}.qrs figcaption{font:14px var(--px);color:var(--mint)}
+.shotprev{max-width:180px;max-height:240px;border:2px solid var(--mint3);display:block}
+.payform{display:grid;gap:10px}.payform label{display:grid;gap:6px;font:16px var(--vt)}
 .plist{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
 .plist li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:2px solid var(--line);font:19px var(--vt)}
 .plist li b{flex:1 1 180px;font-weight:400;word-break:break-all}
@@ -90,7 +94,7 @@
 
     <div class="box qrbox">
       <p class="kicker">// TEAM QR</p>
-      <img class="qr" id="tQr" alt="Team QR code" hidden>
+      <div class="qrs" id="tQrs"></div>
       <p class="hint" id="qrNote"></p>
       <div class="row no-print" id="qrPrint" style="justify-content:center" hidden>
         <button class="pbtn mint" type="button" onclick="window.print()">PRINT / SAVE AS PDF</button>
@@ -141,8 +145,8 @@
 <script src="js/vendor/supabase-2.120.0.js"></script>
 <script src="js/config.js?v=20261218i"></script>
 <script src="js/auth.js?v=20261218d"></script>
-<script src="js/astra-api.js?v=20261218d"></script>
-<script src="js/astra-ui.js?v=20261220a"></script>
+<script src="js/astra-api.js?v=20261220b"></script>
+<script src="js/astra-ui.js?v=20261220b"></script>
 <script>
 (function () {
   'use strict';
@@ -170,7 +174,7 @@
   const isCaptain = () => T.team.my_role === 'captain';
   const canEdit = () => isCaptain() && !T.team.locked;
   const accepted = () => T.people.filter(x => x.status === 'accepted');
-  const unpaid = () => accepted().filter(x => !x.paid);
+  const unpaid = () => accepted().filter(x => !x.paid && !x.in_review);
   const awaiting = () => T.payments.find(p => p.status === 'awaiting');
   const passTitle = id => ((T.pass_options.find(p => p.id === id) || {}).title || id);
 
@@ -186,20 +190,22 @@
     const sb = $('statusBar');
     const review = v.payments.filter(p => p.status === 'review').length;
     if (t.locked) { sb.className = 'okbar'; sb.textContent = 'REGISTRATION IS CLOSED. THIS IS YOUR FINAL TEAM AND LINE-UP.'; }
-    else if (v.payments.some(p => p.status === 'awaiting') && isCaptain()) { const a = v.payments.find(p => p.status === 'awaiting'); sb.className = 'warnbar'; sb.textContent = 'NEXT: PAY ₹' + Number(a.amount).toFixed(2) + ' BY UPI, THEN FILL THE PAYMENT FORM (STEP 2).'; }
+    else if (v.payments.some(p => p.status === 'awaiting') && isCaptain()) { const a = v.payments.find(p => p.status === 'awaiting'); sb.className = 'warnbar'; sb.textContent = 'NEXT: PAY ₹' + Number(a.amount).toFixed(2) + ' BY UPI, THEN SEND THE UTR AND THE SCREENSHOT BELOW (STEP 2).'; }
     else if (!v.passes.length) { sb.className = 'warnbar'; sb.textContent = 'NEXT: ' + (accepted().length < 2 && isCaptain() ? 'ADD YOUR TEAM MEMBERS, THEN ' : '') + 'CHOOSE YOUR PASSES AND PAY (STEP 2).'; }
-    else if (review) { sb.className = 'warnbar'; sb.textContent = '⏳ PAYMENT UNDER REVIEW. YOU CAN ALREADY REGISTER FOR YOUR EVENTS. THE ORGANISERS CHECK PAYMENTS ON 7 JANUARY; YOUR TEAM QR APPEARS AFTER THAT.'; }
+    else if (review && !t.approved) { sb.className = 'warnbar'; sb.textContent = '⏳ PAYMENT UNDER REVIEW. ONCE THE ORGANISERS APPROVE IT, YOUR EVENTS OPEN FOR REGISTRATION AND EACH PASS GETS ITS TEAM QR.'; }
+    else if (review) { sb.className = 'warnbar'; sb.textContent = '⏳ A NEWER PAYMENT IS UNDER REVIEW. ITS PASSES AND MEMBERS OPEN ONCE THE ORGANISERS APPROVE IT. REGISTER FOR YOUR APPROVED EVENTS BELOW.'; }
     else { sb.className = 'okbar'; sb.textContent = '✓ PAYMENT APPROVED. REGISTER FOR YOUR EVENTS BELOW UNTIL ' + (t.lock_at ? dateTime(t.lock_at).toUpperCase() : 'THE LOCK') + '.'; }
     $('warnBox').hidden = !v.warnings.length || !isCaptain();
     $('warnSum').textContent = '⚠ ' + v.warnings.length + ' TIME CLASH' + (v.warnings.length === 1 ? '' : 'ES') + ' (a player is in two events at the same time) · TAP TO SEE';
     $('warnList').innerHTML = v.warnings.map(w => `<li>${esc(w)}</li>`).join('');
 
     // QR
-    $('tQr').hidden = !t.qr; if (t.qr) $('tQr').src = t.qr;
-    $('qrPrint').hidden = !t.qr;
-    $('qrNote').textContent = t.qr
-      ? 'One QR for the whole team. Every member sees the same QR. Show it at the gate and at each event desk, with your college ID.'
-      : 'Your team QR appears here once the organisers approve your payment (payments are checked on 7 January).';
+    const qrs = t.qrs || [];
+    $('tQrs').innerHTML = qrs.map(q => `<figure><img class="qr" src="${q.qr}" alt="Team QR for ${esc(q.title)}"><figcaption>${esc(q.title)}</figcaption></figure>`).join('');
+    $('qrPrint').hidden = !qrs.length;
+    $('qrNote').textContent = qrs.length
+      ? 'One QR for each pass. Every member sees the same QRs. Show the QR of the pass at the gate and at its event desks, with your college ID: it shows your team and who plays in each event.'
+      : 'Your team QRs appear here once the organisers approve your payment, one for each pass.';
 
     renderPeople(v);
     renderPasses(v);
@@ -213,7 +219,7 @@
     $('pList').innerHTML = v.people.map(pp => {
       let tag = pp.role === 'captain' ? '<span class="tag ok">★ CAPTAIN</span>'
         : pp.status === 'accepted' ? '<span class="tag ok">✓ IN TEAM</span>' : '<span class="tag wait">REQUEST WAITING</span>';
-      if (pp.status === 'accepted' && hasPasses) tag += pp.paid ? ' <span class="tag ok">PAID</span>' : ' <span class="tag bad">NOT PAID</span>';
+      if (pp.status === 'accepted' && hasPasses) tag += pp.paid ? ' <span class="tag ok">PAID</span>' : pp.in_review ? ' <span class="tag wait">PAYMENT UNDER REVIEW</span>' : ' <span class="tag bad">NOT PAID</span>';
       const btn = canEdit() && pp.role !== 'captain'
         ? `<button type="button" class="small-btn danger no-print" data-${pp.status === 'accepted' ? 'remove' : 'cancel'}="${esc(pp.email)}">${pp.status === 'accepted' ? 'REMOVE' : 'CANCEL'}</button>` : '';
       return `<li><b>${esc(pp.name || pp.email)}${pp.name ? ' · ' + esc(pp.email) : ''}${pp.college ? ' · ' + esc(pp.college) : ''}</b>${tag}${btn}</li>`;
@@ -221,7 +227,7 @@
     $('inviteForm').hidden = !(canEdit() && v.people.length < v.max_people);
     $('peopleNote').textContent = isCaptain()
       ? (v.team.locked ? 'The team is locked.' : v.people.length < v.max_people
-        ? 'Add up to ' + (v.max_people - 1) + ' friends by their Google email. They must sign in on this website first. They accept your request in their INBOX on the passes page.'
+        ? 'Add up to ' + (v.max_people - 1) + ' friends by their Google email. They sign in on this website with that Gmail and accept your request in their INBOX on the passes page.'
           + (hasPasses ? ' Someone who joins now pays for all of your team’s passes before they can play.' : '')
         : 'Your team is full.')
       : 'Only the captain can add or remove people.';
@@ -242,7 +248,7 @@
     $('hackRow').hidden = !v.passes.some(x => x.id === 'hackathon');
     $('hackLink').href = (window.ASTRA_CONFIG && ASTRA_CONFIG.hackathonUrl) || 'https://astrahack-27-master-production.up.railway.app';
     $('passNote').textContent = v.passes.length
-      ? 'Every member holds all of these passes. You can buy more passes later; their events open as soon as you send the payment.'
+      ? 'Every member holds all of these passes. You can buy more passes later; their events open once that payment is approved.'
       : '';
 
     const area = $('payArea');
@@ -270,7 +276,7 @@
   }
 
   function pickerHtml(v) {
-    if (!v.upi.id || !v.upi.form_ready) return '<p class="warnbar">PAYMENTS OPEN SOON. Come back in a little while.</p>';
+    if (!v.upi.id) return '<p class="warnbar">PAYMENTS OPEN SOON. Come back in a little while.</p>';
     const n = accepted().length;
     const waiting = v.people.filter(p => p.status === 'invited').length;
     const opts = v.pass_options.filter(o => !o.held);
@@ -307,22 +313,25 @@
       <ol>
         <li>Scan the QR in GPay, PhonePe or Paytm (or press the button on your phone). The amount and note are filled in.</li>
         <li>Pay, copy the 12-digit UPI reference (UTR) and take a screenshot of the successful payment.</li>
-        <li>Press FILL THE PAYMENT FORM. Your payment id, team, passes and amount are already filled in: add the UTR and the screenshot, and submit.</li>
-        <li>Come back here: your passes show UNDER REVIEW within a minute and your events open.</li>
+        <li>Type the UTR below, add the screenshot and press SEND. Your passes show UNDER REVIEW; once the organisers approve the payment, your events open and each pass gets its team QR.</li>
       </ol>
-      ${p.form_error ? `<p class="msg err">YOUR FORM COULD NOT BE USED: ${esc(upper(p.form_error))}</p>` : ''}
-      ${p.form_link ? `<a class="pbtn mint wide" href="${esc(p.form_link)}" target="_blank" rel="noopener">▶ FILL THE PAYMENT FORM</a>` : '<p class="warnbar">THE PAYMENT FORM IS NOT READY YET.</p>'}
+      <form class="payform" id="payForm">
+        <label>UPI REFERENCE (UTR) · 12 DIGITS<input id="utrIn" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="e.g. 412345678901" required></label>
+        <label>PAYMENT SCREENSHOT · JPG OR PNG<input id="shotIn" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+        <img class="shotprev" id="shotPrev" alt="Your screenshot" hidden>
+        <button class="pbtn mint wide" type="submit" id="btnSendPay">▶ SEND UTR AND SCREENSHOT</button>
+      </form>
       <p class="hint" style="margin:0">Reused or edited screenshots disqualify the team. The organisers match every payment with the bank.</p>
-      <div class="row"><button class="pbtn" type="button" id="btnCheckPay">I SUBMITTED THE FORM · CHECK</button><button class="pbtn ghost" type="button" id="btnCancelPay">CANCEL THIS PAYMENT</button></div>
+      <div class="row"><button class="pbtn ghost" type="button" id="btnCancelPay">CANCEL THIS PAYMENT</button></div>
     </div>`;
   }
 
   function renderEvents(v) {
     const paidMembers = accepted().filter(x => x.paid);
     $('planNote').textContent = !v.events.length
-      ? 'Your events appear here as soon as you send a payment for a pass.'
+      ? 'Your events appear here once you pay for a pass. They open for registration when the organisers approve the payment.'
       : canEdit()
-        ? 'Press REGISTER on an event and tick who plays. You can register again with the members who are left (for example two pairs). Only paid members can be picked. Change it until the lock.'
+        ? 'Press REGISTER on an event and tick who plays, as many as the event allows. Tick the next players and register again for another entry (for example two pairs in a 2-player event). Only members whose payment is approved can be picked. Change it until the lock.'
         : v.team.locked ? 'Line-ups are final.' : 'Only the captain can register.';
     $('evList').innerHTML = v.events.map(ev => {
       const solo = ev.max_size === 1;
@@ -341,7 +350,7 @@
         <div class="row no-print"><button class="small-btn" type="button" data-reg="${esc(ev.id)}">REGISTER${ev.entries.length ? ' ANOTHER ENTRY' : ''}</button></div>` : '';
       const note = isCaptain() && ev.note && !(ev.entries.length && ev.entries.length >= ev.max_entries) ? `<p class="note">⚠ ${esc(ev.note)}</p>` : '';
       return `<section class="ev" data-ev="${esc(ev.id)}">
-        <h3>${esc(ev.title)} ${ev.status === 'review' ? '<span class="tag wait">PASS UNDER REVIEW</span>' : ''} ${ev.closed ? '<span class="tag bad">CLOSED</span>' : ''}</h3>
+        <h3>${esc(ev.title)} ${ev.status === 'review' ? '<span class="tag wait">OPENS AFTER APPROVAL</span>' : ''} ${ev.closed ? '<span class="tag bad">CLOSED</span>' : ''}</h3>
         <div class="rule">${rule}${ev.register_until ? ' · REGISTER BY ' + esc(dateTime(ev.register_until).toUpperCase()) : ''}${ev.capacity ? ' · LIMITED TO ' + ev.capacity + ' ENTRIES' : ''}</div>
         <ul class="rounds">${rounds}</ul>
         ${entriesHtml}${note}${picker}</section>`;
@@ -414,20 +423,53 @@
       e.target.disabled = true;
       const r = await api('/payments/' + encodeURIComponent(p.id), { method: 'DELETE' });
       if (!r.ok) { e.target.disabled = false; return msg($('payMsg'), upper(r.data.error), 'err'); }
-      render(r.data); msg($('payMsg'), 'PAYMENT CANCELLED. If you already paid this amount, make a new payment and give its UTR in the form: the organisers will match it.', 'ok');
+      render(r.data); msg($('payMsg'), 'PAYMENT CANCELLED. If you already paid this amount, make a new payment and send that UTR with it: the organisers will match it.', 'ok');
     }
-    if (e.target.id === 'btnCheckPay') {
-      e.target.disabled = true;
-      msg($('payMsg'), 'CHECKING…');
-      await load();
-      msg($('payMsg'), awaiting() ? 'YOUR FORM HAS NOT ARRIVED YET. It can take a minute after you submit: check again shortly.' : '✓ PAYMENT RECEIVED. IT IS UNDER REVIEW AND YOUR EVENTS ARE OPEN (STEP 3).', awaiting() ? '' : 'ok');
-    }
+  });
+
+  // The screenshot is made smaller in the browser (at most 1600 px, JPEG) so it uploads fast.
+  let shotData = null;
+  function shrink(file) {
+    return new Promise((ok, bad) => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(img.src);
+        ok(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => bad(new Error('not an image'));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+  $('payArea').addEventListener('change', async e => {
+    if (e.target.id !== 'shotIn') return;
+    shotData = null; $('shotPrev').hidden = true;
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return msg($('payMsg'), 'THE SCREENSHOT MUST BE A JPG, PNG OR WEBP IMAGE', 'err');
+    try { shotData = await shrink(f); $('shotPrev').src = shotData; $('shotPrev').hidden = false; msg($('payMsg'), ''); }
+    catch (err) { msg($('payMsg'), 'THIS IMAGE COULD NOT BE READ. TRY ANOTHER SCREENSHOT', 'err'); }
+  });
+  $('payArea').addEventListener('submit', async e => {
+    if (e.target.id !== 'payForm') return;
+    e.preventDefault();
+    const p = awaiting(); if (!p) return;
+    const utr = $('utrIn').value.replace(/\s/g, '');
+    if (!/^\d{12}$/.test(utr)) return msg($('payMsg'), 'THE UTR IS THE 12-DIGIT UPI REFERENCE NUMBER ON THE PAYMENT SCREEN', 'err');
+    if (!shotData) return msg($('payMsg'), 'ADD THE PAYMENT SCREENSHOT', 'err');
+    const b = $('btnSendPay'); b.disabled = true; b.textContent = 'SENDING…';
+    const r = await api('/payments/' + encodeURIComponent(p.id) + '/submit', { method: 'POST', body: { utr, screenshot: shotData } });
+    if (!r.ok) { b.disabled = false; b.textContent = '▶ SEND UTR AND SCREENSHOT'; return msg($('payMsg'), upper(r.data.error), 'err'); }
+    shotData = null;
+    render(r.data);
+    msg($('payMsg'), '✓ PAYMENT SENT. IT IS UNDER REVIEW: ONCE THE ORGANISERS APPROVE IT, YOUR EVENTS OPEN AND YOUR TEAM QRS APPEAR.', 'ok');
   });
 
   $('unpaidBox').addEventListener('click', e => { if (e.target.id === 'btnPayMembers') startPayment({ members: true }, e.target); });
 
-  // Back from the payment form (another tab): look for the response.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && T && awaiting()) load(); });
 
   /* ---------- people ---------- */
   async function teamAction(path, body, okText) {

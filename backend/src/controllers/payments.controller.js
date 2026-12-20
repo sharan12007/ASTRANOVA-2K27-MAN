@@ -60,7 +60,7 @@ const statement = wrap(async (req, res) => {
 const saveUpi = wrap(async (req, res) => {
   const { user } = await staffSvc.requireAdmin(req);
   const b = req.body || {};
-  res.json({ ok: true, ...(await payments.saveUpiSettings(user.email, b.upi_id, b.upi_name, b.pay_form_url)) });
+  res.json({ ok: true, ...(await payments.saveUpiSettings(user.email, b.upi_id, b.upi_name)) });
 });
 
 module.exports = { list, shot, approve, reject, reopen, statement, saveUpi };

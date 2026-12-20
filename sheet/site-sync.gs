@@ -12,21 +12,26 @@
  *      Never write the secret in this code, and never send it in chat.
  *   2. Run setupSiteSync() and allow the permissions (it may ask for "connect to an external service").
  *      It replaces the old Team ID trigger with onResponse (Team ID + send to site)
- *      and adds pullDecisions every 10 minutes.
+ *      and adds pullDecisions every 5 minutes.
  *   3. Run sendAllToSite() once to send the responses you already have.
  *
  *  What happens then:
  *   - every new or edited response gets its Team ID (as before) and is sent to the site
  *     as a PENDING registration; the "Site sync" column says SENT or the error;
  *   - an admin approves or rejects it on astranova2k27.com/admin.html;
- *   - every 10 minutes pullDecisions writes the decision back here:
+ *   - every 5 minutes pullDecisions writes the decision back here:
  *     Payment status (Verified / Rejected), Verified by, Verified on, Site sync (site team id);
  *   - right after that, syncEventTabs rewrites one tab per event ("EV · PAPER PRESENTATION" …)
  *     with every team that REGISTERED for that event on the website (one row per entry,
  *     with the player count and whether its payment is under review or approved).
  *     Hackathon is left out (it has its own sheet).
- *   - the payment form (payment_form.gs, tab PAYMENTS) is sent to the site by onResponse too.
- *     These tabs are rewritten each time: do not type in them. The four form tabs stay as they are.
+ *   - and syncSitePayments rewrites the SITE PAYMENTS tab: every payment a captain sent on the
+ *     team page (team, captain, members, passes, amount, UTR, status), and saves each new
+ *     payment screenshot in Google Drive (the Screenshot column links to it).
+ *     Drive folder: set SCREENSHOT_FOLDER_ID in Script Properties to the id of the folder you
+ *     already use (the part after /folders/ in its link); without it a folder
+ *     "ASTRANOVA site payment screenshots" is made in your Drive.
+ *     These tabs are rewritten each time: do not type in them. The form tabs stay as they are.
  *  The website is where payments are approved. Do not change Payment status by hand any more.
  * ==================================================================
  */
@@ -65,7 +70,7 @@ function setupSiteSync() {
     if (['handleFormSubmit', 'onResponse', 'pullDecisions'].indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('onResponse').forSpreadsheet(ss).onFormSubmit().create();
-  ScriptApp.newTrigger('pullDecisions').timeBased().everyMinutes(10).create();
+  ScriptApp.newTrigger('pullDecisions').timeBased().everyMinutes(5).create();
   Logger.log('Site sync is on. Now run sendAllToSite() once.');
 }
 
@@ -74,8 +79,6 @@ function setupSiteSync() {
 // Form-submit trigger (new and edited responses).
 function onResponse(e) {
   const sh = e.range.getSheet();
-  // the one payment form (payment_form.gs): straight to the site, no Team ID step
-  if (typeof PAY_TAB !== 'undefined' && sh.getName() === PAY_TAB) return sendPaymentRow_(sh, e.range.getRow());
   handleFormSubmit(e); // Team ID, Payment status = Pending, duplicate checks (forms script)
   if (SITE_PASS[sh.getName()]) sendRow_(sh, e.range.getRow());
 }
@@ -160,7 +163,7 @@ function sendRow_(sh, row) {
 
 /* ---------------- decisions back from the site ---------------- */
 
-// Time trigger (every 10 minutes): writes approvals / rejections made on the website into the sheet.
+// Time trigger (every 5 minutes): writes approvals / rejections made on the website into the sheet.
 function pullDecisions() {
   const cfg = siteConfig_();
   const res = UrlFetchApp.fetch(cfg.url + '/api/forms/decisions', {
@@ -188,6 +191,7 @@ function pullDecisions() {
       + ' · ' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd-MMM HH:mm'));
   });
   syncEventTabs();
+  syncSitePayments();
 }
 
 /* ---------------- per-event tabs (teams that registered for the event) ---------------- */
@@ -198,7 +202,7 @@ const EV_HEAD = ['#', 'Team ID', 'Team name', 'Players', 'Player names', 'Captai
 // Text the sheet would read as a formula or a number (=…, +91…) is kept as text.
 const asText_ = function (v) { const s = String(v == null ? '' : v); return /^[=+\-@]/.test(s) ? "'" + s : s; };
 
-// Runs after pullDecisions (every 10 minutes). Can also be run by hand.
+// Runs after pullDecisions (every 5 minutes). Can also be run by hand.
 function syncEventTabs() {
   const cfg = siteConfig_();
   const res = UrlFetchApp.fetch(cfg.url + '/api/forms/event-teams', {
@@ -228,7 +232,7 @@ function syncEventTabs() {
     }
     sh.setFrozenRows(1);
     sh.getRange(1, 1).setNote(l.title + ' · ' + rows.length + ' registered entr' + (rows.length === 1 ? 'y' : 'ies') + ' · ' + (l.pass_titles || []).join(' + ')
-      + '\nUpdated from the website ' + stamp + '. Rewritten every 10 minutes: do not type here.');
+      + '\nUpdated from the website ' + stamp + '. Rewritten every 5 minutes: do not type here.');
     sh.setTabColor('#0b8043');
   });
 
@@ -236,4 +240,81 @@ function syncEventTabs() {
   ss.getSheets().forEach(function (sh) {
     if (sh.getName().indexOf(EV_PREFIX) === 0 && !wanted[sh.getName()] && ss.getSheets().length > 1) ss.deleteSheet(sh);
   });
+}
+
+/* ---------------- SITE PAYMENTS tab + screenshots in Drive ---------------- */
+
+const SP_TAB = 'SITE PAYMENTS';
+const SP_HEAD = ['#', 'Payment ID', 'Team ID', 'Team name', 'Passes', 'People paid for', 'Amount (₹)', 'UTR',
+                 'Captain', 'Captain mobile', 'Captain email', 'College', 'Members paid for (name · email · mobile · college)',
+                 'Screenshot', 'Sent on', 'Status', 'Verified by', 'Verified on', 'Reason'];
+const SP_STATUS = { review: 'Under review', approved: 'Verified', rejected: 'Rejected' };
+
+function screenshotFolder_() {
+  const id = String(PropertiesService.getScriptProperties().getProperty('SCREENSHOT_FOLDER_ID') || '').trim();
+  if (id) return DriveApp.getFolderById(id);
+  const name = 'ASTRANOVA site payment screenshots';
+  const it = DriveApp.getFoldersByName(name);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(name);
+}
+
+// Runs after pullDecisions (every 5 minutes). Can also be run by hand.
+function syncSitePayments() {
+  const cfg = siteConfig_();
+  const get = function (path) {
+    const r = UrlFetchApp.fetch(cfg.url + path, { headers: { 'X-Form-Secret': cfg.secret }, muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) throw new Error('site answered ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
+    return JSON.parse(r.getContentText());
+  };
+  const list = get('/api/forms/site-payments').payments || [];
+
+  // new screenshots go to Drive (a few per run, so one run never takes too long)
+  let saved = 0, folder = null;
+  list.forEach(function (p) {
+    if (p.screenshot_url || !p.has_screenshot || saved >= 25) return;
+    try {
+      const shot = get('/api/forms/site-payments/' + encodeURIComponent(p.id) + '/screenshot');
+      const ext = { 'image/png': 'png', 'image/webp': 'webp' }[shot.type] || 'jpg';
+      folder = folder || screenshotFolder_();
+      const file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(shot.base64), shot.type,
+        p.id + ' · ' + p.team_name + ' · UTR ' + p.utr + '.' + ext));
+      p.screenshot_url = file.getUrl();
+      UrlFetchApp.fetch(cfg.url + '/api/forms/site-payments/' + encodeURIComponent(p.id) + '/saved', {
+        method: 'post', contentType: 'application/json', payload: JSON.stringify({ drive_url: p.screenshot_url }),
+        headers: { 'X-Form-Secret': cfg.secret }, muteHttpExceptions: true
+      });
+      saved++;
+    } catch (err) {
+      Logger.log('screenshot for ' + p.id + ' not saved: ' + err);
+    }
+  });
+
+  const rows = list.map(function (p, i) {
+    const people = p.people || [];
+    const cap = p.captain || {};
+    const members = people.filter(function (x) { return x.role !== 'captain'; })
+      .map(function (x) { return [x.name || '', x.email, x.phone || '', x.college || ''].join(' · '); }).join('\n');
+    return [i + 1, p.id, p.team_id, p.team_name, (p.passes || '') + (p.kind === 'members' ? ' (new members)' : ''),
+            people.length, Number(p.amount), p.utr || '', cap.name || '', cap.phone || '', cap.email || '', cap.college || '',
+            members, p.screenshot_url || (p.has_screenshot ? 'saving…' : ''), p.submitted_at ? new Date(p.submitted_at) : '',
+            SP_STATUS[p.status] || p.status, p.decided_by || '', p.decided_at ? new Date(p.decided_at) : '', p.reason || '']
+      .map(function (v) { return typeof v === 'string' ? asText_(v) : v; });
+  });
+  const ss = getSpreadsheet_();
+  const sh = ss.getSheetByName(SP_TAB) || ss.insertSheet(SP_TAB, 0);
+  sh.clear();
+  sh.getRange(1, 1, 1, SP_HEAD.length).setValues([SP_HEAD]).setFontWeight('bold').setBackground('#d9ead3');
+  if (rows.length) {
+    sh.getRange(2, 8, rows.length, 1).setNumberFormat('@');   // UTR stays as typed
+    sh.getRange(2, 10, rows.length, 1).setNumberFormat('@');  // mobile
+    sh.getRange(2, 1, rows.length, SP_HEAD.length).setValues(rows);
+    sh.getRange(2, 7, rows.length, 1).setNumberFormat('0.00');
+    sh.getRange(2, 15, rows.length, 1).setNumberFormat('dd-MMM-yyyy HH:mm');
+    sh.getRange(2, 18, rows.length, 1).setNumberFormat('dd-MMM-yyyy HH:mm');
+    sh.getRange(2, 13, rows.length, 1).setWrap(true);
+  }
+  sh.setFrozenRows(1);
+  sh.getRange(1, 1).setNote('Payments sent on the website team pages · ' + rows.length + ' · updated '
+    + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd-MMM HH:mm') + '. Rewritten every 5 minutes: do not type here. Approve or reject on the admin page.');
+  sh.setTabColor('#1155cc');
 }

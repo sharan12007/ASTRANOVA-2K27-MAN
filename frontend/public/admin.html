@@ -60,18 +60,16 @@
     </div>
 
     <div class="box" id="spBox">
-      <p class="kicker">// PAYMENTS · TEAM PAGE + PAYMENT FORM (CHECK ON 7 JANUARY)</p>
+      <p class="kicker">// PAYMENTS · FROM THE TEAM PAGES (CHECK ON 7 JANUARY)</p>
       <p class="hint">Teams choose passes on their team page, pay by UPI (a unique amount with paise and the payment id as the note)
-        and fill the one payment form. Their events open while the payment is UNDER REVIEW. Check each one in the bank app:
-        search the UTR or the exact amount, then APPROVE (the team QR appears) or REJECT with a reason (those passes and
-        the event entries that needed them are removed; the team sees the reason and can pay again).
+        and send the UTR and the screenshot there. The Google Sheet's SITE PAYMENTS tab gets each one (screenshot saved in Drive).
+        Check each one in the bank app: search the UTR or the exact amount, then APPROVE (the team's events open and each pass
+        gets its team QR) or REJECT with a reason (the team sees it and can pay again).
         Red tags are hints, not proof. Only the bank app is proof.</p>
-      <details class="no-print" id="spSettings" style="margin:0 0 14px"><summary class="hint" style="cursor:pointer">SETTINGS · UPI ID AND PAYMENT FORM LINK</summary>
+      <details class="no-print" id="spSettings" style="margin:0 0 14px"><summary class="hint" style="cursor:pointer">SETTINGS · UPI ID</summary>
         <form id="upiForm" novalidate style="margin-top:10px">
           <label>UPI ID TEAMS PAY TO <input id="upiId" placeholder="name@okaxis"></label>
           <label style="margin-top:10px">NAME SHOWN IN THE UPI APP <input id="upiName" placeholder="ASTRANOVA 2K27"></label>
-          <label style="margin-top:10px">PAYMENT FORM PRE-FILLED LINK (from createPaymentForm() in the sheet's script; contains {PAYMENT})
-            <input id="payFormUrl" placeholder="https://docs.google.com/forms/d/e/…/viewform?usp=pp_url&entry…={PAYMENT}…"></label>
           <div class="row" style="margin-top:10px"><button class="pbtn mint" type="submit">SAVE</button></div>
         </form>
       </details>
@@ -206,8 +204,8 @@
 <script src="js/vendor/supabase-2.120.0.js"></script>
 <script src="js/config.js?v=20261218i"></script>
 <script src="js/auth.js?v=20261218d"></script>
-<script src="js/astra-api.js?v=20261218d"></script>
-<script src="js/astra-ui.js?v=20261218d"></script>
+<script src="js/astra-api.js?v=20261220b"></script>
+<script src="js/astra-ui.js?v=20261220b"></script>
 <script>
 (function () {
   'use strict';
@@ -254,15 +252,14 @@
         ${spUtrOnly.has(p.id) ? '<span class="tag bad">⚠ UTR IN STATEMENT, AMOUNT DIFFERS: ' + esc(spUtrOnly.get(p.id).join(', ')) + '</span>' : ''}
         ${p.dup_utr ? '<span class="tag bad">⚠ UTR USED IN ANOTHER PAYMENT</span>' : ''}
         ${p.dup_form_utr ? '<span class="tag bad">⚠ UTR USED IN AN OLDER FORM</span>' : ''}
-        ${p.dup_shot ? '<span class="tag bad">⚠ SAME SCREENSHOT AS ANOTHER PAYMENT</span>' : ''}
-        ${p.edited_after ? '<span class="tag bad">⚠ FORM EDITED AFTER THE DECISION</span>' : ''}</p>
+        ${p.dup_shot ? '<span class="tag bad">⚠ SAME SCREENSHOT AS ANOTHER PAYMENT</span>' : ''}</p>
       <h3 style="margin:6px 0">${esc(rupees(p.amount))} · ${esc(p.team_name)}</h3>
       <p style="margin:0 0 8px"><b>${esc(p.kind === 'members' ? 'NEW MEMBERS · ' : '')}${esc(p.passes || '')}</b> · ${esc(rupees(p.per_person))} × ${p.emails.length} ${p.emails.length === 1 ? 'person' : 'people'}</p>
-      <p style="margin:0 0 8px"><b>UTR:</b> ${esc(p.utr || '—')} ${p.screenshot_url ? ' · ' + link(p.screenshot_url, 'OPEN SCREENSHOT ↗') : p.status === 'awaiting' ? '' : ' · <span class="tag bad">NO SCREENSHOT</span>'}</p>
+      <p style="margin:0 0 8px"><b>UTR:</b> ${esc(p.utr || '—')} ${p.has_screenshot ? ` · <button class="small-btn" type="button" data-sp-shot="${esc(p.id)}">VIEW SCREENSHOT</button>` : p.status === 'awaiting' ? '' : ' · <span class="tag bad">NO SCREENSHOT</span>'}${p.screenshot_url ? ' · ' + link(p.screenshot_url, 'IN DRIVE ↗') : ''}</p>
+      <div class="no-print" id="shot-${esc(p.id)}"></div>
       <p class="hint" style="margin:0 0 8px">CAPTAIN ${esc(cap.name || p.created_by)}${cap.phone ? ' · <a href="tel:' + esc(cap.phone) + '">' + esc(cap.phone) + '</a>' : ''} · ${esc(cap.email || '')}
-        · TEAM ${esc(p.team_id)} · MADE ${esc(dateTime(p.created_at))}${p.submitted_at ? ' · FORM ' + esc(dateTime(p.submitted_at)) + ' (' + esc(p.source || '') + ', ' + esc(p.form_email || '—') + ')' : ''}</p>
+        · TEAM ${esc(p.team_id)} · MADE ${esc(dateTime(p.created_at))}${p.submitted_at ? ' · SENT ' + esc(dateTime(p.submitted_at)) : ''}</p>
       <details class="no-print"><summary class="hint" style="cursor:pointer">MEMBERS THIS PAYMENT COVERS</summary><ul class="hint">${p.emails.map(e => '<li>' + esc(e) + '</li>').join('')}</ul></details>
-      ${p.form_error ? `<p class="hint">⚠ LAST FORM PROBLEM: ${esc(p.form_error)}</p>` : ''}
       ${p.status === 'rejected' && p.reason ? `<p class="hint">REASON: ${esc(p.reason)}</p>` : ''}
       ${p.decided_by ? `<p class="hint">${esc(p.status.toUpperCase())} BY ${esc(p.decided_by)} · ${esc(dateTime(p.decided_at))}</p>` : ''}
       ${acts}
@@ -271,7 +268,7 @@
 
   function renderSp() {
     const q = $('spSearch').value.trim().toLowerCase();
-    const list = !q ? SP : SP.filter(p => [p.id, p.team_name, p.team_id, p.utr, p.amount, p.created_by, p.form_email, (p.captain || {}).name, (p.captain || {}).phone]
+    const list = !q ? SP : SP.filter(p => [p.id, p.team_name, p.team_id, p.utr, p.amount, p.created_by, (p.captain || {}).name, (p.captain || {}).phone]
       .concat(p.emails).some(v => String(v || '').toLowerCase().includes(q)));
     $('spList').innerHTML = list.length ? list.map(spCard).join('') : '<p class="hint">NOTHING HERE.</p>';
   }
@@ -287,8 +284,7 @@
     const u = r.data.upi || {};
     if (!$('upiId').value) $('upiId').value = u.upi_id || '';
     if (!$('upiName').value) $('upiName').value = u.upi_name || '';
-    if (!$('payFormUrl').value) $('payFormUrl').value = u.pay_form_url || '';
-    $('spSettings').open = !u.upi_id || !u.pay_form_url;
+    $('spSettings').open = !u.upi_id;
     renderSp();
   }
 
@@ -296,9 +292,9 @@
   $('spSearch').oninput = renderSp;
   $('upiForm').onsubmit = async e => {
     e.preventDefault();
-    const r = await Api.call('/api/admin/settings/upi', { method: 'POST', body: { upi_id: $('upiId').value.trim(), upi_name: $('upiName').value.trim(), pay_form_url: $('payFormUrl').value.trim() } });
+    const r = await Api.call('/api/admin/settings/upi', { method: 'POST', body: { upi_id: $('upiId').value.trim(), upi_name: $('upiName').value.trim() } });
     if (!r.ok) return msg($('spMsg'), upper(r.data.error), 'err');
-    msg($('spMsg'), r.data.upi_id && r.data.pay_form_url ? '✓ SAVED. PAYMENTS ARE OPEN ON THE TEAM PAGES.' : '✓ SAVED. PAYMENTS STAY CLOSED UNTIL BOTH THE UPI ID AND THE FORM LINK ARE SET.', 'ok');
+    msg($('spMsg'), r.data.upi_id ? '✓ SAVED. PAYMENTS ARE OPEN ON THE TEAM PAGES.' : '✓ SAVED. PAYMENTS STAY CLOSED UNTIL THE UPI ID IS SET.', 'ok');
   };
   $('stGo').onclick = async () => {
     const f = $('stFile').files && $('stFile').files[0];
@@ -313,6 +309,19 @@
     spStatus = 'review'; loadSp();
   };
   $('spList').onclick = async e => {
+    const sb = e.target.closest('[data-sp-shot]');
+    if (sb) {
+      const box = $('shot-' + sb.dataset.spShot);
+      if (box.innerHTML) { box.innerHTML = ''; sb.textContent = 'VIEW SCREENSHOT'; return; }
+      sb.disabled = true;
+      try {
+        const url = await Api.blob('/api/admin/payments/' + encodeURIComponent(sb.dataset.spShot) + '/screenshot');
+        box.innerHTML = `<img src="${url}" alt="Payment screenshot" style="max-width:min(360px,100%);border:2px solid var(--mint3);margin:6px 0 10px">`;
+        sb.textContent = 'HIDE SCREENSHOT';
+      } catch (err) { box.innerHTML = '<p class="msg err">THE SCREENSHOT COULD NOT BE LOADED</p>'; }
+      sb.disabled = false;
+      return;
+    }
     const b = e.target.closest('[data-sp-approve],[data-sp-reject],[data-sp-reopen]');
     if (!b) return;
     const id = b.dataset.spApprove || b.dataset.spReject || b.dataset.spReopen;

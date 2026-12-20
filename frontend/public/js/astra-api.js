@@ -49,5 +49,14 @@
     }
   }
 
-  window.AstraApi = { call: call };
+  // A signed-in GET that answers with a file (e.g. a payment screenshot): → object URL, or throws.
+  async function blob(path) {
+    var t = await token();
+    if (!t) throw new Error('please sign in first');
+    var res = await fetch(BASE + path, { headers: { Authorization: 'Bearer ' + t } });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return URL.createObjectURL(await res.blob());
+  }
+
+  window.AstraApi = { call: call, blob: blob };
 })();

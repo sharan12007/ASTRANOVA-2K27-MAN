@@ -105,11 +105,12 @@ async function teamPassIds(teamId, c) {
   return rows.map(r => r.pass_id);
 }
 
+// Events the team may register for: only those of APPROVED passes (a payment under review opens nothing yet).
 async function teamEventIds(teamId, c) {
   const run = c || db;
   const { rows } = await run.query(
     `select distinct pe.event_id from orders o join pass_events pe on pe.pass_id = o.pass_id
-      where o.team_id = $1 and o.status in ${LIVE}`, [teamId]);
+      where o.team_id = $1 and o.status = 'paid'`, [teamId]);
   return new Set(rows.map(r => r.event_id));
 }
 
@@ -127,10 +128,7 @@ async function invite(teamId, user, email) {
       `select count(*)::int as n from team_people where team_id = $1 and role = 'member' and status in ('invited', 'accepted')`,
       [teamId])).rows[0].n;
     if (1 + n >= TEAM_MAX) throw new HttpError(409, `the team is full (${TEAM_MAX} including the captain)`);
-    const known = await c.query('select 1 from participants where lower(email) = $1 limit 1', [email]);
-    if (!known.rows.length) {
-      throw new HttpError(409, 'this person has not signed in on the website yet. Ask them to sign in with this Google email and save their profile, then send the request again');
-    }
+    // Anyone can be asked by their Google email: the request waits in their INBOX until they sign in.
     const other = await c.query(
       `select t.name from team_people tp join teams t on t.id = tp.team_id
         where tp.email = $1 and tp.status = 'accepted' and tp.team_id <> $2 limit 1`, [email, teamId]);
@@ -294,7 +292,7 @@ async function addEntry(teamId, user, eventId, members) {
     await lockAsCaptain(c, teamId, user);
     const ev = await eventConfig(eventId, c);
     if (!ev) throw new HttpError(400, 'event_id: unknown event');
-    if (!(await teamEventIds(teamId, c)).has(eventId)) throw new HttpError(403, 'this event is not in your team’s passes');
+    if (!(await teamEventIds(teamId, c)).has(eventId)) throw new HttpError(403, 'this event is not in an approved pass of your team (events open once the organisers approve your payment)');
     assertEventOpen(ev);
     const list = [...new Set((members || []).map(x => String(x).trim().toLowerCase()).filter(Boolean))];
     const paid = new Set((await c.query(
@@ -440,6 +438,35 @@ async function applyDefaultsIfLocked(teamId) {
   });
 }
 
+/* ---------------- one QR per approved pass ---------------- */
+// Makes the missing QR codes for every approved pass of the team (called when a payment is approved).
+async function ensurePassQrs(c, teamId) {
+  const paid = (await c.query(
+    `select distinct o.pass_id from orders o where o.team_id = $1 and o.status = 'paid'`, [teamId])).rows.map(r => r.pass_id);
+  for (const passId of paid) {
+    await c.query(
+      `insert into team_pass_qr (team_id, pass_id, qr_code) values ($1, $2, $3) on conflict (team_id, pass_id) do nothing`,
+      [teamId, passId, ids.newQrCode()]);
+  }
+  // a pass that is no longer approved loses its QR
+  await c.query(`delete from team_pass_qr where team_id = $1 and not (pass_id = any($2::text[]))`, [teamId, paid]);
+}
+
+async function passQrs(teamId, teamCode) {
+  const rows = (await db.query(
+    `select q.pass_id, pt.title, q.qr_code from team_pass_qr q join pass_types pt on pt.id = q.pass_id
+      join orders o on o.team_id = q.team_id and o.pass_id = q.pass_id and o.status = 'paid'
+      where q.team_id = $1 group by q.pass_id, pt.title, q.qr_code, pt.sort_order order by pt.sort_order`, [teamId])).rows;
+  const out = [];
+  for (const r of rows) out.push({ pass_id: r.pass_id, title: r.title, qr: await ticketQr(r.qr_code) });
+  if (!out.length && teamCode) {
+    // older teams from the per-pass Google Forms: their one team QR, until a pass QR is made
+    const paid = (await db.query(`select 1 from orders where team_id = $1 and status = 'paid' limit 1`, [teamId])).rows.length;
+    if (paid) out.push({ pass_id: null, title: 'ALL PASSES', qr: await ticketQr(teamCode) });
+  }
+  return out;
+}
+
 /* ---------------- full team view ---------------- */
 async function teamView(teamId, viewer) {
   await applyDefaultsIfLocked(teamId);
@@ -449,7 +476,9 @@ async function teamView(teamId, viewer) {
 
   const people = (await db.query(
     `select tp.email, tp.role, tp.status, tp.paid, coalesce(tp.full_name, p.full_name) as full_name,
-            coalesce(tp.college, p.college) as college
+            coalesce(tp.college, p.college) as college,
+            exists (select 1 from payments py where py.team_id = tp.team_id and py.status = 'review'
+                     and tp.email = any(py.emails)) as in_review
        from team_people tp left join participants p on p.user_id = tp.user_id
       where tp.team_id = $1 and tp.status in ('invited', 'accepted')
       order by (tp.role = 'captain') desc, tp.invited_at`, [teamId])).rows;
@@ -500,9 +529,10 @@ async function teamView(teamId, viewer) {
     const playing = new Set(myEntries.flatMap(e => e.members));
     const free = paidEmails.filter(e => !playing.has(e));
     const closed = !!ev.register_until && Date.now() >= new Date(ev.register_until).getTime();
-    let can_register = !closed && myEntries.length < ev.max_entries && free.length >= ev.min_size;
+    let can_register = !!ev.approved && !closed && myEntries.length < ev.max_entries && free.length >= ev.min_size;
     let note = null;
-    if (closed) note = 'Registration for this event is closed';
+    if (!ev.approved) note = 'Opens once the organisers approve your payment';
+    else if (closed) note = 'Registration for this event is closed';
     else if (myEntries.length >= ev.max_entries) note = 'Your team has registered the most entries allowed';
     else if (free.length < ev.min_size) {
       note = myEntries.length
@@ -541,6 +571,7 @@ async function teamView(teamId, viewer) {
 
   const at = await lockAt();
   const accepted = people.filter(p => p.status === 'accepted');
+  const qrs = await passQrs(teamId, team.qr_code);
   return {
     team: {
       id: team.id,
@@ -550,10 +581,11 @@ async function teamView(teamId, viewer) {
       locked: !!at && Date.now() >= at.getTime(),
       lock_at: at,
       approved: passes.some(p => p.status === 'paid'),
-      // the team QR exists once at least one payment is approved
-      qr: passes.some(p => p.status === 'paid') ? await ticketQr(team.qr_code) : null
+      // one QR per approved pass; older teams (one Google Form per pass) keep their single team QR too
+      qrs,
+      qr: qrs.length ? qrs[0].qr : null
     },
-    people: people.map(p => ({ email: p.email, role: p.role, status: p.status, paid: !!p.paid, name: p.full_name || null, college: p.college || null })),
+    people: people.map(p => ({ email: p.email, role: p.role, status: p.status, paid: !!p.paid, in_review: !!p.in_review && !p.paid, name: p.full_name || null, college: p.college || null })),
     max_people: TEAM_MAX,
     passes,
     events: evOut,
@@ -569,6 +601,6 @@ async function teamView(teamId, viewer) {
 module.exports = {
   TEAM_MAX, lockAt, isLocked, assertOpen, lockAsCaptain, membership, requireMember, myTeams, listInvites,
   teamPassIds, teamEventIds, invite, accept, decline, removePerson, rename, savePlan,
-  createTeam, cancelInvite, addEntry, removeEntry,
+  createTeam, cancelInvite, addEntry, removeEntry, ensurePassQrs, passQrs,
   applyDefaultsIfLocked, teamView, eventConfig, writeEntries, ensureDefaultEntries
 };

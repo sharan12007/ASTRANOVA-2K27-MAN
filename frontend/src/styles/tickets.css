@@ -13,6 +13,7 @@
 .tk li{font:19px var(--vt);color:var(--silver2)}
 .tk li::before{content:"■ ";color:var(--mint)}
 .tk .pbtn{padding:13px 16px;font-size:9.5px}
+.tk-qrs{display:flex;flex-wrap:wrap;gap:18px;justify-content:center}
 .tk-qr{text-align:center}
 .tk-qr img{display:block;width:220px;height:220px;background:#fff;padding:8px;image-rendering:pixelated}
 .tk-qr small{display:block;max-width:220px;margin-top:8px;color:var(--muted);font-size:13px;line-height:1.4}

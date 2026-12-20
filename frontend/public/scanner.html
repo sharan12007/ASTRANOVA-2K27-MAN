@@ -32,6 +32,9 @@ main{max-width:640px}
 .found{display:grid;gap:8px;margin-top:10px}
 
 .staffnav{display:flex;gap:16px;flex-wrap:wrap;justify-content:flex-end}.staffnav a{color:inherit;text-decoration:none}.staffnav a:hover{color:var(--mint)}.staffnav [hidden]{display:none}
+.teaminfo{border:2px solid var(--line,#1f3332);padding:8px 12px;margin:0 0 14px}
+.teaminfo summary{cursor:pointer;font-weight:bold}
+.ti-ev{margin:8px 0}
 </style>
 </head>
 <body>
@@ -92,8 +95,8 @@ main{max-width:640px}
 <script src="js/vendor/supabase-2.120.0.js"></script>
 <script src="js/config.js?v=20261218i"></script>
 <script src="js/auth.js?v=20261218d"></script>
-<script src="js/astra-api.js?v=20261218d"></script>
-<script src="js/astra-ui.js?v=20261218d"></script>
+<script src="js/astra-api.js?v=20261220b"></script>
+<script src="js/astra-ui.js?v=20261220b"></script>
 <script>
 (function () {
   'use strict';
@@ -210,7 +213,19 @@ main{max-width:640px}
   }
 
   function header(d) {
-    return `<p class="kicker">// ${esc(d.team.id)}</p><h1>${esc(d.team.name)}</h1><p class="hint">${esc(d.team.passes.join(' + ') || 'NO PASS')}</p>`;
+    return `<p class="kicker">// ${esc(d.team.id)}</p><h1>${esc(d.team.name)}</h1><p class="hint">${esc(d.team.passes.join(' + ') || 'NO PASS')}</p>` + teamInfo(d.card);
+  }
+
+  // Everything about the team for the scanned pass: its people and, per event, who plays (pairs, trios…).
+  function teamInfo(c) {
+    if (!c) return '';
+    const evs = c.passes.flatMap(p => p.events.map(ev => ({ ...ev, pass: p.title })));
+    return `<details class="teaminfo"${c.scanned_pass ? ' open' : ''}><summary>TEAM INFO${c.scanned_pass ? ' · QR OF ' + esc(c.scanned_pass) : ''} · ${c.people.length} ${c.people.length === 1 ? 'PERSON' : 'PEOPLE'}</summary>
+      <ul class="hint">${c.people.map(p => `<li>${esc(p.name)}${p.role === 'captain' ? ' ★ CAPTAIN' : ''}${p.college ? ' · ' + esc(p.college) : ''}${p.paid === false ? ' · NOT PAID' : ''}</li>`).join('')}</ul>
+      ${evs.map(ev => `<p class="ti-ev"><b>${esc(ev.title)}</b>${c.passes.length > 1 ? ' <small>' + esc(ev.pass) + '</small>' : ''}<br>${ev.entries.length
+        ? ev.entries.map(e => (ev.entries.length > 1 ? 'ENTRY ' + esc(e.label) + ': ' : '') + esc(e.players.join(' + '))).join('<br>')
+        : '<span class="hint">NOT REGISTERED</span>'}</p>`).join('') || '<p class="hint">NO APPROVED PASS</p>'}
+    </details>`;
   }
 
   function render(d) {
@@ -244,7 +259,7 @@ main{max-width:640px}
         <div class="big-status ${left.length ? 'ok' : 'warn'}">${left.length ? '✓ VALID TEAM · TICK WHO IS HERE · ONE SCAN PER TEAM' : 'EVERYONE ALREADY ENTERED TODAY'}</div>
         <div class="who">${d.people.map(p => p.entered_at
           ? `<label class="done"><input type="checkbox" disabled checked> ${esc(p.name || p.email)} · ${esc(p.college || '')}<small>ENTERED ${esc(time(p.entered_at))}${p.entered_with ? ' WITH ' + esc(p.entered_with) : ''}</small></label>`
-          : `<label><input type="checkbox" value="${esc(p.email)}" checked> ${esc(p.name || p.email)} · ${esc(p.college || '')}<small>${p.role === 'captain' ? 'CAPTAIN' : ''}</small></label>`).join('')}</div>
+          : `<label><input type="checkbox" value="${esc(p.email)}"${p.paid === false ? '' : ' checked'}> ${esc(p.name || p.email)} · ${esc(p.college || '')}<small>${p.role === 'captain' ? 'CAPTAIN' : ''}${p.paid === false ? ' <span class="tag bad">NOT PAID</span>' : ''}</small></label>`).join('')}</div>
         ${left.length ? '<button class="pbtn mint wide" type="button" id="btnGate">✓ LET IN TICKED PEOPLE</button>' : ''}
         <p class="msg" id="resMsg" hidden></p>`;
       const b = $('btnGate');

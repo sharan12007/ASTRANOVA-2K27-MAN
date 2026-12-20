@@ -39,16 +39,26 @@ const submission = wrap(async (req, res) => {
 const decisions = wrap(async (req, res) => {
   regs.checkSecret(req, env.formSecret());
   res.set('Cache-Control', 'no-store');
-  // the pass forms' rows and the payment form's rows (PAYMENTS#n), so the sheet shows every decision
-  res.json({ ok: true, decisions: (await regs.decisions()).concat(await payments.formDecisions()) });
+  res.json({ ok: true, decisions: await regs.decisions() });
 });
 
-const paymentForm = wrap(async (req, res) => {
+// The sheet's SITE PAYMENTS tab: every payment sent on the team pages, and its screenshot for Drive.
+const sitePayments = wrap(async (req, res) => {
   regs.checkSecret(req, env.formSecret());
-  const out = await payments.formSubmission(req.body);
-  console.log('[payments] form response', { id: out.id, status: out.status, error: out.error ? 'yes' : 'no' });
-  if (out.error) return res.status(409).json({ error: out.error, id: out.id, status: out.status });
-  res.json({ ok: true, ...out });
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, payments: await payments.sheetPayments() });
+});
+
+const sitePaymentShot = wrap(async (req, res) => {
+  regs.checkSecret(req, env.formSecret());
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, ...(await payments.sheetScreenshot(String(req.params.id || ''))) });
+});
+
+const sitePaymentSaved = wrap(async (req, res) => {
+  regs.checkSecret(req, env.formSecret());
+  await payments.sheetSaved(String(req.params.id || ''), req.body && req.body.drive_url);
+  res.json({ ok: true });
 });
 
 const eventTeamLists = wrap(async (req, res) => {
@@ -94,4 +104,4 @@ const reopen = wrap(async (req, res) => {
   res.json({ ok: true, ...out });
 });
 
-module.exports = { paymentForm, submission, decisions, eventTeamLists, mine, adminList, approve, reject, reopen };
+module.exports = { sitePayments, sitePaymentShot, sitePaymentSaved, submission, decisions, eventTeamLists, mine, adminList, approve, reject, reopen };

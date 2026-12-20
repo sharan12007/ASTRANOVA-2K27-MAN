@@ -398,6 +398,31 @@ const MIGRATIONS = [
       await c.query(`insert into app_settings (key, value) values ('upi_name', 'ASTRANOVA 2K27') on conflict (key) do nothing`);
       await c.query(`insert into app_settings (key, value) values ('pay_form_url', '') on conflict (key) do nothing`);
     }
+  },
+  {
+    version: 10,
+    name: 'pay on the site (UTR + screenshot), events open after approval, one QR per pass',
+    async run(c) {
+      // One QR per approved pass of a team. The scanner finds the team and the pass from it.
+      await c.query(`
+        create table if not exists team_pass_qr (
+          team_id text not null references teams(id) on delete cascade,
+          pass_id text not null,
+          qr_code text not null unique,
+          created_at timestamptz not null default now(),
+          primary key (team_id, pass_id)
+        )`);
+      // The Google Sheet's copy of each site payment (row written + screenshot saved to Drive).
+      await c.query(`alter table payments add column if not exists sheet_synced_at timestamptz`);
+      await c.query(`alter table payments add column if not exists sheet_status text`);
+      // team_people.paid now means "a payment covering this person is APPROVED" (can play).
+      // Older teams from the per-pass Google Forms keep what they had.
+      await c.query(`
+        update team_people tp set paid = exists (
+            select 1 from payments p where p.team_id = tp.team_id and p.status = 'approved' and tp.email = any(p.emails))
+          from teams t
+         where t.id = tp.team_id and t.site_made`);
+    }
   }
 
 ];

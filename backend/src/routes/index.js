@@ -17,7 +17,9 @@ router.get('/passes', passes.list);
 router.post('/forms/submission', regs.submission);   // Apps Script, X-Form-Secret
 router.get('/forms/decisions', regs.decisions);      // Apps Script, X-Form-Secret
 router.get('/forms/event-teams', regs.eventTeamLists); // Apps Script, X-Form-Secret: per-event tabs
-router.post('/forms/payment', regs.paymentForm);     // Apps Script, X-Form-Secret: the one payment form
+router.get('/forms/site-payments', regs.sitePayments);              // Apps Script, X-Form-Secret: SITE PAYMENTS tab
+router.get('/forms/site-payments/:id/screenshot', regs.sitePaymentShot); // … the screenshot, saved to Drive
+router.post('/forms/site-payments/:id/saved', regs.sitePaymentSaved);    // … its Drive link
 router.get('/me/registrations', regs.mine);
 
 // Arcade (home page game): leaderboard for registered players
@@ -41,6 +43,7 @@ router.post('/teams/:team_id/entries', teams.addEntry);
 router.delete('/teams/:team_id/entries/:entry_id', teams.removeEntry);
 router.post('/teams/:team_id/payments', teams.createPayment);
 router.delete('/teams/:team_id/payments/:payment_id', teams.cancelPayment);
+router.post('/teams/:team_id/payments/:payment_id/submit', teams.submitPayment); // { utr, screenshot }
 
 // Event-day staff: scanner and results
 router.get('/staff/me', staff.me);

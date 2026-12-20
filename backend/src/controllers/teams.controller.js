@@ -16,6 +16,7 @@
    DELETE /api/teams/:team_id/entries/:entry_id                         captain
    POST  /api/teams/:team_id/payments  { passes:[id,…] } | { members:true }  captain: amount + UPI QR
    DELETE /api/teams/:team_id/payments/:payment_id         captain: drop an unsent payment
+   POST  /api/teams/:team_id/payments/:payment_id/submit  { utr, screenshot }  captain: payment sent
    ================================================================== */
 const auth = require('../services/auth.service');
 const store = require('../services/store');
@@ -56,7 +57,7 @@ async function fullView(id, m) {
   const out = await teams.teamView(id, m);
   const pay = await payments.teamPayments(id);
   out.payments = pay.payments;
-  out.upi = { id: pay.upi_id, name: pay.upi_name, form_ready: pay.form_ready };
+  out.upi = { id: pay.upi_id, name: pay.upi_name };
   out.pass_options = await payments.passOptions(id);
   return out;
 }
@@ -138,6 +139,16 @@ const cancelPayment = wrap(async (req, res) => {
   res.json({ ok: true, ...(await fullView(id, m)) });
 });
 
+const submitPayment = wrap(async (req, res) => {
+  const user = await auth.requireUser(req);
+  const id = teamIdOf(req);
+  const pid = paymentIdOf(req);
+  await payments.submitPayment(id, user, pid, req.body || {});
+  console.log('[payments] sent from the team page', { team_id: id, payment_id: pid });
+  const m = await teams.requireMember(id, user);
+  res.json({ ok: true, ...(await fullView(id, m)) });
+});
+
 const rename = wrap(async (req, res) => {
   const user = await auth.requireUser(req);
   const name = String((req.body && req.body.name) || '').replace(/\s+/g, ' ').trim().slice(0, 40);
@@ -197,5 +208,5 @@ const plan = wrap(async (req, res) => {
 
 module.exports = {
   myTeams, myInvites, view, rename, invite, remove, accept, decline, plan,
-  hello, create, cancelInvite, addEntry, removeEntry, createPayment, cancelPayment
+  hello, create, cancelInvite, addEntry, removeEntry, createPayment, cancelPayment, submitPayment
 };

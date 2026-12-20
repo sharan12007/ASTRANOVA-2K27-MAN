@@ -17,8 +17,8 @@ export const metadata = pageMetadata({
 const STEPS: [string, string][] = [
   ['MAKE YOUR TEAM', 'Sign in. The captain makes the team and sends requests; friends accept them in their INBOX. 1 to 4 people.'],
   ['CHOOSE PASSES & PAY', 'The captain ticks one or more passes. Everyone gets the same passes: price per person × members. Pay by UPI.'],
-  ['FILL THE PAYMENT FORM', 'It opens already filled in. Add the UTR and screenshot. Your events open at once, while the payment is under review.'],
-  ['REGISTER FOR EVENTS', 'Press REGISTER on each event and pick who plays. Payments are checked on 7 January; then your team QR appears.'],
+  ['SEND UTR & SCREENSHOT', 'On the team page, type the 12-digit UTR and upload the payment screenshot. The organisers check every payment.'],
+  ['REGISTER FOR EVENTS', 'Once your payment is approved, each pass gets its team QR and its events open: press REGISTER and tick who plays.'],
 ];
 
 const vars = (i: number) => ({ '--i': i }) as CSSProperties;
@@ -90,7 +90,7 @@ export default function PassesPage() {
           <ul>
             <li>Every member of a team holds the same passes. The captain pays for everyone: pass prices × members.</li>
             <li>Tech and Non-Tech cannot be combined: choose the Tech + Non-Tech Pass. Upgrading later costs the full ₹349 per person.</li>
-            <li>You can buy more passes later from the team page. Their events open as soon as you send the payment form.</li>
+            <li>You can buy more passes later from the team page. Their events open once that payment is approved.</li>
             <li>Someone who joins after you paid pays for all of the team&apos;s passes before they can play.</li>
             <li>Each event has its own team size. Register a team of 4 as two pairs for a 2-player event; the team page tells you when more members are needed.</li>
             <li>Pay the exact amount shown (paise included). Reused or edited screenshots disqualify the team.</li>
