@@ -38,10 +38,17 @@ async function upsertParticipant(user, profile) {
     [user.id, user.email, profile.full_name, profile.college, profile.phone]);
 }
 
+// Called on every sign-in: captains can send requests only to people the site has seen.
+async function markSeen(user) {
+  await db.query(
+    `insert into site_users (email, user_id) values ($1, $2::uuid)
+     on conflict (email) do update set user_id = excluded.user_id, last_seen = now()`, [user.email, user.id]);
+}
+
 async function getParticipant(userId) {
   const { rows } = await db.query(
     'select user_id, email, full_name, college, phone from participants where user_id = $1', [userId]);
   return rows[0] || null;
 }
 
-module.exports = { listPasses, findPass, upsertParticipant, getParticipant };
+module.exports = { listPasses, findPass, upsertParticipant, getParticipant, markSeen };

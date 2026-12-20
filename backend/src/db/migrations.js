@@ -413,6 +413,15 @@ const MIGRATIONS = [
           primary key (team_id, pass_id)
         )`);
       // The Google Sheet's copy of each site payment (row written + screenshot saved to Drive).
+      // Everyone who has signed in on the website (captains can send requests only to them).
+      await c.query(`
+        create table if not exists site_users (
+          email text primary key,
+          user_id uuid not null,
+          first_seen timestamptz not null default now(),
+          last_seen timestamptz not null default now()
+        )`);
+      await c.query(`insert into site_users (email, user_id) select lower(email), user_id from participants on conflict (email) do nothing`);
       await c.query(`alter table payments add column if not exists sheet_synced_at timestamptz`);
       await c.query(`alter table payments add column if not exists sheet_status text`);
       // team_people.paid now means "a payment covering this person is APPROVED" (can play).

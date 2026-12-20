@@ -227,7 +227,7 @@
     $('inviteForm').hidden = !(canEdit() && v.people.length < v.max_people);
     $('peopleNote').textContent = isCaptain()
       ? (v.team.locked ? 'The team is locked.' : v.people.length < v.max_people
-        ? 'Add up to ' + (v.max_people - 1) + ' friends by their Google email. They sign in on this website with that Gmail and accept your request in their INBOX on the passes page.'
+        ? 'Add up to ' + (v.max_people - 1) + ' friends by their Google email. They must sign in on this website first, then they accept your request in their INBOX on the passes page.'
           + (hasPasses ? ' Someone who joins now pays for all of your team’s passes before they can play.' : '')
         : 'Your team is full.')
       : 'Only the captain can add or remove people.';

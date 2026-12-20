@@ -128,7 +128,12 @@ async function invite(teamId, user, email) {
       `select count(*)::int as n from team_people where team_id = $1 and role = 'member' and status in ('invited', 'accepted')`,
       [teamId])).rows[0].n;
     if (1 + n >= TEAM_MAX) throw new HttpError(409, `the team is full (${TEAM_MAX} including the captain)`);
-    // Anyone can be asked by their Google email: the request waits in their INBOX until they sign in.
+    // Requests go only to people who have signed in on the website with this Google email.
+    const known = await c.query(
+      `select 1 from site_users where email = $1 union all select 1 from participants where lower(email) = $1 limit 1`, [email]);
+    if (!known.rows.length) {
+      throw new HttpError(409, 'this person has not signed in on the website yet. Ask them to sign in on astranova2k27.com with this Google email, then send the request again');
+    }
     const other = await c.query(
       `select t.name from team_people tp join teams t on t.id = tp.team_id
         where tp.email = $1 and tp.status = 'accepted' and tp.team_id <> $2 limit 1`, [email, teamId]);

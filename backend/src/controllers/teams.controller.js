@@ -9,7 +9,7 @@
    POST  /api/teams/:team_id/accept                           the invited person
    POST  /api/teams/:team_id/decline                          the invited person
    PUT   /api/teams/:team_id/plan      { event_id, entries:[[email,…],…] }  captain
-   POST  /api/me/hello                 save my site profile, so captains can send me requests
+   POST  /api/me/hello                 I signed in: captains can now send me requests (and my profile is saved)
    POST  /api/teams                    { name }   make a team; I am its captain
    POST  /api/teams/:team_id/cancel-invite  { email }  captain
    POST  /api/teams/:team_id/entries   { event_id, members:[email,…] }  captain: register one entry
@@ -72,6 +72,7 @@ const view = wrap(async (req, res) => {
 
 const hello = wrap(async (req, res) => {
   const user = await auth.requireUser(req);
+  await store.markSeen(user);
   const profile = await auth.getProfile(user);
   if (profile) await store.upsertParticipant(user, profile);
   res.json({ ok: true, profile_complete: !!profile });

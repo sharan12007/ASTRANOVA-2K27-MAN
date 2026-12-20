@@ -32,9 +32,27 @@ const safeNext = (p: string | null | undefined) =>
   /^[a-z0-9-]+\.html(\?[A-Za-z0-9_=&%.-]*)?$/.test(String(p || '')) ? String(p) : '';
 
 const store = {
-  get: (s: 'localStorage' | 'sessionStorage', k: string) => { try { return window[s].getItem(k); } catch { return null; } },
-  set: (s: 'localStorage' | 'sessionStorage', k: string, v: string) => { try { window[s].setItem(k, v); } catch { /* private mode */ } },
-  del: (s: 'localStorage' | 'sessionStorage', k: string) => { try { window[s].removeItem(k); } catch { /* private mode */ } },
+  get: (s: 'localStorage' | 'sessionStorage', k: string) => {
+    try {
+      return window[s].getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set: (s: 'localStorage' | 'sessionStorage', k: string, v: string) => {
+    try {
+      window[s].setItem(k, v);
+    } catch {
+      /* private mode */
+    }
+  },
+  del: (s: 'localStorage' | 'sessionStorage', k: string) => {
+    try {
+      window[s].removeItem(k);
+    } catch {
+      /* private mode */
+    }
+  },
 };
 
 export async function signIn(next?: string): Promise<void> {
@@ -84,9 +102,13 @@ export async function staffInfo(): Promise<StaffInfo | null> {
   try {
     const cached = JSON.parse(store.get('sessionStorage', 'astra_staff') || 'null');
     if (cached && cached.staff && cached.uid === s.user.id && Date.now() - cached.t < 600000) return cached.staff;
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   try {
-    const res = await fetch(getConfig().apiBase + '/api/staff/me', { headers: { Authorization: 'Bearer ' + s.access_token } });
+    const res = await fetch(getConfig().apiBase + '/api/staff/me', {
+      headers: { Authorization: 'Bearer ' + s.access_token },
+    });
     if (!res.ok) return null;
     const staff = (await res.json()) as StaffInfo;
     store.set('sessionStorage', 'astra_staff', JSON.stringify({ uid: s.user.id, t: Date.now(), staff }));
@@ -98,15 +120,52 @@ export async function staffInfo(): Promise<StaffInfo | null> {
 
 export const staffHome = (s: StaffInfo) => (s.role === 'admin' ? '/admin' : '/scanner');
 
+/** Tells the site this Google account has signed in (once per tab), so captains can send it team requests. */
+let seenFor = '';
+function markSeen(user: User | null): void {
+  if (!user || seenFor === user.id) return;
+  if (store.get('sessionStorage', 'astra_seen') === user.id) {
+    seenFor = user.id;
+    return;
+  }
+  seenFor = user.id;
+  getClient()
+    ?.auth.getSession()
+    .then(({ data }) => {
+      const s = data.session;
+      if (!s) return;
+      fetch(getConfig().apiBase + '/api/me/hello', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + s.access_token },
+      })
+        .then((r) => {
+          if (r.ok) store.set('sessionStorage', 'astra_seen', user.id);
+          else seenFor = '';
+        })
+        .catch(() => {
+          seenFor = '';
+        });
+    });
+}
+
 /** Calls `cb` now and whenever the visitor signs in or out. Returns an unsubscribe function. */
 export function onUserChange(cb: (user: User | null) => void): () => void {
   const c = getClient();
   if (!c) return () => {};
-  getUser().then(cb, () => cb(null));
+  getUser().then(
+    (u) => {
+      markSeen(u);
+      cb(u);
+    },
+    () => cb(null),
+  );
   const { data } = c.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') store.del('sessionStorage', 'astra_staff');
     // outside the auth callback: supabase-js must not be awaited inside it
-    setTimeout(() => cb(session?.user ?? null), 0);
+    setTimeout(() => {
+      markSeen(session?.user ?? null);
+      cb(session?.user ?? null);
+    }, 0);
   });
   return () => data.subscription.unsubscribe();
 }
