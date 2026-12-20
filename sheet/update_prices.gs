@@ -18,7 +18,9 @@
  *   - the PAYMENT section text: the same table;
  *   - a required question at the top of PAYMENT, "Team size and amount to pay",
  *     with one choice per team size and its total (1 member – ₹249,
- *     2 members – ₹498 …). The pick lands in the sheet as its own column.
+ *     2 members – ₹498 …). The pick lands in the sheet as its own column;
+ *   - a warning text just above the "Payment screenshot" upload question
+ *     (SHOT_WARNING_TEXT below: change the words there and run again).
  *  Google Forms cannot add up a total by itself while someone fills it,
  *  so the team picks its size and the form shows the matching amount.
  *  New forms made by createPassForm_ get all of this automatically.
@@ -27,6 +29,13 @@
 
 const MAX_MEMBERS = 4;   // captain + up to 3 members
 const TEAM_SIZE_Q = 'Team size and amount to pay';
+const SHOT_WARNING_TITLE = '⚠ PAYMENT SCREENSHOT: READ BEFORE YOU UPLOAD';
+const SHOT_WARNING_TEXT =
+  'Upload a clear screenshot of YOUR OWN payment for this team, showing the correct amount, UPI ID, ' +
+  'transaction ID (UTR), date and time.\n' +
+  'Make sure every detail in this form is correct.\n' +
+  'Uploading a screenshot that was already sent (by your team or by any other team), or an edited or fake ' +
+  'screenshot, will lead to the DISQUALIFICATION of the team.';
 
 function updateFormPrices() {
   const props = PropertiesService.getScriptProperties();
@@ -95,6 +104,24 @@ function applyPrice_(form, pass) {
       it.asTextItem().setValidation(pattern_('^(TP|NT|HK|FL|WS|TN|tp|nt|hk|fl|ws|tn)-[0-9]{3}$', 'Format: TP-004'));
     }
   });
+
+  // 5. Warning just above the "Payment screenshot" upload question (made once, updated on later runs)
+  const warn = form.getItems(FormApp.ItemType.SECTION_HEADER).filter(function (it) {
+    return it.getTitle() === SHOT_WARNING_TITLE;
+  })[0];
+  const shot = form.getItems(FormApp.ItemType.FILE_UPLOAD)[0];
+  const txn = form.getItems(FormApp.ItemType.TEXT).filter(function (it) { return it.getTitle() === Q.TXN; })[0];
+  let w = warn;
+  if (!w) {
+    const added = form.addSectionHeaderItem().setTitle(SHOT_WARNING_TITLE);
+    w = form.getItemById(added.getId());
+  }
+  w.asSectionHeaderItem().setHelpText(SHOT_WARNING_TEXT);
+  // keep it right before the upload question (or after the transaction ID while there is no upload question yet)
+  const target = shot ? shot.getIndex() : (txn ? txn.getIndex() + 1 : pay.getIndex() + 1);
+  const from = w.getIndex();
+  if (from !== target - 1) form.moveItem(from, from < target ? target - 1 : target);
+  if (!shot) Logger.log(pass.title + ': no Payment screenshot question yet: the warning is after the transaction ID. Run again after adding it.');
 
   Logger.log(pass.title + ': ' + fee + ' per person. ' +
     (made ? 'Team size question added.' : 'Team size question updated.') + '\n  ' + table.join(' | '));
