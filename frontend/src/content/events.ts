@@ -37,7 +37,14 @@ export interface AstraEvent {
   judge?: string;
   tests?: string;
   split?: string;
+  /** prize money in rupees: [1st, 2nd] (from the estimated budget) */
+  prize?: [number, number];
 }
+
+/** Total prize pool shown on the home page. */
+export const PRIZE_POOL = 100000;
+/** "₹1,00,000" (Indian digit grouping) */
+export const rupees = (n: number) => '₹' + n.toLocaleString('en-IN');
 
 const FEWER = 'A team may play with fewer members on the day, but not with new ones.';
 export const EVENTS: AstraEvent[] = [
@@ -58,14 +65,14 @@ export const EVENTS: AstraEvent[] = [
    about:['Our flagship event is the headline mission of ASTRANOVA 2K27, with its own pass.', 'The format, team size and timing will be announced here soon.'],
    rules:['Needs the Flagship Pass.', 'Event details, team size and timing will be announced on this website.']},
 
-  {id:'paper-presentation', c:'tech', feat:'paper', i:'doc', t:'PAPER PRESENTATION',
+  {id:'paper-presentation', prize:[1500, 500], c:'tech', feat:'paper', i:'doc', t:'PAPER PRESENTATION',
    d:'Present original research and technical ideas to a panel of evaluators, then take their questions.',
    team:'TEAM 1–4', when:'DAY 1 · 08 JAN 2027 · FROM 10:00 AM',
    about:['A platform for students to present original research and technical ideas across emerging areas of engineering and technology.', 'Each team presents its paper before a panel of evaluators, followed by a short question‑and‑answer session. Presentations continue until every registered participant has presented.'],
    rules:['One presentation per team, followed by a short Q&A with the panel.', 'Presentations continue until every registered team has presented.', 'Resource persons for the evaluation panel will be announced in due course.'],
    judge:'Originality, technical depth, clarity and presentation.'},
 
-  {id:'competitive-programming', c:'tech', i:'code', t:'COMPETITIVE PROGRAMMING',
+  {id:'competitive-programming', prize:[3500, 2000], c:'tech', i:'code', t:'COMPETITIVE PROGRAMMING',
    d:'Algorithmic problems of rising difficulty on the HackerRank Desktop app, with a live leaderboard. Two rounds across both days.',
    team:'SOLO', foot:'SOLO · 2 ROUNDS', when:'ROUND 1: DAY 1 · 08 JAN · 10:00–11:15 AM | ROUND 2: DAY 2 · 09 JAN · 10:00–11:15 AM', platform:'HACKERRANK DESKTOP APP',
    about:['A test of algorithmic thinking and coding speed in two rounds on the HackerRank Desktop app: an open Round 1 on Day 1 and a harder Round 2 on Day 2 for the top performers. HackerRank judges every submission automatically.'],
@@ -77,7 +84,7 @@ export const EVENTS: AstraEvent[] = [
    judge:'Total HackerRank score, then the time of the last score-improving submission. Round 2 starts from zero and decides 1st and 2nd.',
    split:'Individual event: every member of your team enters on their own.'},
 
-  {id:'craziest-website-wins', c:'tech', i:'web', t:'CRAZIEST WEBSITE WINS',
+  {id:'craziest-website-wins', prize:[1500, 1000], c:'tech', i:'web', t:'CRAZIEST WEBSITE WINS',
    d:'Build the most unusual website you can, where everyday interactions behave in unexpected ways.',
    team:'TEAM 2–3', when:'DAY 1 · 08 JAN 2027 · 10:00 AM-12:05 PM',
    about:['A creative web development event that rewards imagination over convention: everyday interactions behave in unexpected ways, for example a Submit button that scrolls the page instead of submitting.', 'The site must still let a user finish its task, so the event tests real front-end skill, not only humour.'],
@@ -88,7 +95,7 @@ export const EVENTS: AstraEvent[] = [
    rules:['HTML, CSS and JavaScript; any library loaded from a CDN.', 'The site must be built during the event. No starter templates.', 'Both twist cards must work, and a user must still be able to complete the task.', 'Submit a live link and a GitHub repo through the Google Form before the deadline.'],
    judge:'Creativity 30, originality 20, usability despite the chaos 20, technical execution 20, demo 10.'},
 
-  {id:'imposter-the-code', c:'tech', i:'mask', t:'IMPOSTER: CODE',
+  {id:'imposter-the-code', prize:[2000, 1000], c:'tech', i:'mask', t:'IMPOSTER: CODE',
    d:'A silent deduction game: solve the same code, then vote out the secret Imposter teams whose numbers don’t add up.',
    team:'TEAM 4', when:'DAY 2 · 09 JAN 2027 · 11:40 AM-3:05 PM', platform:'EVENT PORTAL',
    about:['Every team solves the same short code each round. A few teams are secretly made Imposters and shown on the board with a fake answer, and the rest vote out the teams whose numbers do not add up.', 'Imposters are redrawn every round, so every team plays both sides.'],
@@ -97,7 +104,7 @@ export const EVENTS: AstraEvent[] = [
    judge:'Finalists with the most points across all rounds win.',
    split:FEWER},
 
-  {id:'syntax-speedway', c:'tech', i:'car', t:'SYNTAX SPEEDWAY',
+  {id:'syntax-speedway', prize:[2500, 1000], c:'tech', i:'car', t:'SYNTAX SPEEDWAY',
    d:'The Day 1 main event. Your team is a race car: solve code puzzles to clear checkpoints and play power-up cards.',
    team:'TEAM 2–4', when:'DAY 1 · 08 JAN 2027 · 12:35-3:45 PM',
    about:['A coding race: each team is a car, clears checkpoints by answering short code puzzles, and earns power-up cards that speed it up or slow rivals down.', 'No other tech event runs during the Qualifying Lap, so every Day 1 participant can race.'],
@@ -108,7 +115,7 @@ export const EVENTS: AstraEvent[] = [
    rules:['Solve checkpoints in order and type your answer into the race form.', 'Correct answer: next checkpoint and 1 card. Wrong answer: a 30-second pit stop.', 'Cards: Boost, Double, Shield, Reverse, Freeze, Oil Slick and Steal, and every card has a cost.', 'Hold at most 2 cards and play at most 1 between checkpoints.'],
    judge:'10 points a checkpoint, bonus points for the first three to finish a lap. Round 1 points carry into the Grand Final.'},
 
-  {id:'bomb-diffuse', c:'tech', i:'bomb', t:'BOMB DIFFUSE',
+  {id:'bomb-diffuse', prize:[1500, 1000], c:'tech', i:'bomb', t:'BOMB DIFFUSE',
    d:'Defuse a virtual bomb before the countdown ends. Every correct answer reveals the next wire to cut.',
    team:'TEAM 3', when:'DAY 1 · 08 JAN 2027 · 2:15-3:45 PM',
    about:['A technical quiz dressed as a bomb defusal: teams answer Computer Networks, Operating Systems, DBMS and aptitude questions, and each answer names the next wire to cut before a 6-minute countdown ends.'],
@@ -123,7 +130,7 @@ export const EVENTS: AstraEvent[] = [
    about:['A hands‑on technical session led by an industry or academic expert, designed to give students practical exposure to a current technology.'],
    rules:['The workshop topic and resource person will be announced in due course.']},
 
-  {id:'capture-the-flag', c:'tech', i:'flag', t:'CAPTURE THE FLAG',
+  {id:'capture-the-flag', prize:[2500, 1000], c:'tech', i:'flag', t:'CAPTURE THE FLAG',
    d:'Solve security puzzles in reverse engineering, forensics and binary exploitation to uncover hidden flags.',
    team:'TEAM OF 2 ONLY', when:'DAY 2 · 09 JAN 2027 · 10:00 AM-1:10 PM', platform:'CTFd',
    about:['A jeopardy-style cybersecurity contest: teams solve security puzzles to uncover hidden flags in reverse engineering, data forensics and binary exploitation.', 'It runs on a campus CTFd server, in a safe and controlled environment.'],
@@ -132,7 +139,7 @@ export const EVENTS: AstraEvent[] = [
    judge:'Ranked on points, with ties broken by the time of the last correct flag. Round 2 starts from zero.',
    split:'Teams of exactly 2 people only. A team of 3 or 4 must pick 2 players for the CTF.'},
 
-  {id:'comic-codex', c:'tech', i:'book', t:'COMIC CODE',
+  {id:'comic-codex', prize:[1500, 1000], c:'tech', i:'book', t:'COMIC CODE',
    d:'A technical treasure hunt told through a comic book. The answers hide in the dialogue, panels and background.',
    team:'TEAM 3', when:'DAY 2 · 09 JAN 2027 · 2:15-3:45 PM',
    about:['A technical treasure hunt told through an original comic book. Each team gets the story chapter by chapter, and the answers to the technical questions are hidden in the panels: in dialogue, code fragments drawn into the art, background details and visual clues.', '5 chapters, 3 questions each, on C, Python, data structures, networks, DBMS and logic. No phones or internet.'],
@@ -150,9 +157,9 @@ export const EVENTS: AstraEvent[] = [
    split:FEWER},
 
   /* ---- NON-TECHNICAL EVENTS (from the non-technical events workflow) ---- */
-  {id:'anime-quiz', c:'non', i:'smile', t:'ANIME QUIZ', format:'TEAM OF 3', foot:'TEAM 3 · 2 ROUNDS',
+  {id:'anime-quiz', prize:[1500, 500], c:'non', i:'smile', t:'ANIME QUIZ', format:'TEAM OF 3', foot:'TEAM 3 · 2 ROUNDS',
    tag:'Name that character!',
-   when:'DAY 1 · 08 JAN 2027 · 10:00-11:30 AM',
+   when:'DAY 1 · 08 JAN 2027 · 10:00 AM-12:00 PM',
    d:'A projected anime quiz, then a Character Reveal final where the earliest correct guess scores the most.',
    about:['A projected anime quiz for teams of 3, then a Character Reveal final where characters appear bit by bit and the earliest correct guess earns the most points.'],
    rounds:[
@@ -161,7 +168,7 @@ export const EVENTS: AstraEvent[] = [
    ],
    rules:['One member writes or speaks the answer.', 'No phones on the table.', 'English or Japanese names are both accepted.', 'In Round 2 a wrong answer locks your team out of that character.']},
 
-  {id:'carrom-challenge', c:'non', i:'board', t:'CARROM', format:'SINGLES AND DOUBLES', foot:'SINGLES · DOUBLES',
+  {id:'carrom-challenge', prize:[1000, 500], c:'non', i:'board', t:'CARROM', format:'SINGLES AND DOUBLES', foot:'SINGLES · DOUBLES',
    tag:'Aim sharp. Strike smart. Win.',
    when:'DAY 1 · 08 JAN 2027 · 10:00 AM-12:00 PM',
    d:'Two knockout tournaments, Singles and Doubles, side by side. Lose early and you can re-enter once.',
@@ -169,9 +176,9 @@ export const EVENTS: AstraEvent[] = [
    rounds:[{n:'ROUNDS 1 AND 2', when:'10 MIN MATCHES', p:'Re-entry allowed once.'}, {n:'QUARTER-FINALS', when:'10 MIN'}, {n:'SEMI-FINALS AND FINAL', when:'15 MIN'}],
    rules:['Standard carrom rules; the queen counts only when covered.', 'Pocketing the striker is a foul: one pocketed coin goes back.', 'A side 3 minutes late loses the match.', 'In both finals the covered queen is worth 5 points.']},
 
-  {id:'rubber-band-mission', c:'non', i:'cups', t:'SYNC AND CONQUER', format:'TEAM OF 3', foot:'TEAM 3 · 2 ROUNDS',
+  {id:'rubber-band-mission', prize:[1500, 1000], c:'non', i:'cups', t:'SYNC AND CONQUER', format:'TEAM OF 3', foot:'TEAM 3 · 2 ROUNDS',
    tag:'Coordinate. Communicate. Conquer.',
-   when:'DAY 1 · 08 JAN 2027 · 11:45 AM-1:15 PM',
+   when:'DAY 1 · 08 JAN 2027 · 2:00-4:00 PM',
    d:'Build a cup pyramid with a rubber band pulled by three strings, then race a straw ball relay.',
    about:['A two-round coordination game for teams of 3. First, the team builds a 15-cup pyramid using only a rubber band pulled by three strings. Then the fastest teams race a straw relay, moving light balls into a container using only straws and airflow.'],
    rounds:[
@@ -180,7 +187,7 @@ export const EVENTS: AstraEvent[] = [
    ],
    rules:['Each member holds only their own string. Cups may not be touched with hands.', 'A team must complete the full pyramid to qualify.', 'In Round 2, all three members take part in turn, and hands may not be used.']},
 
-  {id:'ipl-auction', c:'non', i:'ball', t:'IPL AUCTION', format:'TEAM OF 3', foot:'TEAM 3 · 3 ROUNDS',
+  {id:'ipl-auction', prize:[1500, 1000], c:'non', i:'ball', t:'IPL AUCTION', format:'TEAM OF 3', foot:'TEAM 3 · 3 ROUNDS',
    tag:'Bid smart. Build the best XI.',
    when:'DAY 1 · 08 JAN 2027 · 1:30-4:00 PM',
    d:'A cricket quiz picks the top 20 teams, who then build a franchise in a live auction with a ₹100 crore purse.',
@@ -192,17 +199,21 @@ export const EVENTS: AstraEvent[] = [
    ],
    rules:['Buy 11 to 14 players within your purse.', 'At least 1 wicket-keeper, 4 batters, 4 bowlers and 2 all-rounders; at most 4 overseas players in the XI.', 'Only the paddle holder bids. No phones during the quiz or the auction.']},
 
-  {id:'escape-room', c:'non', i:'lock', t:'ESCAPE ROOM', format:'TEAM OF 3–4', foot:'15 MIN · 4 CHAMBERS',
-   tag:'Four chambers. Three keys. One Escape Card.',
-   when:'DAY 2 · 09 JAN 2027 · 9:00 AM-1:00 PM (BOOKED SESSIONS)',
-   d:'Get through four chambers in 15 minutes: find three keys, then open the box that holds the Escape Card.',
-   about:['Each team has 15 minutes to get through four chambers. Puzzles in the first three chambers hide three keys; each key is photographed and uploaded to the event website as soon as it is found.', 'The keys unlock the final challenge in the fourth chamber, where the Escape Card waits in a locked wooden box. 24 teams, one session each.'],
-   rules:['Photograph and upload every key as soon as you find it. Phones are only for uploads.', 'Do not share clues with other teams or damage any equipment.', 'Everything must be done within 15 minutes.'],
-   judge:'The Escape Card first, then the number of verified keys, then the earliest upload times. Winners are announced after all teams have played.'},
+  {id:'escape-room', prize:[2000, 1000], c:'non', i:'lock', t:'ESCAPE ROOM', format:'TEAM OF 3–4', foot:'25 MIN · 3 CHAMBERS',
+   tag:'Three chambers. Two keys. One Escape Card.',
+   when:'DAY 2 · 09 JAN 2027 · 9:00 AM-4:00 PM (2 SESSIONS)',
+   d:'Get through three chambers in 25 minutes: find the two hidden keys, then the Escape Card.',
+   about:['An escape room of three chambers. The first two chambers hold challenges, and a key is hidden inside each of them. The third chamber holds the Escape Card.', 'Each team has 25 minutes. The first team to find both keys and the Escape Card wins.'],
+   rounds:[
+     {n:'SESSION 1', when:'9:00 AM-12:30 PM · 12 TEAMS'},
+     {n:'SESSION 2', when:'1:30-4:00 PM · 10 TEAMS'}
+   ],
+   rules:['3 chambers, 25 minutes per team.', 'Challenges in the first two chambers: one key is hidden in each.', 'The third chamber holds the Escape Card.', '22 teams in all, in two sessions.', 'Do not share clues with other teams or damage any equipment.'],
+   judge:'The winner and runner-up are decided by the time taken to find both keys and the Escape Card.'},
 
-  {id:'guess-the-object', c:'non', i:'q', t:'GUESS THE OBJECT', format:'TEAM OF 2–3', foot:'TOUCH ONLY · 3 ROUNDS',
+  {id:'guess-the-object', prize:[1000, 500], c:'non', i:'q', t:'GUESS THE OBJECT', format:'TEAM OF 2–3', foot:'TOUCH ONLY · 3 ROUNDS',
    tag:'Feel the mystery. Name the object.',
-   when:'DAY 2 · 09 JAN 2027 · 11:30 AM-1:00 PM',
+   when:'DAY 2 · 09 JAN 2027 · 2:00-4:00 PM',
    d:'Name everyday objects hidden in closed boxes: by touch, then by shaking and weighing, then by describing.',
    about:['Everyday objects are hidden in closed boxes, and teams must name them without looking: first by touch, then by shaking and weighing, and finally by describing them to teammates without saying the name.'],
    rounds:[
@@ -212,9 +223,9 @@ export const EVENTS: AstraEvent[] = [
    ],
    rules:['No peeking: a peek scores zero for that box.', 'Only the member with hands in the box touches it.', 'In Round 3, saying the object’s name or use loses that object.']},
 
-  {id:'blindfold-maze', c:'non', i:'eye', t:'BLINDFOLD MAZE', format:'TEAM OF 3', foot:'DECODE AND CONQUER',
+  {id:'blindfold-maze', prize:[1500, 1000], c:'non', i:'eye', t:'BLINDFOLD MAZE', format:'TEAM OF 3', foot:'DECODE AND CONQUER',
    tag:'Decode and Conquer.',
-   when:'DAY 2 · 09 JAN 2027 · 2:30-4:00 PM',
+   when:'DAY 2 · 09 JAN 2027 · 9:00 AM-12:00 PM',
    d:'One blindfolded player crosses an obstacle room, guided only by two teammates speaking in secret code words.',
    about:['One blindfolded player from each team crosses an obstacle-filled room to collect a target object, guided only by two teammates outside who watch a live camera feed and speak in secret code words.'],
    rules:['Only one member per team inside the room; the other two navigate from the live feed.', 'Only the assigned code words are allowed, not words like “left” or “forward”.', 'The blindfold stays on throughout. Removing it means disqualification.', 'No running or unsafe movement.'],

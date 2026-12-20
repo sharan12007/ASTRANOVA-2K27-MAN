@@ -6,13 +6,11 @@ export function CrewTree() {
     <div className="crew-tree" id="crewGrid">
       {crewTiers().map((t) => (
         <section className="tier" aria-label={t.title} key={t.title}>
-          <div className="tier-head">
-            <h2>{t.title}</h2>
-          </div>
+          <h2 className="sr-only">{t.title}</h2>
           <div className="tier-groups">
             {t.groups.map((g) => (
               <div className="crew-group" key={g.label}>
-                {t.showLabels && <div className="group-name">{g.label}</div>}
+
                 <div className="group-cards">
                   {g.ids.map((i) => {
                     const m = COMMITTEE[i];

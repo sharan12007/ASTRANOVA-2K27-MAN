@@ -16,7 +16,7 @@ const FINISHES = {
   holographic:{roughness:.3, metalness:0, clearcoat:1, clearcoatRoughness:.04, foil:1, anisotropy:0},
   metallic:{roughness:.36, metalness:.75, clearcoat:.5, clearcoatRoughness:.18, foil:0, anisotropy:.7}
 };
-const BAND_COLUMNS = [0, .07, .93, 1], BAND_BEND = [-.95, -.28, .28, .95], FLIP_SPIN = 9;
+const BAND_COLUMNS = [0, .07, .93, 1], BAND_BEND = [-.95, -.28, .28, .95], FLIP_SPIN = 13; // a quick flip
 
 const FOIL_VERTEX_HEAD = `
 varying vec2 vFoilUv;
@@ -264,12 +264,16 @@ const solvePin = (body, grab, target) => {
   const delta = scratch.a.copy(target).sub(body.position).sub(r), d = delta.length(); if (d < 1e-9) return;
   const n = delta.divideScalar(d); pushBody(body, r, n.multiplyScalar(d / bodyWeight(body, r, n)));
 };
+// The intro starts the card already hanging, tilted a little, so it settles in about a second and
+// the photo is in view at once (a card swinging in from the side was cut off by its box).
+const INTRO_TILT = .5;
 const placeHanging = (sim, L, intro) => {
   const {nodes, previous, velocities, body, anchor} = sim;
   nodes[0].copy(anchor);
-  for (let i = 1; i <= JOINTS; i++){ nodes[i].copy(nodes[i - 1]); if (intro) nodes[i].x += sim.rest; else nodes[i].y -= sim.rest; }
+  const tilt = intro ? INTRO_TILT : 0;
+  for (let i = 1; i <= JOINTS; i++){ nodes[i].copy(nodes[i - 1]); nodes[i].x += sim.rest * Math.sin(tilt); nodes[i].y -= sim.rest * Math.cos(tilt); }
   body.quaternion.identity();
-  if (intro) body.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+  if (intro) body.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), tilt);
   body.hang.set(0, L.hangY, 0);
   body.position.copy(nodes[JOINTS]).sub(scratch.a.copy(body.hang).applyQuaternion(body.quaternion));
   body.previous.copy(body.position); body.previousQuaternion.copy(body.quaternion); body.velocity.set(0, 0, 0); body.angular.set(0, 0, 0);
@@ -507,7 +511,7 @@ export function createLanyard(container, opts = {}){
   };
   const tick = now => {
     raf = 0; if (!alive) return;
-    const dt = Math.min(1 / 30, Math.max(1 / 240, (now - last) / 1000)); last = now; time += dt;
+    const dt = Math.min(1 / 12, Math.max(1 / 240, (now - last) / 1000)); last = now; time += dt;
     const ph = physics(); stepSimulation(sim, dt, ph, time);
     const b = sim.body;
     if (!Number.isFinite(b.position.x + b.position.y + b.position.z + b.quaternion.w)){ sim.grab = null; placeHanging(sim, layout, false); }

@@ -1,4 +1,4 @@
-import { EVENTS, LABEL, type AstraEvent } from '@/content/events';
+import { EVENTS, LABEL, PRIZE_POOL, rupees, type AstraEvent } from '@/content/events';
 import { PixelIcon } from './PixelIcon';
 
 const lvl = (n: number) => 'LV.' + String(n + 1).padStart(2, '0');
@@ -16,6 +16,12 @@ function EventCard({ e, n }: { e: AstraEvent; n: number }) {
       <PixelIcon name={e.i} />
       <h3>{e.t}</h3>
       <p>{e.d}</p>
+      {e.prize && (
+        <div className="card-prize" aria-label={`Prizes: first ${rupees(e.prize[0])}, second ${rupees(e.prize[1])}`}>
+          <span className="p1">🏆 1ST {rupees(e.prize[0])}</span>
+          <span className="p2">2ND {rupees(e.prize[1])}</span>
+        </div>
+      )}
       <div className="card-foot">
         <span>{e.foot || e.team || e.format}</span>
         <a href="#" data-evd={e.id} aria-label={`Enter ${e.t}: full details`}>
@@ -54,6 +60,11 @@ export function Events() {
               </button>
             ))}
           </div>
+        </div>
+        <div className="prize-pool" data-fx="pop">
+          <span className="pp-k">TOTAL PRIZE POOL</span>
+          <b className="pp-v">{rupees(PRIZE_POOL)}</b>
+          <span className="pp-s">CASH PRIZES ACROSS ALL EVENTS</span>
         </div>
         <div className="grid" id="evGrid">
           {EVENTS.map((e, n) => (

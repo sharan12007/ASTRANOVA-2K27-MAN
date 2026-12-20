@@ -50,7 +50,7 @@ tr.notreg td{opacity:.78}
   <div class="box" id="vNo" hidden>
     <p class="kicker">// NO ACCESS</p>
     <h1>Admins only</h1>
-    <p class="lead" id="noMsg">Sign in with an admin Google account (set in ADMIN_EMAILS on Railway, or added as ADMIN here).</p>
+    <p class="lead" id="noMsg">Sign in with an admin Google account.</p>
     <a class="pbtn mint" href="profile.html?next=admin.html">▶ SIGN IN WITH GOOGLE</a>
     <p class="hint" data-signed-as></p>
     <div class="row"><button class="pbtn" type="button" data-switch>USE ANOTHER GOOGLE ACCOUNT</button></div>
@@ -228,7 +228,7 @@ tr.notreg td{opacity:.78}
 <script src="js/vendor/supabase-2.120.0.js"></script>
 <script src="js/config.js?v=20261218i"></script>
 <script src="js/auth.js?v=20261218d"></script>
-<script src="js/astra-api.js?v=20261220d"></script>
+<script src="js/astra-api.js?v=20261220e"></script>
 <script src="js/astra-ui.js?v=20261220b"></script>
 <script>
 (function () {
@@ -245,7 +245,7 @@ tr.notreg td{opacity:.78}
     try { user = await Auth.getUser(); } catch (e) {}
     if (!user) return show('vNo');
     const ov = await Api.call('/api/admin/overview');
-    if (!ov.ok) { $('noMsg').textContent = upper(ov.data.error) + (ov.status === 403 ? '. Add ' + user.email + ' to ADMIN_EMAILS on Railway.' : ''); return show('vNo'); }
+    if (!ov.ok) { $('noMsg').textContent = upper(ov.data.error) + (ov.status === 403 ? '. ' + user.email + ' is not an admin: ask a main admin to add you.' : ''); return show('vNo'); }
     const me = await Api.call('/api/staff/me');
     EVENTS = (me.ok && me.data.events) || [];
     $('sEvents').innerHTML = [['gate', 'GATE']].concat(EVENTS.map(e => [e.id, e.title]))
@@ -592,7 +592,7 @@ tr.notreg td{opacity:.78}
     const r = await Api.call('/api/admin/staff');
     if (!r.ok) return msg($('staffMsg'), upper(r.data.error), 'err');
     const title = id => id === 'gate' ? 'GATE' : ((EVENTS.find(e => e.id === id) || {}).title || id);
-    $('staffRows').innerHTML = r.data.admins_from_env.map(e => `<tr><td>${esc(e)}</td><td>ADMIN</td><td>ALL (from ADMIN_EMAILS)</td><td></td></tr>`).join('')
+    $('staffRows').innerHTML = r.data.admins_from_env.map(e => `<tr><td>${esc(e)}</td><td>ADMIN</td><td>ALL (MAIN ADMIN)</td><td></td></tr>`).join('')
       + r.data.staff.map(s => `<tr><td>${esc(s.email)}</td><td>${esc(s.role.toUpperCase())}</td><td>${s.role === 'admin' ? 'ALL' : (s.events.length ? esc(s.events.map(title).join(', ')) : '<span class="tag bad">NOTHING TICKED · NO ACCESS</span>')}</td>
         <td><button class="small-btn" type="button" data-edit="${esc(s.email)}" data-role="${esc(s.role)}" data-events="${esc(s.events.join(','))}">EDIT</button>
             <button class="small-btn danger" type="button" data-del="${esc(s.email)}">REMOVE</button></td></tr>`).join('');

@@ -441,6 +441,26 @@ const MIGRATIONS = [
       // only passes with an event playable by one person can be bought.
       await c.query(`alter table teams add column if not exists solo boolean not null default false`);
     }
+  },
+  {
+    version: 12,
+    name: 'non-tech times from the 20 Dec schedule; Escape Room: 22 teams in two sessions',
+    async run(c) {
+      // [event, round 1 start, round 1 end]: the event's new slot. Later rounds keep their names but lose
+      // their old times (only the event's slot is known now), so the team page shows no wrong time.
+      const SLOTS = [
+        ['rubber-band-mission', T('08', '14:00'), T('08', '16:00')],
+        ['anime-quiz', T('08', '10:00'), T('08', '12:00')],
+        ['escape-room', T('09', '09:00'), T('09', '16:00')],
+        ['blindfold-maze', T('09', '09:00'), T('09', '12:00')],
+        ['guess-the-object', T('09', '14:00'), T('09', '16:00')]
+      ];
+      for (const [id, start, end] of SLOTS) {
+        await c.query('update event_rounds set starts_at = $2, ends_at = $3 where event_id = $1 and round_no = 1', [id, start, end]);
+        await c.query('update event_rounds set starts_at = null, ends_at = null where event_id = $1 and round_no > 1', [id]);
+      }
+      await c.query(`update events set capacity = 22 where id = 'escape-room'`);
+    }
   }
 
 ];

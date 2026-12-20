@@ -42,12 +42,11 @@ function base(g){
 export function front(m, i, photo){
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   base(g);
-  g.fillStyle = SILVER; g.font = PX(58); g.fillText('ASTRANOVA', W / 2, 262);
-  g.fillStyle = MINT; g.fillRect(W / 2 - 112, 290, 224, 70);
-  g.fillStyle = BG; g.font = PX(40); g.fillText('2K27', W / 2, 345);
-  g.fillStyle = MINT; g.font = PX(22); g.fillText('ORGANIZING COMMITTEE', W / 2, 420);
-  // photo box
-  const bx = 287, by = 460, bs = 450;
+  g.fillStyle = SILVER; g.font = PX(50); g.fillText('ASTRANOVA', W / 2, 246);
+  g.fillStyle = MINT; g.fillRect(W / 2 - 96, 268, 192, 58);
+  g.fillStyle = BG; g.font = PX(34); g.fillText('2K27', W / 2, 314);
+  // photo box: as big as the card allows, so the face reads on a phone
+  const bs = 700, bx = (W - bs) / 2, by = 350;
   g.fillStyle = '#0f1d21'; g.fillRect(bx, by, bs, bs);
   if (photo){
     const s = Math.max(bs / photo.width, bs / photo.height), pw = photo.width * s, ph = photo.height * s;
@@ -60,16 +59,16 @@ export function front(m, i, photo){
     ASTRO.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.'){ g.fillStyle = AC[ch]; g.fillRect(ox + x * p, oy + y * p, p, p); } }));
   }
   g.strokeStyle = MINT; g.lineWidth = 8; g.strokeRect(bx, by, bs, bs);
-  // name + role
-  g.fillStyle = SILVER; fitText(g, m.name, PX, 860, 46); g.fillText(m.name, W / 2, 1010);
-  g.fillStyle = MINT; g.fillRect(90, 1045, W - 180, 92);
-  g.fillStyle = BG; fitText(g, m.role, PX, W - 240, 40); g.fillText(m.role, W / 2, 1111);
+  // name + role tag
+  g.fillStyle = SILVER; fitText(g, m.name, PX, 860, 46); g.fillText(m.name, W / 2, 1128);
+  g.fillStyle = MINT; g.fillRect(90, 1160, W - 180, 88);
+  g.fillStyle = BG; fitText(g, m.role, PX, W - 240, 40); g.fillText(m.role, W / 2, 1224);
   // barcode
-  let x = 210, seed = (i + 1) * 9301;
+  let x = 250, seed = (i + 1) * 9301;
   const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
   g.fillStyle = MINT;
-  while (x < W - 210){ const w = 4 + Math.floor(rnd() * 3) * 5; g.fillRect(x, 1200, w, 80); x += w + 6 + Math.floor(rnd() * 3) * 5; }
-  g.fillStyle = SILVER3; g.font = PX(18); g.fillText('TAP TO FLIP  ↻', W / 2, 1372);
+  while (x < W - 250){ const w = 4 + Math.floor(rnd() * 3) * 5; g.fillRect(x, 1280, w, 44); x += w + 6 + Math.floor(rnd() * 3) * 5; }
+  g.fillStyle = SILVER3; g.font = PX(18); g.fillText('TAP TO FLIP  ↻', W / 2, 1376);
   return c;
 }
 export function back(m){

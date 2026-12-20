@@ -17,7 +17,7 @@ let schemaPromise = null;
 function getPool() {
   if (!env.databaseUrl()) {
     console.error('[db] missing environment variable: DATABASE_URL');
-    throw new HttpError(500, 'database not configured');
+    throw new HttpError(500, 'the server is not ready yet, please try again later');
   }
   if (!pool) {
     let Pool;
@@ -25,7 +25,7 @@ function getPool() {
       ({ Pool } = require('pg'));
     } catch (err) {
       console.error('[db] "pg" package failed to load. Run "npm install" in the backend folder:', err.message);
-      throw new HttpError(500, 'database not configured');
+      throw new HttpError(500, 'the server is not ready yet, please try again later');
     }
     pool = new Pool({
       connectionString: env.databaseUrl(),

@@ -55,8 +55,9 @@ async function initCrew(){
     const m = COMMITTEE[i];
     box._lan = createLanyard(box, {
       frontImage:faces[i].front, backImage:faces[i].back, strapImage:strapImg,
-      cardColor:BG, finish:'glossy', cornerRadius:.18, size:.62, // glossy: no rainbow foil over the photo, so it keeps its real colours strapLength:.42, strapWidth:.7, metal:'silver',
-      breeze:.35, intro:!box._seen,
+      cardColor:BG, finish:'glossy', cornerRadius:.18, size:.7, // glossy: no rainbow foil over the photo, so it keeps its real colours strapLength:.42, strapWidth:.7, metal:'silver',
+      gravity:1.6, damping:.7, // settles quickly on every device
+      breeze:.25, intro:!box._seen,
       onFlip:isBack => cat() && cat().log(`${isBack ? 'FLIPPED' : 'FRONT'} · ${m.role}`, {bubble:isBack ? `${m.role}'S DETAILS!` : 'BACK TO FRONT', ms:1600})
     });
     box._seen = true;
@@ -70,7 +71,7 @@ async function initCrew(){
     const box = e.target, i = boxes.indexOf(box);
     if (e.isIntersecting && box._lan === undefined) mount(box, i);
     else if (!e.isIntersecting && box._lan){ box._lan.destroy(); box._lan = undefined; }
-  }), {rootMargin:'120px 0px'});
+  }), {rootMargin:'600px 0px'}); // ready before it scrolls into view
   boxes.forEach(b => {
     io.observe(b);
     b.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && b._lan){ e.preventDefault(); b._lan.flip(); } });

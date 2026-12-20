@@ -28,7 +28,9 @@ export function initEvents(ctx) {
     function render(e){
       const card = $(`#evGrid .card[data-evd="${e.id}"] .lvl`); // same level number the card shows right now
       const lvl = card ? card.textContent : 'LV.' + String(EVENTS.indexOf(e) + 1).padStart(2, '0');
-      const meta = [['WHEN', e.when], ['TEAM', e.team], ['FORMAT', e.format], ['PLATFORM', e.platform]].filter(r => r[1]);
+      const inr = n => '₹' + n.toLocaleString('en-IN');
+      const meta = [['WHEN', e.when], ['TEAM', e.team], ['FORMAT', e.format], ['PLATFORM', e.platform],
+        ['PRIZES', e.prize && `1ST ${inr(e.prize[0])} | 2ND ${inr(e.prize[1])}`]].filter(r => r[1]);
       return `
         <div class="evd-head${e.feat ? ' feat-' + e.feat : ''}">${iconSVG(e.i)}<div>
           <div class="card-top"><span class="lvl">${lvl}</span><span class="chip ${e.c}">${LABEL[e.c]}</span></div>

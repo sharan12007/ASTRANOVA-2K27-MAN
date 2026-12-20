@@ -50,7 +50,9 @@
       try { data = await res.json(); } catch (e) { /* not JSON */ }
       if (!data || typeof data !== 'object') {
         // Not an answer from the API: usually a wrong apiBase in config, or the backend is down.
-        data = { error: 'the API at ' + (BASE || '(no address)') + ' did not answer (HTTP ' + res.status + '). Check NEXT_PUBLIC_API_BASE' };
+        // The details go to the browser console only; visitors see a plain message.
+        console.warn('[api] no JSON from ' + (BASE || '(no address)') + path + ' (HTTP ' + res.status + ')');
+        data = { error: 'the server is not answering right now (error ' + res.status + '). Please try again in a minute' };
       }
       // An expired token (a tab left open for hours, a laptop asleep): renew it once and ask again.
       if (res.status === 401 && opts.auth !== false && !retried && (await refreshed())) {
@@ -60,7 +62,8 @@
       if (res.status === 401 && opts.auth !== false) showEnded();
       return { ok: res.ok, status: res.status, data: data };
     } catch (err) {
-      return { ok: false, status: 0, data: { error: err.name === 'AbortError' ? 'request timed out' : 'cannot reach the API at ' + (BASE || '(no address)') + ' (network error, or this site is missing from ALLOWED_ORIGINS)' } };
+      if (err.name !== 'AbortError') console.warn('[api] cannot reach ' + (BASE || '(no address)') + ': network error or blocked origin');
+      return { ok: false, status: 0, data: { error: err.name === 'AbortError' ? 'the server took too long to answer. Please try again' : 'cannot reach the server. Check your internet connection and try again' } };
     } finally {
       clearTimeout(timer);
     }

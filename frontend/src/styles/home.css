@@ -701,3 +701,18 @@ footer{isolation:isolate}
 .lb-note[hidden]{display:none}
 .lb-note a{color:var(--mint)}
 .leader .lb-rows{display:block;padding:0;border-bottom:0}
+
+/* ---------- prizes: per-event row on each card + the total prize pool banner ---------- */
+.card-prize{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:14px;font-family:var(--px);font-size:9px;letter-spacing:.06em}
+.card .card-prize{transform:translateZ(24px)}
+.card-prize span{padding:6px 8px;border:2px solid var(--line);white-space:nowrap}
+.card-prize .p1{color:#ffd27a;border-color:#7a6233;background:rgba(255,210,122,.07)}
+.card-prize .p2{color:var(--silver2)}
+.prize-pool{position:relative;display:grid;justify-items:center;gap:8px;text-align:center;margin:0 auto 34px;max-width:620px;
+  padding:20px 22px 18px;border:3px solid #7a6233;background:linear-gradient(180deg,rgba(255,210,122,.09),rgba(255,210,122,.02));
+  box-shadow:0 0 0 3px var(--bg),0 0 34px rgba(255,210,122,.14)}
+.prize-pool::before,.prize-pool::after{content:"";position:absolute;top:-3px;width:14px;height:14px;background:#ffd27a}
+.prize-pool::before{left:-3px}.prize-pool::after{right:-3px}
+.pp-k{font-family:var(--px);font-size:10px;letter-spacing:.22em;color:#ffd27a}
+.pp-v{font-family:var(--px);font-weight:400;font-size:clamp(26px,5vw,44px);color:#fff3d6;text-shadow:0 0 18px rgba(255,210,122,.55),3px 3px 0 #7a6233;letter-spacing:.04em}
+.pp-s{font-family:var(--vt);font-size:19px;color:var(--silver2)}

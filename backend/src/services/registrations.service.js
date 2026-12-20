@@ -285,7 +285,7 @@ async function reopen(actor, id) {
 function checkSecret(req, secret) {
   const got = String(req.get('x-form-secret') || '');
   const h = s => crypto.createHash('sha256').update(s).digest();
-  if (!secret) throw new HttpError(503, 'FORM_SECRET is not set on the server');
+  if (!secret) { console.error('[forms] missing environment variable: FORM_SECRET'); throw new HttpError(503, 'the sheet connection is not set up on the server yet'); }
   if (!got || !crypto.timingSafeEqual(h(got), h(secret))) throw new HttpError(401, 'wrong form secret');
 }
 
