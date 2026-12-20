@@ -44,7 +44,9 @@ export function Footer() {
               </a>
             ))}
             <a {...mailAnchor(QUERIES_EMAIL, 'ASTRANOVA 2K27 query')}>{QUERIES_EMAIL}</a>
-            <a href="#">Instagram</a>
+            <a href="https://www.instagram.com/astranova_2k27/" target="_blank" rel="noopener noreferrer">
+              Instagram
+            </a>
           </div>
         </div>
         <div className="copy">
