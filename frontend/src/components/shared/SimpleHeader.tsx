@@ -1,4 +1,6 @@
 /** Header used by the About, Passes, Contact and Privacy Policy pages. */
+import { InboxBell } from './InboxBell';
+
 type Current = 'about' | 'privacy' | 'contact' | 'passes';
 
 export function SimpleHeader({ current }: { current: Current }) {
@@ -18,6 +20,7 @@ export function SimpleHeader({ current }: { current: Current }) {
         </a>
         <a href="/committee">CREW</a>
         <a href="/profile">PROFILE</a>
+        <InboxBell />
         <a href="/contact" aria-current={current === 'contact' ? 'page' : undefined}>
           CONTACT
         </a>

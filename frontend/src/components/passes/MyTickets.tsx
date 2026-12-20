@@ -47,7 +47,8 @@ export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
           const views = await Promise.all(
             ((mine?.teams || []) as { id: string }[]).map((t) => call('/api/teams/' + encodeURIComponent(t.id))),
           );
-          setList(views.filter(Boolean) as TeamView[]);
+          // a ticket = a team with an approved payment (its QR); teams still under review are on the pass desk
+          setList((views.filter(Boolean) as TeamView[]).filter((v) => v.team.qr));
           setErr('');
         } catch (e) {
           setErr(String((e as Error).message || e).toUpperCase());
@@ -64,8 +65,8 @@ export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
       {!list && !err && <p className="note">LOADING YOUR TICKETS…</p>}
       {list && !list.length && (
         <p className="note">
-          No ticket yet. Your ticket appears here once the admin approves your team&apos;s payment. Sign in with the same
-          Gmail that is on your form.
+          No ticket yet. Your ticket and team QR appear here once the organisers approve your team&apos;s payment
+          (payments are checked on 7 January).
         </p>
       )}
       {list?.map((v) => (

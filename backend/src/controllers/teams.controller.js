@@ -9,12 +9,20 @@
    POST  /api/teams/:team_id/accept                           the invited person
    POST  /api/teams/:team_id/decline                          the invited person
    PUT   /api/teams/:team_id/plan      { event_id, entries:[[email,…],…] }  captain
+   POST  /api/me/hello                 save my site profile, so captains can send me requests
+   POST  /api/teams                    { name }   make a team; I am its captain
+   POST  /api/teams/:team_id/cancel-invite  { email }  captain
+   POST  /api/teams/:team_id/entries   { event_id, members:[email,…] }  captain: register one entry
+   DELETE /api/teams/:team_id/entries/:entry_id                         captain
+   POST  /api/teams/:team_id/payments  { passes:[id,…] } | { members:true }  captain: amount + UPI QR
+   DELETE /api/teams/:team_id/payments/:payment_id         captain: drop an unsent payment
    ================================================================== */
 const auth = require('../services/auth.service');
 const store = require('../services/store');
 const teams = require('../services/teams.service');
+const payments = require('../services/payments.service');
 const { HttpError } = require('../utils/errors');
-const { TEAM_ID_RE } = require('../utils/ids');
+const { TEAM_ID_RE, ENTRY_ID_RE, PAYMENT_ID_RE } = require('../utils/ids');
 
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 
@@ -43,12 +51,91 @@ const myInvites = wrap(async (req, res) => {
   res.json({ invites: await teams.listInvites(user.email) });
 });
 
+// The team page: people, passes, events and entries, plus payments and the pass picker.
+async function fullView(id, m) {
+  const out = await teams.teamView(id, m);
+  const pay = await payments.teamPayments(id);
+  out.payments = pay.payments;
+  out.upi = { id: pay.upi_id, name: pay.upi_name, form_ready: pay.form_ready };
+  out.pass_options = await payments.passOptions(id);
+  return out;
+}
+
 const view = wrap(async (req, res) => {
   const user = await auth.requireUser(req);
   const id = teamIdOf(req);
   const m = await teams.requireMember(id, user);
   res.set('Cache-Control', 'no-store');
-  res.json(await teams.teamView(id, m));
+  res.json(await fullView(id, m));
+});
+
+const hello = wrap(async (req, res) => {
+  const user = await auth.requireUser(req);
+  const profile = await auth.getProfile(user);
+  if (profile) await store.upsertParticipant(user, profile);
+  res.json({ ok: true, profile_complete: !!profile });
+});
+
+const create = wrap(async (req, res) => {
+  const user = await auth.requireUser(req);
+  const name = String((req.body && req.body.name) || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (name.length < 2) throw new HttpError(400, 'name: at least 2 characters');
+  const profile = await auth.getProfile(user);
+  if (!profile) throw new HttpError(400, 'please complete your profile (name, college, phone) first');
+  await store.upsertParticipant(user, profile);
+  const id = await teams.createTeam(user, name);
+  console.log('[teams] team made on the site', { team_id: id });
+  res.json({ ok: true, team_id: id });
+});
+
+const cancelInvite = wrap(async (req, res) => {
+  const user = await auth.requireUser(req);
+  await teams.cancelInvite(teamIdOf(req), user, emailOf(req));
+  res.json({ ok: true });
+});
+
+const addEntry = wrap(async (req, res) => {
+  const user = await auth.requireUser(req);
+  const id = teamIdOf(req);
+  const b = req.body || {};
+  const eventId = String(b.event_id || '').trim().slice(0, 60);
+  if (!eventId) throw new HttpError(400, 'event_id: required');
+  if (!Array.isArray(b.members) || b.members.length > 8) throw new HttpError(400, 'members: a list of emails');
+  await teams.addEntry(id, user, eventId, b.members);
+  const m = await teams.requireMember(id, user);
+  res.json(await fullView(id, m));
+});
+
+const removeEntry = wrap(async (req, res) => {
+  const user = await auth.requireUser(req);
+  const id = teamIdOf(req);
+  const entryId = String(req.params.entry_id || '');
+  if (!ENTRY_ID_RE.test(entryId)) throw new HttpError(400, 'entry id: invalid');
+  await teams.removeEntry(id, user, entryId);
+  const m = await teams.requireMember(id, user);
+  res.json(await fullView(id, m));
+});
+
+const paymentIdOf = req => {
+  const id = String(req.params.payment_id || '');
+  if (!PAYMENT_ID_RE.test(id)) throw new HttpError(400, 'payment id: invalid');
+  return id;
+};
+
+const createPayment = wrap(async (req, res) => {
+  const user = await auth.requireUser(req);
+  const id = teamIdOf(req);
+  const pid = await payments.createPayment(id, user, req.body || {});
+  const m = await teams.requireMember(id, user);
+  res.json({ ok: true, payment_id: pid, ...(await fullView(id, m)) });
+});
+
+const cancelPayment = wrap(async (req, res) => {
+  const user = await auth.requireUser(req);
+  const id = teamIdOf(req);
+  await payments.cancelPayment(id, user, paymentIdOf(req));
+  const m = await teams.requireMember(id, user);
+  res.json({ ok: true, ...(await fullView(id, m)) });
 });
 
 const rename = wrap(async (req, res) => {
@@ -105,7 +192,10 @@ const plan = wrap(async (req, res) => {
   }
   await teams.savePlan(id, user, eventId, b.entries);
   const m = await teams.requireMember(id, user);
-  res.json(await teams.teamView(id, m));
+  res.json(await fullView(id, m));
 });
 
-module.exports = { myTeams, myInvites, view, rename, invite, remove, accept, decline, plan };
+module.exports = {
+  myTeams, myInvites, view, rename, invite, remove, accept, decline, plan,
+  hello, create, cancelInvite, addEntry, removeEntry, createPayment, cancelPayment
+};

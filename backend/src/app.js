@@ -19,6 +19,11 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
+// A bigger body only where it is needed: a bank statement.
+const bigJson = express.json({ limit: '3mb' });
+app.use((req, res, next) => (
+  req.path === '/api/admin/payments/statement'
+    ? bigJson(req, res, next) : next()));
 app.use(express.json({ limit: '64kb' })); // a form response with 4 people and a line-up fits easily
 
 app.use('/api', routes);

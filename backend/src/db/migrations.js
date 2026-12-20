@@ -300,6 +300,104 @@ const MIGRATIONS = [
          select distinct 'tech-non-tech', event_id from pass_events where pass_id in ('tech', 'non-tech')
          on conflict do nothing`);
     }
+  },
+  {
+    version: 9,
+    name: 'teams form on the site before payment; passes bought on the site (UPI + UTR + screenshot), checked by hand',
+    async run(c) {
+      await c.query(`
+        -- A team made on the website (captain signs in, sends requests, then pays).
+        alter table teams add column if not exists site_made boolean not null default false;
+
+        -- A member is "paid" once a payment covering them is submitted (under review) or approved.
+        -- Every paid member holds every pass the team bought.
+        alter table team_people add column if not exists paid boolean not null default false;
+        update team_people tp set paid = true
+         where tp.status = 'accepted'
+           and exists (select 1 from orders o where o.team_id = tp.team_id and o.status = 'paid');
+
+        -- Orders can now be under review (events open) or failed (payment rejected).
+        alter table orders drop constraint if exists orders_status_check;
+        alter table orders add constraint orders_status_check
+          check (status in ('pending', 'review', 'paid', 'failed'));
+        alter table orders add column if not exists payment_id text;
+
+        -- One UPI payment made on the site: one or more passes for every paid member,
+        -- or the team's passes for members who joined later.
+        create table if not exists payments (
+          id              text primary key,                    -- AN27P-XXXXXXXX (also the UPI note)
+          team_id         text not null references teams (id) on delete cascade,
+          kind            text not null check (kind in ('passes', 'members')),
+          pass_ids        text[] not null,
+          emails          text[] not null,                     -- the members this payment covers
+          per_person      numeric(10,2) not null,              -- sum of the pass prices
+          base_amount     numeric(10,2) not null,              -- per_person x members
+          amount          numeric(10,2) not null,              -- base + a few random paise, so each payment is unique
+          status          text not null default 'awaiting'
+                          check (status in ('awaiting', 'review', 'approved', 'rejected', 'cancelled')),
+          utr             text,
+          screenshot      bytea,
+          screenshot_type text,
+          screenshot_hash text,                                -- sha256 of the stored image
+          file_hash       text,                                -- sha256 of the screenshot file (from the sheet's script)
+          screenshot_url  text,                                -- the screenshot in Google Drive (payment form)
+          source          text unique,                         -- the payment form's sheet row, e.g. PAYMENTS#12
+          form_email      text,                                -- the Google account that filled the payment form
+          form_error      text,                                -- why the last form response could not be used
+          edited_after    timestamptz,                         -- the form was edited after the decision
+          created_by      text not null,
+          created_at      timestamptz not null default now(),
+          submitted_at    timestamptz,
+          decided_by      text,
+          decided_at      timestamptz,
+          reason          text
+        );
+        create index if not exists payments_team_idx on payments (team_id);
+        create index if not exists payments_status_idx on payments (status, submitted_at);
+        create index if not exists payments_utr_idx on payments (upper(utr));
+
+        -- Deadlines: the Hackathon closes on 2 January 2027, 6 PM IST.
+        alter table pass_types add column if not exists sale_until timestamptz;
+        alter table events add column if not exists register_until timestamptz;
+
+        -- The Flagship event (3-4 players).
+        alter table events drop constraint if exists events_category_check;
+        alter table events add constraint events_category_check
+          check (category in ('tech', 'non-tech', 'hackathon', 'flagship'));`);
+
+      await c.query(`update pass_types set sale_until = '2027-01-02T18:00:00+05:30' where id = 'hackathon'`);
+      await c.query(`update events set register_until = '2027-01-02T18:00:00+05:30' where id = 'hackathon'`);
+
+      const order = (await c.query('select coalesce(max(sort_order), 0) + 1 as n from events')).rows[0].n;
+      await c.query(
+        `insert into events (id, title, category, min_size, max_size, max_entries, capacity, sort_order)
+         values ('flagship', 'FLAGSHIP EVENT', 'flagship', 3, 4, 4, null, $1)
+         on conflict (id) do nothing`, [order]);
+      await c.query(
+        `insert into event_rounds (event_id, round_no, name, starts_at, ends_at, max_qualifiers, online)
+         values ('flagship', 1, 'FLAGSHIP', null, null, null, false) on conflict do nothing`);
+      await c.query(`insert into pass_events (pass_id, event_id) values ('flagship', 'flagship') on conflict do nothing`);
+
+      // Team sizes (20 Dec 2026): Imposter: Code 3-4, Syntax Speedway 3-4, Hackathon 2-4, Flagship 3-4.
+      for (const [id, min, max] of [['imposter-the-code', 3, 4], ['syntax-speedway', 3, 4], ['hackathon', 2, 4], ['flagship', 3, 4]]) {
+        await c.query('update events set min_size = $2, max_size = $3 where id = $1', [id, min, max]);
+      }
+      // A team may register again with its remaining members (no one twice): up to 4 entries per event.
+      await c.query('update events set max_entries = 4');
+
+      // One team per person, as a database rule, where the data already allows it.
+      const dup = await c.query(
+        `select email from team_people where status = 'accepted' group by email having count(*) > 1 limit 1`);
+      if (!dup.rows.length) {
+        await c.query(`create unique index if not exists team_people_one_team on team_people (email) where status = 'accepted'`);
+      } else {
+        console.warn('[db] some people are in two teams: one-team rule enforced by the site only until that is fixed');
+      }
+
+      await c.query(`insert into app_settings (key, value) values ('upi_id', '') on conflict (key) do nothing`);
+      await c.query(`insert into app_settings (key, value) values ('upi_name', 'ASTRANOVA 2K27') on conflict (key) do nothing`);
+      await c.query(`insert into app_settings (key, value) values ('pay_form_url', '') on conflict (key) do nothing`);
+    }
   }
 
 ];

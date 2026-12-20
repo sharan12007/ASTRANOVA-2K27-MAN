@@ -129,3 +129,9 @@ p.lead{font-size:clamp(17px,2.2vw,20px);color:var(--silver2);max-width:720px;mar
 @media (max-width:860px){.tickets{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:420px){.steps{grid-template-columns:1fr}.ticket{grid-template-columns:minmax(0,1fr) 54px}.t-stub i{width:24px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* pass desk: make a team, inbox */
+.mine .team-name{font:18px var(--vt);color:var(--ink);background:var(--bg);border:3px solid var(--line);padding:10px 12px;outline:none;min-width:200px}
+.mine .team-name:focus{border-color:var(--mint)}
+.tag.wait{border-color:#7a6233;color:#ffd27a}
+.tag.bad{border-color:var(--red,#ff6b7a);color:var(--red,#ff6b7a)}

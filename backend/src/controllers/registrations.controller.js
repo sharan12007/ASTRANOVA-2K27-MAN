@@ -3,7 +3,8 @@
    From the sheet's Apps Script (header X-Form-Secret: FORM_SECRET):
      POST /api/forms/submission        one form response → pending registration
      GET  /api/forms/decisions         approved / rejected ones, for the sheet's status column
-     GET  /api/forms/event-teams       payment-verified teams per event, for the sheet's per-event tabs
+     GET  /api/forms/event-teams       registered teams per event, for the sheet's per-event tabs
+     POST /api/forms/payment           one response of the payment form → that payment goes under review
    Signed-in player:
      GET  /api/me/registrations        my forms and their status
    Admins (ADMIN_EMAILS or staff role 'admin'):
@@ -16,6 +17,7 @@ const env = require('../config/env');
 const auth = require('../services/auth.service');
 const staffSvc = require('../services/staff.service');
 const regs = require('../services/registrations.service');
+const payments = require('../services/payments.service');
 const eventTeams = require('../services/eventteams.service');
 const { HttpError } = require('../utils/errors');
 const { REG_ID_RE } = require('../utils/ids');
@@ -37,7 +39,16 @@ const submission = wrap(async (req, res) => {
 const decisions = wrap(async (req, res) => {
   regs.checkSecret(req, env.formSecret());
   res.set('Cache-Control', 'no-store');
-  res.json({ ok: true, decisions: await regs.decisions() });
+  // the pass forms' rows and the payment form's rows (PAYMENTS#n), so the sheet shows every decision
+  res.json({ ok: true, decisions: (await regs.decisions()).concat(await payments.formDecisions()) });
+});
+
+const paymentForm = wrap(async (req, res) => {
+  regs.checkSecret(req, env.formSecret());
+  const out = await payments.formSubmission(req.body);
+  console.log('[payments] form response', { id: out.id, status: out.status, error: out.error ? 'yes' : 'no' });
+  if (out.error) return res.status(409).json({ error: out.error, id: out.id, status: out.status });
+  res.json({ ok: true, ...out });
 });
 
 const eventTeamLists = wrap(async (req, res) => {
@@ -83,4 +94,4 @@ const reopen = wrap(async (req, res) => {
   res.json({ ok: true, ...out });
 });
 
-module.exports = { submission, decisions, eventTeamLists, mine, adminList, approve, reject, reopen };
+module.exports = { paymentForm, submission, decisions, eventTeamLists, mine, adminList, approve, reject, reopen };

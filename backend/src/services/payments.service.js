@@ -1,0 +1,432 @@
+/* ==================================================================
+   Passes bought on the website (no payment gateway).
+
+   1. The captain ticks one or more passes. Every member holds the same
+      passes, so the amount is (sum of the pass prices) x (paid members).
+      A few random paise make each open payment's amount unique, so the
+      treasurer can tell payments apart in the bank app.
+   2. The site shows a UPI QR with that exact amount and the payment id as
+      the note. The captain pays, then fills the ONE payment Google Form
+      (opened already filled with the payment id, team, passes and amount)
+      with the UTR and the screenshot. The sheet's script sends it here.
+   3. The payment is UNDER REVIEW: its passes count at once, so the team
+      can register for their events.
+   4. The treasurers check every payment by hand (7 January) and approve
+      or reject it on the admin page. Approved: the passes are paid and the
+      team QR appears. Rejected: those passes go, with the event entries
+      that needed them.
+   A member who joins after the team bought passes pays for all of the
+   team's passes ("members" payment) before they can be picked for events.
+   ================================================================== */
+const crypto = require('crypto');
+const db = require('../db');
+const ids = require('../utils/ids');
+const teams = require('./teams.service');
+const { HttpError } = require('../utils/errors');
+
+const OPEN = `('awaiting', 'review')`;          // payments that still hold their unique amount
+
+/* ---------------- settings ---------------- */
+async function setting(key, c) {
+  const run = c || db;
+  const { rows } = await run.query('select value from app_settings where key = $1', [key]);
+  return rows[0] ? rows[0].value : '';
+}
+
+async function upiSettings() {
+  return {
+    upi_id: (await setting('upi_id')).trim(),
+    upi_name: (await setting('upi_name')).trim() || 'ASTRANOVA 2K27',
+    pay_form_url: (await setting('pay_form_url')).trim()
+  };
+}
+
+// pay_form_url: the payment form's pre-filled link from createPaymentForm() in the sheet's script,
+// with {PAYMENT} {TEAM} {PASSES} {AMOUNT} where the answers go.
+async function saveUpiSettings(actor, upiId, upiName, payFormUrl) {
+  const id = String(upiId || '').trim();
+  const name = String(upiName || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'ASTRANOVA 2K27';
+  const form = String(payFormUrl || '').trim();
+  if (id && !/^[A-Za-z0-9._-]{2,64}@[A-Za-z0-9.-]{2,40}$/.test(id)) throw new HttpError(400, 'upi_id: looks like name@bank');
+  if (form && !/^https:\/\/docs\.google\.com\/forms\/.+\{PAYMENT\}/.test(form)) {
+    throw new HttpError(400, 'pay_form_url: paste the pre-filled link that createPaymentForm() printed (it contains {PAYMENT})');
+  }
+  for (const [k, v] of [['upi_id', id], ['upi_name', name], ['pay_form_url', form]]) {
+    await db.query(`insert into app_settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value`, [k, v]);
+  }
+  await db.query(`insert into audit_log (actor, action, details) values ($1, 'payment settings', $2)`,
+    [actor, JSON.stringify({ upi_id: id, upi_name: name, pay_form_url: form })]);
+  return { upi_id: id, upi_name: name, pay_form_url: form };
+}
+
+function formLink(upi, p, teamId, passTitles) {
+  if (!upi.pay_form_url) return null;
+  const fill = { PAYMENT: p.id, TEAM: teamId, PASSES: passTitles, AMOUNT: Number(p.amount).toFixed(2) };
+  return upi.pay_form_url.replace(/\{(PAYMENT|TEAM|PASSES|AMOUNT)\}/g, (m, k) => encodeURIComponent(fill[k]));
+}
+
+function upiLink(upi, p) {
+  const q = new URLSearchParams({ pa: upi.upi_id, pn: upi.upi_name, am: Number(p.amount).toFixed(2), cu: 'INR', tn: p.id });
+  return 'upi://pay?' + q.toString().replace(/\+/g, '%20');
+}
+
+/* ---------------- which passes a team may add ---------------- */
+// held: pass ids the team already has (paid or under review). Returns why a pass cannot be added, or ''.
+function blockReason(passId, held, picked, pass) {
+  const has = id => held.includes(id);
+  if (pass && pass.sale_until && Date.now() >= new Date(pass.sale_until).getTime()) return `${pass.title} registration is closed`;
+  if (has(passId)) return 'your team already has this pass';
+  if (passId === 'tech' && has('tech-non-tech')) return 'already included in your Tech + Non-Tech Pass';
+  if (passId === 'non-tech' && has('tech-non-tech')) return 'already included in your Tech + Non-Tech Pass';
+  if (passId === 'tech' && (has('non-tech') || picked.includes('non-tech'))) return 'Tech and Non-Tech cannot be combined: choose the Tech + Non-Tech Pass';
+  if (passId === 'non-tech' && (has('tech') || picked.includes('tech'))) return 'Tech and Non-Tech cannot be combined: choose the Tech + Non-Tech Pass';
+  if (passId === 'tech-non-tech' && (picked.includes('tech') || picked.includes('non-tech'))) return 'already covers Tech and Non-Tech';
+  return '';
+}
+
+async function passCatalog(c) {
+  const run = c || db;
+  return (await run.query(
+    `select id, title, amount, sale_until, sort_order from pass_types where active order by sort_order, id`)).rows;
+}
+
+// For the team page: every pass with its price and whether it can be added now.
+async function passOptions(teamId) {
+  const held = await teams.teamPassIds(teamId);
+  const all = await passCatalog();
+  return all.map(p => ({
+    id: p.id, title: p.title, price: Number(p.amount), sale_until: p.sale_until,
+    held: held.includes(p.id),
+    blocked: blockReason(p.id, held, [], p) || null
+  }));
+}
+
+/* ---------------- creating a payment ---------------- */
+async function uniqueAmount(c, base) {
+  for (let i = 0; i < 40; i++) {
+    const paise = 1 + crypto.randomInt(99);
+    const amount = (Math.round(base * 100) + paise) / 100;
+    const used = await c.query(`select 1 from payments where amount = $1 and status in ${OPEN} limit 1`, [amount]);
+    if (!used.rows.length) return amount;
+  }
+  throw new HttpError(503, 'could not make a unique amount, please try again');
+}
+
+async function lockTeamForPay(c, teamId, user) {
+  await teams.assertOpen();
+  const t = await teams.lockAsCaptain(c, teamId, user);
+  const people = (await c.query(
+    `select email, paid from team_people where team_id = $1 and status = 'accepted'
+      order by (role = 'captain') desc, invited_at`, [teamId])).rows;
+  return { t, people };
+}
+
+// body: { passes: [ids] }  → a new payment for every member (the team buys these passes)
+//       { members: true }  → the team's passes for the members who have not paid yet
+async function createPayment(teamId, user, body) {
+  const upi = await upiSettings();
+  if (!upi.upi_id || !upi.pay_form_url) throw new HttpError(503, 'payments open soon: the organisers are still setting up the payment form');
+  return db.tx(async c => {
+    const { people } = await lockTeamForPay(c, teamId, user);
+    const held = await teams.teamPassIds(teamId, c);
+    const catalog = await passCatalog(c);
+    const priceOf = id => Number((catalog.find(p => p.id === id) || {}).amount || 0);
+
+    let kind, passIds, emails;
+    if (body && body.members) {
+      kind = 'members';
+      if (!held.length) throw new HttpError(409, 'your team has no passes yet: choose passes first');
+      emails = people.filter(p => !p.paid).map(p => p.email);
+      if (!emails.length) throw new HttpError(409, 'every member has already paid');
+      passIds = held;
+    } else {
+      kind = 'passes';
+      const want = [...new Set((Array.isArray(body && body.passes) ? body.passes : []).map(x => String(x).trim()))];
+      if (!want.length) throw new HttpError(400, 'passes: choose at least one pass');
+      for (const id of want) {
+        const pass = catalog.find(p => p.id === id);
+        if (!pass) throw new HttpError(400, `passes: unknown pass "${id}"`);
+        const why = blockReason(id, held, want.filter(x => x !== id), pass);
+        if (why) throw new HttpError(409, `${pass.title}: ${why}`);
+      }
+      const unpaid = people.filter(p => !p.paid);
+      if (held.length && unpaid.length) {
+        throw new HttpError(409, `${unpaid.map(p => p.email).join(', ')} joined after your passes were bought. Pay for them first (MEMBERS WHO HAVE NOT PAID), then add new passes`);
+      }
+      passIds = catalog.filter(p => want.includes(p.id)).map(p => p.id); // in pass order
+      emails = people.map(p => p.email);
+    }
+
+    // The same open, unpaid payment again (captain pressed Pay twice): give it back.
+    const same = await c.query(
+      `select id from payments where team_id = $1 and status = 'awaiting' and kind = $2
+          and pass_ids = $3::text[] and emails = $4::text[] order by created_at desc limit 1`, [teamId, kind, passIds, emails]);
+    if (same.rows.length) return same.rows[0].id;
+    // Any other unsent payment of this team is replaced by this one.
+    await c.query(`update payments set status = 'cancelled' where team_id = $1 and status = 'awaiting'`, [teamId]);
+
+    const perPerson = passIds.reduce((s, id) => s + priceOf(id), 0);
+    const base = perPerson * emails.length;
+    const amount = await uniqueAmount(c, base);
+    const id = ids.newPaymentId();
+    await c.query(
+      `insert into payments (id, team_id, kind, pass_ids, emails, per_person, base_amount, amount, created_by)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, [id, teamId, kind, passIds, emails, perPerson, base, amount, user.email]);
+    return id;
+  });
+}
+
+async function cancelPayment(teamId, user, paymentId) {
+  return db.tx(async c => {
+    await teams.lockAsCaptain(c, teamId, user);
+    const r = await c.query(
+      `update payments set status = 'cancelled' where id = $1 and team_id = $2 and status = 'awaiting'`, [paymentId, teamId]);
+    if (!r.rowCount) throw new HttpError(404, 'no unsent payment with this id');
+  });
+}
+
+/* ---------------- the payment form's response (from the sheet's script) ---------------- */
+// body: { source, payment_id, team_id, utr, screenshot_url, file_hash, form_email }
+// Returns { id, status } or throws (the sheet's "Site sync" column shows the error).
+async function formSubmission(body) {
+  const b = body || {};
+  const clean = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
+  const source = clean(b.source, 40);
+  if (!/^[A-Za-z0-9_ -]{1,30}#\d{1,6}$/.test(source)) throw new HttpError(400, 'source: expected like PAYMENTS#12');
+  const pid = clean(b.payment_id, 20).toUpperCase();
+  if (!ids.PAYMENT_ID_RE.test(pid)) throw new HttpError(400, 'payment_id: missing or wrong (open the form from the team page)');
+  const utr = clean(b.utr, 40).replace(/\s/g, '');
+  const shotUrl = /^https:\/\//.test(clean(b.screenshot_url, 500)) ? clean(b.screenshot_url, 500) : null;
+  const fileHash = /^[a-f0-9]{64}$/.test(String(b.file_hash || '')) ? b.file_hash : null;
+  const formEmail = clean(b.form_email, 254).toLowerCase() || null;
+
+  return db.tx(async c => {
+    const p = (await c.query('select * from payments where id = $1 for update', [pid])).rows[0];
+    if (!p) throw new HttpError(404, `payment ${pid} not found (open the form from the team page)`);
+    const fail = async msg => {
+      await c.query('update payments set form_error = $2 where id = $1', [pid, msg]);
+      return { id: pid, status: p.status, error: msg };
+    };
+    if (p.status === 'cancelled') return fail('this payment was cancelled on the team page. Make a new payment there and fill the form again');
+    if (['approved', 'rejected'].includes(p.status)) {
+      if (p.source === source) await c.query('update payments set edited_after = now() where id = $1', [pid]);
+      return { id: pid, status: p.status, error: 'already ' + p.status + ': the edit was not used' };
+    }
+    if (!/^\d{12}$/.test(utr)) return fail('the UTR must be the 12-digit UPI reference number');
+    const used = await c.query(
+      `select id from payments where upper(utr) = $1 and id <> $2 and status in ('review', 'approved') limit 1`, [utr, pid]);
+    if (used.rows.length) return fail(`this UTR was already used for payment ${used.rows[0].id}`);
+
+    if (p.status === 'review') {
+      if (p.source && p.source !== source) return fail(`this payment was already sent in ${p.source}`);
+      // an edited response while under review: take the new UTR and screenshot
+      await c.query(
+        `update payments set utr = $2, screenshot_url = coalesce($3, screenshot_url), file_hash = coalesce($4, file_hash),
+                form_email = coalesce($5, form_email), form_error = null where id = $1`, [pid, utr, shotUrl, fileHash, formEmail]);
+      await c.query('update orders set txnid = $2 where payment_id = $1', [pid, utr]);
+      return { id: pid, status: 'review' };
+    }
+
+    // awaiting → under review. The team must still be the one this payment was made for.
+    const teamId = p.team_id;
+    await c.query('select id from teams where id = $1 for update', [teamId]);
+    const people = (await c.query(
+      `select email from team_people where team_id = $1 and status = 'accepted'`, [teamId])).rows.map(x => x.email);
+    if (p.emails.some(e => !people.includes(e))) return fail('the team changed after this payment was made. Make a new payment on the team page');
+    if (p.kind === 'passes') {
+      const held = await teams.teamPassIds(teamId, c);
+      if (p.pass_ids.some(id => held.includes(id))) return fail('the team already has one of these passes. Make a new payment on the team page');
+      if (people.some(e => !p.emails.includes(e))) return fail('someone joined the team after this payment was made. Make a new payment on the team page');
+    }
+    await c.query(
+      `update payments set status = 'review', utr = $2, screenshot_url = $3, file_hash = $4, source = $5, form_email = $6,
+              form_error = null, submitted_at = now()
+        where id = $1`, [pid, utr, shotUrl, fileHash, source, formEmail]);
+    if (p.kind === 'passes') {
+      const catalog = await passCatalog(c);
+      for (const passId of p.pass_ids) {
+        const price = Number(catalog.find(x => x.id === passId).amount);
+        await c.query(
+          `insert into orders (id, user_id, email, pass_id, amount, status, txnid, payment_mode, team_id, payment_id)
+           values ($1, null, $2, $3, $4, 'review', $5, 'UPI · payment form', $6, $7)`,
+          [ids.newOrderId(), p.created_by, passId, price * p.emails.length, utr, teamId, pid]);
+      }
+    }
+    await c.query(`update team_people set paid = true where team_id = $1 and email = any($2) and status = 'accepted'`, [teamId, p.emails]);
+    return { id: pid, status: 'review' };
+  });
+}
+
+// For the sheet's PAYMENTS tab: every decision, by its row.
+async function formDecisions() {
+  const { rows } = await db.query(
+    `select source, status, team_id, decided_by, decided_at, reason from payments
+      where source is not null and status in ('approved', 'rejected') order by decided_at`);
+  return rows;
+}
+
+/* ---------------- the team's view of its payments ---------------- */
+async function teamPayments(teamId) {
+  const upi = await upiSettings();
+  const { rows } = await db.query(
+    `select p.id, p.kind, p.pass_ids, p.emails, p.per_person::text, p.base_amount::text, p.amount::text, p.status, p.utr,
+            p.created_at, p.submitted_at, p.decided_at, p.reason, p.form_error,
+            (select string_agg(pt.title, ' + ' order by pt.sort_order) from pass_types pt where pt.id = any(p.pass_ids)) as passes
+       from payments p where p.team_id = $1 and p.status <> 'cancelled' order by p.created_at desc`, [teamId]);
+  const QRCode = require('qrcode');
+  for (const p of rows) {
+    if (p.status === 'awaiting' && upi.upi_id) {
+      p.upi_link = upiLink(upi, p);
+      p.upi_qr = await QRCode.toDataURL(p.upi_link, { errorCorrectionLevel: 'M', margin: 2, width: 320 });
+      p.form_link = formLink(upi, p, teamId, p.passes + (p.kind === 'members' ? ' (new members)' : ''));
+    }
+  }
+  return { upi_id: upi.upi_id || null, upi_name: upi.upi_name, form_ready: !!upi.pay_form_url, payments: rows };
+}
+
+/* ---------------- admin: the 7 January check ---------------- */
+async function adminList(status) {
+  const where = ['review', 'approved', 'rejected', 'awaiting'].includes(status) ? 'and p.status = $1' : `and p.status <> 'cancelled'`;
+  const { rows } = await db.query(
+    `select p.id, p.team_id, t.name as team_name, p.kind, p.pass_ids, p.emails, p.per_person::text, p.amount::text,
+            p.status, p.utr, p.created_by, p.created_at, p.submitted_at, p.decided_by, p.decided_at, p.reason,
+            p.screenshot_url, p.source, p.form_email, p.form_error, p.edited_after,
+            (p.screenshot is not null) as has_screenshot,
+            (select string_agg(pt.title, ' + ' order by pt.sort_order) from pass_types pt where pt.id = any(p.pass_ids)) as passes,
+            exists (select 1 from payments x where x.id <> p.id and x.utr is not null and upper(x.utr) = upper(p.utr)
+                     and x.status in ('review', 'approved')) as dup_utr,
+            exists (select 1 from payments x where x.id <> p.id and x.status in ('review', 'approved', 'rejected')
+                     and ((p.screenshot_hash is not null and x.screenshot_hash = p.screenshot_hash)
+                       or (p.file_hash is not null and x.file_hash = p.file_hash))) as dup_shot,
+            exists (select 1 from registrations r where p.utr is not null and upper(r.utr) = upper(p.utr)
+                     and r.status <> 'rejected') as dup_form_utr,
+            (select json_build_object('name', coalesce(tp.full_name, pa.full_name), 'phone', coalesce(tp.phone, pa.phone), 'email', tp.email)
+               from team_people tp left join participants pa on pa.user_id = tp.user_id
+              where tp.team_id = p.team_id and tp.role = 'captain' limit 1) as captain
+       from payments p join teams t on t.id = p.team_id
+      where true ${where}
+      order by (p.status = 'review') desc, p.submitted_at nulls last, p.created_at
+      limit 1000`, where.includes('$1') ? [status] : []);
+  const counts = (await db.query(`select status, count(*)::int as n from payments where status <> 'cancelled' group by status`)).rows
+    .reduce((o, x) => ({ ...o, [x.status]: x.n }), { awaiting: 0, review: 0, approved: 0, rejected: 0 });
+  return { counts, payments: rows, upi: await upiSettings() };
+}
+
+async function screenshot(id) {
+  const { rows } = await db.query('select screenshot, screenshot_type from payments where id = $1', [id]);
+  if (!rows[0] || !rows[0].screenshot) throw new HttpError(404, 'no screenshot');
+  return { buf: rows[0].screenshot, type: rows[0].screenshot_type || 'image/jpeg' };
+}
+
+async function approve(actor, id) {
+  return db.tx(async c => {
+    const p = (await c.query('select * from payments where id = $1 for update', [id])).rows[0];
+    if (!p) throw new HttpError(404, 'payment not found');
+    if (p.status !== 'review') throw new HttpError(409, `this payment is ${p.status}, not under review`);
+    await c.query(`update payments set status = 'approved', decided_by = $2, decided_at = now(), reason = null where id = $1`, [id, actor]);
+    await c.query(`update orders set status = 'paid', paid_at = now() where payment_id = $1 and status = 'review'`, [id]);
+    await c.query(`insert into audit_log (actor, action, details) values ($1, 'payment approved', $2)`, [actor, JSON.stringify({ id, team_id: p.team_id })]);
+    return { id, status: 'approved' };
+  });
+}
+
+// What a rejected (or reopened) payment takes away: its passes, the members it alone covered,
+// and every event entry that no longer fits.
+async function settleTeam(c, teamId) {
+  // members still covered by a payment under review or approved (or from an approved Google Form)
+  await c.query(
+    `update team_people tp set paid = false
+      where tp.team_id = $1 and tp.status = 'accepted' and tp.paid
+        and not exists (select 1 from payments p where p.team_id = tp.team_id and tp.email = any(p.emails)
+                         and p.status in ('review', 'approved'))
+        and not exists (select 1 from registrations r where r.team_id = tp.team_id and r.status = 'approved'
+                         and r.people @> jsonb_build_array(jsonb_build_object('email', tp.email)))`, [teamId]);
+  const events = await teams.teamEventIds(teamId, c);
+  const removed = [];
+  const gone = await c.query(
+    `delete from entries e where e.team_id = $1 and not (e.event_id = any($2::text[]))
+        and not exists (select 1 from entry_rounds er where er.entry_id = e.id and er.checked_in_at is not null)
+      returning e.event_id`, [teamId, [...events]]);
+  removed.push(...gone.rows.map(r => r.event_id));
+  await c.query(
+    `delete from entry_members em using team_people tp
+      where em.team_id = $1 and tp.team_id = em.team_id and tp.email = em.email and not tp.paid
+        and not exists (select 1 from entry_rounds er where er.entry_id = em.entry_id and er.checked_in_at is not null)`, [teamId]);
+  // entries that became smaller than their event allows
+  const small = await c.query(
+    `delete from entries e using events ev
+      where e.team_id = $1 and ev.id = e.event_id
+        and (select count(*) from entry_members m where m.entry_id = e.id) < ev.min_size
+        and not exists (select 1 from entry_rounds er where er.entry_id = e.id and er.checked_in_at is not null)
+      returning e.event_id`, [teamId]);
+  removed.push(...small.rows.map(r => r.event_id));
+  return [...new Set(removed)];
+}
+
+async function reject(actor, id, reason) {
+  const why = String(reason || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!why) throw new HttpError(400, 'reason: say why, the team sees it');
+  return db.tx(async c => {
+    const p = (await c.query('select * from payments where id = $1 for update', [id])).rows[0];
+    if (!p) throw new HttpError(404, 'payment not found');
+    if (!['review', 'approved'].includes(p.status)) throw new HttpError(409, `this payment is ${p.status}`);
+    await c.query('select id from teams where id = $1 for update', [p.team_id]);
+    await c.query(`update payments set status = 'rejected', decided_by = $2, decided_at = now(), reason = $3 where id = $1`, [id, actor, why]);
+    await c.query(`update orders set status = 'failed' where payment_id = $1`, [id]);
+    const removed = await settleTeam(c, p.team_id);
+    await c.query(`insert into audit_log (actor, action, details) values ($1, 'payment rejected', $2)`,
+      [actor, JSON.stringify({ id, team_id: p.team_id, reason: why, entries_removed_from: removed })]);
+    return { id, status: 'rejected', entries_removed_from: removed };
+  });
+}
+
+// A rejection made by mistake goes back to under review (its passes count again; removed entries stay removed).
+async function reopen(actor, id) {
+  return db.tx(async c => {
+    const p = (await c.query('select * from payments where id = $1 for update', [id])).rows[0];
+    if (!p || p.status !== 'rejected') throw new HttpError(409, 'only a rejected payment can be reopened');
+    if (p.kind === 'passes') {
+      const held = await teams.teamPassIds(p.team_id, c);
+      if (p.pass_ids.some(x => held.includes(x))) throw new HttpError(409, 'the team has bought one of these passes again since; leave this one rejected');
+    }
+    await c.query(`update payments set status = 'review', decided_by = null, decided_at = null, reason = null where id = $1`, [id]);
+    await c.query(`update orders set status = 'review' where payment_id = $1`, [id]);
+    await c.query(`update team_people set paid = true where team_id = $1 and email = any($2) and status = 'accepted'`, [p.team_id, p.emails]);
+    await c.query(`insert into audit_log (actor, action, details) values ($1, 'payment reopened', $2)`, [actor, JSON.stringify({ id })]);
+    return { id, status: 'review' };
+  });
+}
+
+/* ---------------- bank statement: tick the payments it proves ---------------- */
+// Reads any CSV/text export: every line with a 12-digit number and an amount.
+function parseStatement(text) {
+  const lines = String(text || '').split(/\r?\n/).slice(0, 20000);
+  const out = [];
+  for (const line of lines) {
+    const utrs = line.match(/(?<![\d])\d{12}(?![\d])/g);
+    if (!utrs) continue;
+    const amounts = (line.replace(/(?<![\d])\d{12}(?![\d])/g, ' ').match(/(?<![\d.])\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})|(?<![\d.])\d+\.\d{1,2}/g) || [])
+      .map(a => Number(a.replace(/,/g, ''))).filter(n => n > 0 && n < 1e6);
+    out.push({ utrs, amounts });
+  }
+  return out;
+}
+
+async function matchStatement(text) {
+  const rows = parseStatement(text);
+  const pending = (await db.query(
+    `select id, utr, amount::text from payments where status = 'review'`)).rows;
+  const matches = [], utrOnly = [];
+  for (const p of pending) {
+    const hit = rows.find(r => r.utrs.includes(p.utr));
+    if (!hit) continue;
+    if (hit.amounts.some(a => Math.abs(a - Number(p.amount)) < 0.005)) matches.push(p.id);
+    else utrOnly.push({ id: p.id, amounts_seen: hit.amounts });
+  }
+  return { lines_read: rows.length, matched: matches, utr_found_amount_differs: utrOnly };
+}
+
+module.exports = {
+  upiSettings, saveUpiSettings, passOptions, blockReason, createPayment, cancelPayment, formSubmission, formDecisions,
+  teamPayments, adminList, screenshot, approve, reject, reopen, matchStatement, parseStatement
+};

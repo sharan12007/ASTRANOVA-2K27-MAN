@@ -212,10 +212,10 @@ async function approve(actor, id) {
       const cur = have.get(p.email);
       const role = cur ? cur.role : (created && p.role === 'captain' ? 'captain' : 'member');
       await c.query(
-        `insert into team_people (team_id, email, role, status, responded_at, full_name, phone, college, reg_no)
-         values ($1, $2, $3, 'accepted', now(), $4, $5, $6, $7)
+        `insert into team_people (team_id, email, role, status, responded_at, full_name, phone, college, reg_no, paid)
+         values ($1, $2, $3, 'accepted', now(), $4, $5, $6, $7, true)
          on conflict (team_id, email) do update set
-           status = 'accepted', responded_at = coalesce(team_people.responded_at, now()),
+           status = 'accepted', responded_at = coalesce(team_people.responded_at, now()), paid = true,
            full_name = excluded.full_name, phone = excluded.phone, college = excluded.college, reg_no = excluded.reg_no`,
         [teamId, p.email, role, p.name || null, p.phone || null, p.college || null, p.reg_no || null]);
     }

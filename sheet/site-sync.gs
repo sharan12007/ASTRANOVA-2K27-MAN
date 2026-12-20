@@ -22,8 +22,10 @@
  *   - every 10 minutes pullDecisions writes the decision back here:
  *     Payment status (Verified / Rejected), Verified by, Verified on, Site sync (site team id);
  *   - right after that, syncEventTabs rewrites one tab per event ("EV · PAPER PRESENTATION" …)
- *     with every payment-verified team: an approved Tech Pass puts the team in every tech
- *     event, the same for Non-Tech and Flagship (Hackathon is left out for now).
+ *     with every team that REGISTERED for that event on the website (one row per entry,
+ *     with the player count and whether its payment is under review or approved).
+ *     Hackathon is left out (it has its own sheet).
+ *   - the payment form (payment_form.gs, tab PAYMENTS) is sent to the site by onResponse too.
  *     These tabs are rewritten each time: do not type in them. The four form tabs stay as they are.
  *  The website is where payments are approved. Do not change Payment status by hand any more.
  * ==================================================================
@@ -71,8 +73,10 @@ function setupSiteSync() {
 
 // Form-submit trigger (new and edited responses).
 function onResponse(e) {
-  handleFormSubmit(e); // Team ID, Payment status = Pending, duplicate checks (forms script)
   const sh = e.range.getSheet();
+  // the one payment form (payment_form.gs): straight to the site, no Team ID step
+  if (typeof PAY_TAB !== 'undefined' && sh.getName() === PAY_TAB) return sendPaymentRow_(sh, e.range.getRow());
+  handleFormSubmit(e); // Team ID, Payment status = Pending, duplicate checks (forms script)
   if (SITE_PASS[sh.getName()]) sendRow_(sh, e.range.getRow());
 }
 
@@ -180,16 +184,17 @@ function pullDecisions() {
     set('Payment status', want);
     set('Verified by', d.decided_by || '');
     set('Verified on', d.decided_at ? new Date(d.decided_at) : '');
-    set(SITE_COL, d.status === 'approved' ? 'APPROVED · site team ' + d.team_id : 'REJECTED · ' + (d.reason || ''));
+    set(SITE_COL, (d.status === 'approved' ? 'APPROVED · site team ' + d.team_id : 'REJECTED · ' + (d.reason || ''))
+      + ' · ' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd-MMM HH:mm'));
   });
   syncEventTabs();
 }
 
-/* ---------------- per-event tabs (payment-verified teams) ---------------- */
+/* ---------------- per-event tabs (teams that registered for the event) ---------------- */
 
 const EV_PREFIX = 'EV · ';
-const EV_HEAD = ['#', 'Team ID', 'Team name', 'Captain', 'Mobile', 'Email', 'Pass',
-                 'Verified by', 'Verified on', 'Site team ID'];
+const EV_HEAD = ['#', 'Team ID', 'Team name', 'Players', 'Player names', 'Captain', 'Mobile', 'Email', 'Pass',
+                 'Payment', 'Verified by', 'Verified on', 'Site team ID'];
 // Text the sheet would read as a formula or a number (=…, +91…) is kept as text.
 const asText_ = function (v) { const s = String(v == null ? '' : v); return /^[=+\-@]/.test(s) ? "'" + s : s; };
 
@@ -210,19 +215,19 @@ function syncEventTabs() {
     wanted[name] = true;
     const sh = ss.getSheetByName(name) || ss.insertSheet(name, ss.getSheets().length);
     const rows = (l.teams || []).map(function (t, i) {
-      return [i + 1, t.form_team_id || '', t.team_name, t.bought_by, t.phone, t.email, t.pass_title,
-              t.verified_by, t.verified_at ? new Date(t.verified_at) : '', t.team_id]
+      return [i + 1, t.form_team_id || '', t.team_name, t.players || '', t.player_names || '', t.bought_by, t.phone, t.email,
+              t.pass_title, t.status || '', t.verified_by, t.verified_at ? new Date(t.verified_at) : '', t.team_id]
         .map(function (v) { return typeof v === 'string' ? asText_(v) : v; });
     });
     sh.clear();
     sh.getRange(1, 1, 1, EV_HEAD.length).setValues([EV_HEAD]).setFontWeight('bold').setBackground('#d9ead3');
     if (rows.length) {
-      sh.getRange(2, 5, rows.length, 1).setNumberFormat('@'); // mobile numbers stay as typed
+      sh.getRange(2, 7, rows.length, 1).setNumberFormat('@'); // mobile numbers stay as typed
       sh.getRange(2, 1, rows.length, EV_HEAD.length).setValues(rows);
-      sh.getRange(2, 9, rows.length, 1).setNumberFormat('dd-MMM-yyyy HH:mm');
+      sh.getRange(2, 12, rows.length, 1).setNumberFormat('dd-MMM-yyyy HH:mm');
     }
     sh.setFrozenRows(1);
-    sh.getRange(1, 1).setNote(l.title + ' · ' + rows.length + ' verified team(s) · ' + (l.pass_titles || []).join(' + ')
+    sh.getRange(1, 1).setNote(l.title + ' · ' + rows.length + ' registered entr' + (rows.length === 1 ? 'y' : 'ies') + ' · ' + (l.pass_titles || []).join(' + ')
       + '\nUpdated from the website ' + stamp + '. Rewritten every 10 minutes: do not type here.');
     sh.setTabColor('#0b8043');
   });

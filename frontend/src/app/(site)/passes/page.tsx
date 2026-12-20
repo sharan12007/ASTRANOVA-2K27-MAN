@@ -4,22 +4,21 @@ import { SimpleHeader } from '@/components/shared/SimpleHeader';
 import { PassHighlight } from '@/components/passes/PassHighlight';
 import { MyStatus } from '@/components/passes/MyStatus';
 import { MyTickets } from '@/components/passes/MyTickets';
-import { FilledForm } from '@/components/passes/FilledForm';
-import { PASSES, PASS_RULES, formUrl } from '@/content/passes';
+import { PASSES, PASS_RULES } from '@/content/passes';
 import '@/styles/passes.css';
 
 export const metadata = pageMetadata({
   title: 'Passes · Astranova 2K27',
   description:
-    'Astranova 2K27 passes: Tech, Non-Tech, Tech + Non-Tech, Workshop, Hackathon and Flagship. Prices per person. Pick a pass, pay by UPI and register your team with the Google Form.',
+    'Astranova 2K27 passes: Tech, Non-Tech, Tech + Non-Tech, Workshop, Hackathon and Flagship. Prices per person. Make your team, choose passes, pay by UPI and register for your events.',
   path: '/passes',
 });
 
 const STEPS: [string, string][] = [
-  ['PICK A PASS', 'Each pass covers its own events.'],
-  ['PAY BY UPI', 'Pay the price per person for everyone on the team (captain included). Note the transaction ID (UTR) and take a screenshot.'],
-  ['FILL THE FORM', 'The captain adds the team, who plays each event, and the payment details.'],
-  ['GET YOUR TEAM QR', 'An admin checks the payment and approves it. Sign in with the same email: your team QR is ready.'],
+  ['MAKE YOUR TEAM', 'Sign in. The captain makes the team and sends requests; friends accept them in their INBOX. 1 to 4 people.'],
+  ['CHOOSE PASSES & PAY', 'The captain ticks one or more passes. Everyone gets the same passes: price per person × members. Pay by UPI.'],
+  ['FILL THE PAYMENT FORM', 'It opens already filled in. Add the UTR and screenshot. Your events open at once, while the payment is under review.'],
+  ['REGISTER FOR EVENTS', 'Press REGISTER on each event and pick who plays. Payments are checked on 7 January; then your team QR appears.'],
 ];
 
 const vars = (i: number) => ({ '--i': i }) as CSSProperties;
@@ -39,8 +38,8 @@ export default function PassesPage() {
           Choose your <em>pass</em>
         </h1>
         <p className="lead">
-          One registration per team: the captain and up to 3 members. Pick the pass for the events you want, pay by UPI and
-          fill in its form.
+          Make your team here, then the captain chooses passes for everyone, pays once by UPI and registers for each event.
+          Hackathon registration closes on 2 January, 6 PM.
         </p>
 
         <MyTickets />
@@ -74,10 +73,9 @@ export default function PassesPage() {
                   {p.price}
                   <small>/ {PASS_RULES.per}</small>
                 </div>
-                <a className="pbtn mint wide" href={formUrl(p)} target="_blank" rel="noopener noreferrer">
-                  ▶ REGISTER · {p.title}
+                <a className="pbtn mint wide" href="#inbox">
+                  ▶ GET IT ON YOUR TEAM PAGE
                 </a>
-                <FilledForm passId={p.id} />
               </div>
               <div className="t-stub" aria-hidden="true">
                 <span>AN27 · {p.code}</span>
@@ -88,19 +86,14 @@ export default function PassesPage() {
         </div>
 
         <div className="box notes">
-          <b>BEFORE YOU FILL THE FORM</b>
+          <b>GOOD TO KNOW</b>
           <ul>
-            <li>Pay first: the form asks for the UPI transaction ID (UTR) and a screenshot of the payment.</li>
-            <li>The form asks you to sign in with Google, so the screenshot can be uploaded.</li>
-            <li>
-              One form per team, filled by the captain. For every member: name, college, phone number, email and college
-              register number.
-            </li>
-            <li>Buying a second pass? Enter the Team ID you got for the first one, so both passes join the same team and QR.</li>
-            <li>
-              Use the same Gmail addresses on the form that you will sign in with here: that is how you find your team and
-              QR.
-            </li>
+            <li>Every member of a team holds the same passes. The captain pays for everyone: pass prices × members.</li>
+            <li>Tech and Non-Tech cannot be combined: choose the Tech + Non-Tech Pass. Upgrading later costs the full ₹349 per person.</li>
+            <li>You can buy more passes later from the team page. Their events open as soon as you send the payment form.</li>
+            <li>Someone who joins after you paid pays for all of the team&apos;s passes before they can play.</li>
+            <li>Each event has its own team size. Register a team of 4 as two pairs for a 2-player event; the team page tells you when more members are needed.</li>
+            <li>Pay the exact amount shown (paise included). Reused or edited screenshots disqualify the team.</li>
             <li>
               Questions? <a href="/contact">Contact us</a>.
             </li>

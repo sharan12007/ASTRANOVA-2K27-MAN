@@ -59,8 +59,41 @@
       <div class="stats" id="evStats"></div>
     </div>
 
+    <div class="box" id="spBox">
+      <p class="kicker">// PAYMENTS · TEAM PAGE + PAYMENT FORM (CHECK ON 7 JANUARY)</p>
+      <p class="hint">Teams choose passes on their team page, pay by UPI (a unique amount with paise and the payment id as the note)
+        and fill the one payment form. Their events open while the payment is UNDER REVIEW. Check each one in the bank app:
+        search the UTR or the exact amount, then APPROVE (the team QR appears) or REJECT with a reason (those passes and
+        the event entries that needed them are removed; the team sees the reason and can pay again).
+        Red tags are hints, not proof. Only the bank app is proof.</p>
+      <details class="no-print" id="spSettings" style="margin:0 0 14px"><summary class="hint" style="cursor:pointer">SETTINGS · UPI ID AND PAYMENT FORM LINK</summary>
+        <form id="upiForm" novalidate style="margin-top:10px">
+          <label>UPI ID TEAMS PAY TO <input id="upiId" placeholder="name@okaxis"></label>
+          <label style="margin-top:10px">NAME SHOWN IN THE UPI APP <input id="upiName" placeholder="ASTRANOVA 2K27"></label>
+          <label style="margin-top:10px">PAYMENT FORM PRE-FILLED LINK (from createPaymentForm() in the sheet's script; contains {PAYMENT})
+            <input id="payFormUrl" placeholder="https://docs.google.com/forms/d/e/…/viewform?usp=pp_url&entry…={PAYMENT}…"></label>
+          <div class="row" style="margin-top:10px"><button class="pbtn mint" type="submit">SAVE</button></div>
+        </form>
+      </details>
+      <div class="row" id="spTabs" style="margin:0 0 14px">
+        <button class="pbtn mint" type="button" data-st="review">REVIEW <span id="spReview"></span></button>
+        <button class="pbtn" type="button" data-st="approved">APPROVED <span id="spApproved"></span></button>
+        <button class="pbtn" type="button" data-st="rejected">REJECTED <span id="spRejected"></span></button>
+        <button class="pbtn" type="button" data-st="awaiting">NOT SENT <span id="spAwaiting"></span></button>
+        <button class="pbtn" type="button" data-st="all">ALL</button>
+      </div>
+      <details class="no-print" style="margin:0 0 14px"><summary class="hint" style="cursor:pointer">BANK STATEMENT · TICK THE PAYMENTS IT PROVES (OPTIONAL)</summary>
+        <p class="hint">Download the statement from net banking as CSV or text and choose it here. Payments under review whose
+          UTR and exact amount appear in it get a ✓ IN STATEMENT tag. Nothing is approved by itself: approve them below.</p>
+        <div class="row"><input type="file" id="stFile" accept=".csv,.txt,text/csv,text/plain"><button class="pbtn" type="button" id="stGo">CHECK STATEMENT</button></div>
+      </details>
+      <input id="spSearch" type="search" placeholder="Search team, payment id, UTR, amount, captain or phone" style="width:100%;margin:0 0 14px">
+      <p class="msg" id="spMsg" role="status" hidden></p>
+      <div class="rows" id="spList"><p class="hint">LOADING…</p></div>
+    </div>
+
     <div class="box" id="payBox">
-      <p class="kicker">// PAYMENTS · GOOGLE FORMS</p>
+      <p class="kicker">// OLDER REGISTRATIONS · ONE GOOGLE FORM PER PASS</p>
       <p class="hint">Every form response lands here. Check the UTR and the screenshot (and the sheet if needed), then
         APPROVE: the team, its QR and the pass's events are made at that moment, and every member sees the ticket
         when they sign in on this site with the Gmail from the form. Until then the team has no QR.</p>
@@ -76,10 +109,10 @@
     </div>
 
     <div class="box" id="etBox">
-      <p class="kicker">// TEAMS PER EVENT · PAYMENT VERIFIED</p>
-      <p class="hint">Only teams whose payment an admin has APPROVED. A pass puts the team in every event of that pass:
-        an approved Tech Pass lists the team under all tech events, and the same for Non-Tech and Flagship.
-        The Google Sheet gets the same lists, one tab per event, every 10 minutes. Hackathon is not here yet.</p>
+      <p class="kicker">// TEAMS PER EVENT · REGISTERED</p>
+      <p class="hint">Every team whose captain pressed REGISTER for the event (one row per entry: a team of 4 can enter as
+        two pairs). PAYMENT says whether the pass is still under review or approved; treat UNDER REVIEW as provisional
+        until 7 January. The Google Sheet gets the same lists, one tab per event, every 10 minutes. Hackathon is not here.</p>
       <div class="row" style="margin:0 0 12px">
         <select id="etEvent" style="flex:1 1 260px" aria-label="Event"></select>
         <input id="etSearch" type="search" placeholder="Search team name, Team ID, captain or mobile" style="flex:2 1 260px">
@@ -87,7 +120,7 @@
       </div>
       <p class="hint" id="etInfo"></p>
       <div class="scroll"><table class="list">
-        <thead><tr><th>#</th><th>TEAM</th><th>CAPTAIN</th><th>MOBILE</th><th>EMAIL</th><th>PASS</th><th>VERIFIED</th></tr></thead>
+        <thead><tr><th>#</th><th>TEAM</th><th>PLAYERS</th><th>CAPTAIN</th><th>MOBILE</th><th>EMAIL</th><th>PASS</th><th>PAYMENT</th></tr></thead>
         <tbody id="etRows"><tr><td colspan="7" class="hint">LOADING…</td></tr></tbody>
       </table></div>
     </div>
@@ -198,8 +231,111 @@
     $('csvEvent').innerHTML = EVENTS.map(e => `<option value="${esc(e.id)}">${esc(e.title)}</option>`).join('');
     renderOverview(ov.data);
     show('vMain');
-    await Promise.all([loadPay(), loadEventTeams(), loadStaff(), loadTeams(), loadHack()]);
+    await Promise.all([loadSp(), loadPay(), loadEventTeams(), loadStaff(), loadTeams(), loadHack()]);
   }
+
+  /* ---------------- Payments from the team page + payment form (checked by hand on 7 January) ---------------- */
+  let spStatus = 'review', SP = [], spProved = new Set(), spUtrOnly = new Map();
+  const SP_TAG = { awaiting: '<span class="tag">NOT SENT YET</span>', review: '<span class="tag wait">⏳ UNDER REVIEW</span>', approved: '<span class="tag ok">✓ APPROVED</span>', rejected: '<span class="tag bad">✕ REJECTED</span>' };
+
+  function spCard(p) {
+    const cap = p.captain || {};
+    const acts = p.status === 'review'
+      ? `<div class="row no-print">
+           <button class="pbtn mint" type="button" data-sp-approve="${esc(p.id)}">✓ APPROVE ${esc(rupees(p.amount))}</button>
+           <input data-sp-reason="${esc(p.id)}" placeholder="Reason for rejecting (the team sees it)" style="flex:2 1 240px">
+           <button class="pbtn ghost" type="button" data-sp-reject="${esc(p.id)}">✕ REJECT</button>
+         </div>`
+      : p.status === 'approved' ? `<div class="row no-print"><input data-sp-reason="${esc(p.id)}" placeholder="Reason, if this approval was a mistake" style="flex:2 1 240px"><button class="small-btn danger" type="button" data-sp-reject="${esc(p.id)}">REJECT AFTER ALL</button></div>`
+      : p.status === 'rejected' ? `<div class="row"><button class="small-btn" type="button" data-sp-reopen="${esc(p.id)}">REOPEN (back to under review)</button></div>` : '';
+    return `<div class="box" style="box-shadow:none;margin:0">
+      <p style="margin:0 0 8px">${SP_TAG[p.status] || ''} <span class="tag">${esc(p.id)}</span>
+        ${spProved.has(p.id) ? '<span class="tag ok">✓ IN STATEMENT (UTR + AMOUNT)</span>' : ''}
+        ${spUtrOnly.has(p.id) ? '<span class="tag bad">⚠ UTR IN STATEMENT, AMOUNT DIFFERS: ' + esc(spUtrOnly.get(p.id).join(', ')) + '</span>' : ''}
+        ${p.dup_utr ? '<span class="tag bad">⚠ UTR USED IN ANOTHER PAYMENT</span>' : ''}
+        ${p.dup_form_utr ? '<span class="tag bad">⚠ UTR USED IN AN OLDER FORM</span>' : ''}
+        ${p.dup_shot ? '<span class="tag bad">⚠ SAME SCREENSHOT AS ANOTHER PAYMENT</span>' : ''}
+        ${p.edited_after ? '<span class="tag bad">⚠ FORM EDITED AFTER THE DECISION</span>' : ''}</p>
+      <h3 style="margin:6px 0">${esc(rupees(p.amount))} · ${esc(p.team_name)}</h3>
+      <p style="margin:0 0 8px"><b>${esc(p.kind === 'members' ? 'NEW MEMBERS · ' : '')}${esc(p.passes || '')}</b> · ${esc(rupees(p.per_person))} × ${p.emails.length} ${p.emails.length === 1 ? 'person' : 'people'}</p>
+      <p style="margin:0 0 8px"><b>UTR:</b> ${esc(p.utr || '—')} ${p.screenshot_url ? ' · ' + link(p.screenshot_url, 'OPEN SCREENSHOT ↗') : p.status === 'awaiting' ? '' : ' · <span class="tag bad">NO SCREENSHOT</span>'}</p>
+      <p class="hint" style="margin:0 0 8px">CAPTAIN ${esc(cap.name || p.created_by)}${cap.phone ? ' · <a href="tel:' + esc(cap.phone) + '">' + esc(cap.phone) + '</a>' : ''} · ${esc(cap.email || '')}
+        · TEAM ${esc(p.team_id)} · MADE ${esc(dateTime(p.created_at))}${p.submitted_at ? ' · FORM ' + esc(dateTime(p.submitted_at)) + ' (' + esc(p.source || '') + ', ' + esc(p.form_email || '—') + ')' : ''}</p>
+      <details class="no-print"><summary class="hint" style="cursor:pointer">MEMBERS THIS PAYMENT COVERS</summary><ul class="hint">${p.emails.map(e => '<li>' + esc(e) + '</li>').join('')}</ul></details>
+      ${p.form_error ? `<p class="hint">⚠ LAST FORM PROBLEM: ${esc(p.form_error)}</p>` : ''}
+      ${p.status === 'rejected' && p.reason ? `<p class="hint">REASON: ${esc(p.reason)}</p>` : ''}
+      ${p.decided_by ? `<p class="hint">${esc(p.status.toUpperCase())} BY ${esc(p.decided_by)} · ${esc(dateTime(p.decided_at))}</p>` : ''}
+      ${acts}
+    </div>`;
+  }
+
+  function renderSp() {
+    const q = $('spSearch').value.trim().toLowerCase();
+    const list = !q ? SP : SP.filter(p => [p.id, p.team_name, p.team_id, p.utr, p.amount, p.created_by, p.form_email, (p.captain || {}).name, (p.captain || {}).phone]
+      .concat(p.emails).some(v => String(v || '').toLowerCase().includes(q)));
+    $('spList').innerHTML = list.length ? list.map(spCard).join('') : '<p class="hint">NOTHING HERE.</p>';
+  }
+
+  async function loadSp() {
+    const r = await Api.call('/api/admin/payments?status=' + spStatus);
+    if (!r.ok) { $('spList').innerHTML = `<p class="msg err">${esc(upper(r.data.error))}</p>`; return; }
+    SP = r.data.payments;
+    const c = r.data.counts;
+    $('spReview').textContent = '· ' + c.review; $('spApproved').textContent = '· ' + c.approved;
+    $('spRejected').textContent = '· ' + c.rejected; $('spAwaiting').textContent = '· ' + c.awaiting;
+    document.querySelectorAll('#spTabs [data-st]').forEach(b => b.classList.toggle('mint', b.dataset.st === spStatus));
+    const u = r.data.upi || {};
+    if (!$('upiId').value) $('upiId').value = u.upi_id || '';
+    if (!$('upiName').value) $('upiName').value = u.upi_name || '';
+    if (!$('payFormUrl').value) $('payFormUrl').value = u.pay_form_url || '';
+    $('spSettings').open = !u.upi_id || !u.pay_form_url;
+    renderSp();
+  }
+
+  $('spTabs').onclick = e => { const b = e.target.closest('[data-st]'); if (!b) return; spStatus = b.dataset.st; loadSp(); };
+  $('spSearch').oninput = renderSp;
+  $('upiForm').onsubmit = async e => {
+    e.preventDefault();
+    const r = await Api.call('/api/admin/settings/upi', { method: 'POST', body: { upi_id: $('upiId').value.trim(), upi_name: $('upiName').value.trim(), pay_form_url: $('payFormUrl').value.trim() } });
+    if (!r.ok) return msg($('spMsg'), upper(r.data.error), 'err');
+    msg($('spMsg'), r.data.upi_id && r.data.pay_form_url ? '✓ SAVED. PAYMENTS ARE OPEN ON THE TEAM PAGES.' : '✓ SAVED. PAYMENTS STAY CLOSED UNTIL BOTH THE UPI ID AND THE FORM LINK ARE SET.', 'ok');
+  };
+  $('stGo').onclick = async () => {
+    const f = $('stFile').files && $('stFile').files[0];
+    if (!f) return msg($('spMsg'), 'CHOOSE THE STATEMENT FILE FIRST', 'err');
+    if (f.size > 2.5 * 1024 * 1024) return msg($('spMsg'), 'THE FILE IS TOO LARGE (2.5 MB AT MOST): DOWNLOAD A SHORTER PERIOD', 'err');
+    const text = await f.text();
+    const r = await Api.call('/api/admin/payments/statement', { method: 'POST', body: { text }, timeoutMs: 60000 });
+    if (!r.ok) return msg($('spMsg'), upper(r.data.error), 'err');
+    spProved = new Set(r.data.matched);
+    spUtrOnly = new Map(r.data.utr_found_amount_differs.map(x => [x.id, x.amounts_seen]));
+    msg($('spMsg'), `READ ${r.data.lines_read} LINES WITH A UTR · ${r.data.matched.length} PAYMENT(S) PROVED · ${r.data.utr_found_amount_differs.length} WITH A DIFFERENT AMOUNT`, 'ok');
+    spStatus = 'review'; loadSp();
+  };
+  $('spList').onclick = async e => {
+    const b = e.target.closest('[data-sp-approve],[data-sp-reject],[data-sp-reopen]');
+    if (!b) return;
+    const id = b.dataset.spApprove || b.dataset.spReject || b.dataset.spReopen;
+    const p0 = SP.find(x => x.id === id) || {};
+    let path, body;
+    if (b.dataset.spApprove) {
+      if (!confirm(`APPROVE ${rupees(p0.amount)} from "${p0.team_name}"?\nUTR ${p0.utr}\n\nOnly if you found this credit in the bank app.`)) return;
+      path = 'approve';
+    } else if (b.dataset.spReject) {
+      const reason = (document.querySelector(`[data-sp-reason="${CSS.escape(id)}"]`) || {}).value || '';
+      if (!reason.trim()) return msg($('spMsg'), 'TYPE A REASON FOR REJECTING FIRST (THE TEAM SEES IT).', 'err');
+      if (!confirm(`REJECT ${rupees(p0.amount)} from "${p0.team_name}"?\nIts passes and the event entries that need them are removed.`)) return;
+      path = 'reject'; body = { reason };
+    } else path = 'reopen';
+    b.disabled = true;
+    const r = await Api.call('/api/admin/payments/' + encodeURIComponent(id) + '/' + path, { method: 'POST', body });
+    b.disabled = false;
+    if (!r.ok) return msg($('spMsg'), upper(r.data.error), 'err');
+    msg($('spMsg'), path === 'approve' ? '✓ APPROVED · ' + id + ' · THE TEAM QR IS READY'
+      : path === 'reject' ? '✓ REJECTED · ' + id + (r.data.entries_removed_from && r.data.entries_removed_from.length ? ' · ENTRIES REMOVED FROM ' + r.data.entries_removed_from.length + ' EVENT(S)' : '')
+      : '✓ BACK TO UNDER REVIEW', 'ok');
+    loadSp(); loadTeams(); loadEventTeams();
+  };
 
   /* ---------------- Payments (Google Form registrations) ---------------- */
   let payStatus = 'pending', PAY = [];
@@ -299,12 +435,13 @@
     $('etRows').innerHTML = list.length ? list.map((t, i) => `<tr>
       <td>${i + 1}</td>
       <td><b>${esc(t.team_name)}</b><br><span class="hint">${esc(t.form_team_id ? t.form_team_id + ' · ' : '')}${esc(t.team_id)}</span></td>
+      <td>${esc(t.players)}<br><span class="hint">${esc(t.player_names)}</span></td>
       <td>${esc(t.bought_by || '—')}</td>
       <td>${t.phone ? `<a href="tel:${esc(t.phone)}">${esc(t.phone)}</a>` : '—'}</td>
       <td class="hint">${esc(t.email)}</td>
       <td>${esc(t.pass_title)}</td>
-      <td class="hint">${esc(t.verified_by || '')}<br>${esc(t.verified_at ? dateTime(t.verified_at) : '')}</td></tr>`).join('')
-      : `<tr><td colspan="7" class="hint">${l.teams.length ? 'NO TEAM MATCHES THAT SEARCH.' : 'NO VERIFIED TEAMS FOR THIS EVENT YET.'}</td></tr>`;
+      <td>${t.status === 'Approved' ? '<span class="tag ok">✓ APPROVED</span>' : '<span class="tag wait">⏳ UNDER REVIEW</span>'}<br><span class="hint">${esc(t.verified_by || '')} ${esc(t.verified_at ? dateTime(t.verified_at) : '')}</span></td></tr>`).join('')
+      : `<tr><td colspan="8" class="hint">${l.teams.length ? 'NO TEAM MATCHES THAT SEARCH.' : 'NO TEAM HAS REGISTERED FOR THIS EVENT YET.'}</td></tr>`;
   }
 
   async function loadEventTeams() {
@@ -325,9 +462,9 @@
   $('etCsv').onclick = () => {
     const l = etList();
     const cell = v => { const s = v == null ? '' : String(v); const safe = /^[=+\-@]/.test(s) ? "'" + s : s; return /[",\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe; };
-    const head = ['event', 'sheet_team_id', 'team', 'captain', 'mobile', 'email', 'pass', 'verified_by', 'verified_on', 'site_team_id'];
-    const lines = [head.join(',')].concat(etShown().map(t => [l.title, t.form_team_id, t.team_name, t.bought_by, t.phone, t.email,
-      t.pass_title, t.verified_by, t.verified_at ? dateTime(t.verified_at) : '', t.team_id].map(cell).join(',')));
+    const head = ['event', 'sheet_team_id', 'team', 'players', 'player_names', 'captain', 'mobile', 'email', 'pass', 'payment', 'verified_by', 'verified_on', 'site_team_id'];
+    const lines = [head.join(',')].concat(etShown().map(t => [l.title, t.form_team_id, t.team_name, t.players, t.player_names, t.bought_by, t.phone, t.email,
+      t.pass_title, t.status, t.verified_by, t.verified_at ? dateTime(t.verified_at) : '', t.team_id].map(cell).join(',')));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
     a.download = 'astranova-verified-' + String(l.id || 'event').replace(/[^a-z0-9-]+/gi, '-') + '.csv';

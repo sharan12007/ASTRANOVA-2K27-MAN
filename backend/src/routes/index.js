@@ -6,6 +6,7 @@ const teams = require('../controllers/teams.controller');
 const staff = require('../controllers/staff.controller');
 const admin = require('../controllers/admin.controller');
 const arcade = require('../controllers/arcade.controller');
+const pays = require('../controllers/payments.controller');
 
 const router = express.Router();
 
@@ -16,6 +17,7 @@ router.get('/passes', passes.list);
 router.post('/forms/submission', regs.submission);   // Apps Script, X-Form-Secret
 router.get('/forms/decisions', regs.decisions);      // Apps Script, X-Form-Secret
 router.get('/forms/event-teams', regs.eventTeamLists); // Apps Script, X-Form-Secret: per-event tabs
+router.post('/forms/payment', regs.paymentForm);     // Apps Script, X-Form-Secret: the one payment form
 router.get('/me/registrations', regs.mine);
 
 // Arcade (home page game): leaderboard for registered players
@@ -23,7 +25,9 @@ router.get('/arcade/leaderboard', arcade.leaderboard);
 router.post('/arcade/score', arcade.score);
 
 // Teams: one team QR; captain invites up to 3; planner per event
+router.post('/me/hello', teams.hello);
 router.get('/me/teams', teams.myTeams);
+router.post('/teams', teams.create);
 router.get('/me/invites', teams.myInvites);
 router.get('/teams/:team_id', teams.view);
 router.patch('/teams/:team_id', teams.rename);
@@ -32,6 +36,11 @@ router.post('/teams/:team_id/remove', teams.remove);
 router.post('/teams/:team_id/accept', teams.accept);
 router.post('/teams/:team_id/decline', teams.decline);
 router.put('/teams/:team_id/plan', teams.plan);
+router.post('/teams/:team_id/cancel-invite', teams.cancelInvite);
+router.post('/teams/:team_id/entries', teams.addEntry);
+router.delete('/teams/:team_id/entries/:entry_id', teams.removeEntry);
+router.post('/teams/:team_id/payments', teams.createPayment);
+router.delete('/teams/:team_id/payments/:payment_id', teams.cancelPayment);
 
 // Event-day staff: scanner and results
 router.get('/staff/me', staff.me);
@@ -60,5 +69,12 @@ router.get('/admin/registrations', regs.adminList);
 router.post('/admin/registrations/:id/approve', regs.approve);
 router.post('/admin/registrations/:id/reject', regs.reject);
 router.post('/admin/registrations/:id/reopen', regs.reopen);
+router.get('/admin/payments', pays.list);
+router.post('/admin/payments/statement', pays.statement);
+router.get('/admin/payments/:id/screenshot', pays.shot);
+router.post('/admin/payments/:id/approve', pays.approve);
+router.post('/admin/payments/:id/reject', pays.reject);
+router.post('/admin/payments/:id/reopen', pays.reopen);
+router.post('/admin/settings/upi', pays.saveUpi);
 
 module.exports = router;

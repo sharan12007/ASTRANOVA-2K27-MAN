@@ -14,6 +14,8 @@ const { ticketQr } = require('./qr.service');
 
 const TEAM_MAX = 4;
 const LABELS = 'ABCDEFGH';
+// A pass counts (its events open) while its payment is under review or once it is approved.
+const LIVE = `('paid', 'review')`;
 
 /* ---------------- settings / lock ---------------- */
 async function lockAt() {
@@ -62,12 +64,15 @@ async function lockAsCaptain(c, teamId, user) {
 
 async function myTeams(user) {
   const { rows } = await db.query(
-    `select t.id, t.name, tp.role,
-            coalesce((select string_agg(pt.title, ' + ' order by pt.sort_order)
+    `select t.id, t.name, tp.role, tp.paid,
+            coalesce((select string_agg(pt.title || case when o.status = 'review' then ' (UNDER REVIEW)' else '' end,
+                                        ' + ' order by pt.sort_order)
                         from orders o join pass_types pt on pt.id = o.pass_id
-                       where o.team_id = t.id and o.status = 'paid'), '') as passes,
+                       where o.team_id = t.id and o.status in ${LIVE}), '') as passes,
             coalesce((select json_agg(distinct o.pass_id) from orders o
-                       where o.team_id = t.id and o.status = 'paid'), '[]') as pass_ids
+                       where o.team_id = t.id and o.status in ${LIVE}), '[]') as pass_ids,
+            exists (select 1 from orders o where o.team_id = t.id and o.status = 'paid') as approved,
+            (select count(*)::int from team_people x where x.team_id = t.id and x.status = 'invited') as waiting
        from team_people tp join teams t on t.id = tp.team_id
       where tp.status = 'accepted' and (tp.email = $1 or tp.user_id = $2::uuid)
       order by (tp.role = 'captain') desc, t.created_at`, [user.email, user.id]);
@@ -81,7 +86,7 @@ async function listInvites(email) {
             coalesce(ctp.full_name, p.full_name) as captain_name, coalesce(ctp.college, p.college) as captain_college,
             coalesce((select string_agg(pt.title, ' + ' order by pt.sort_order)
                         from orders o join pass_types pt on pt.id = o.pass_id
-                       where o.team_id = t.id and o.status = 'paid'), '') as passes,
+                       where o.team_id = t.id and o.status in ${LIVE}), '') as passes,
             tp.invited_at
        from team_people tp
        join teams t on t.id = tp.team_id
@@ -96,7 +101,7 @@ async function listInvites(email) {
 async function teamPassIds(teamId, c) {
   const run = c || db;
   const { rows } = await run.query(
-    `select distinct pass_id from orders where team_id = $1 and status = 'paid'`, [teamId]);
+    `select distinct pass_id from orders where team_id = $1 and status in ${LIVE}`, [teamId]);
   return rows.map(r => r.pass_id);
 }
 
@@ -104,7 +109,7 @@ async function teamEventIds(teamId, c) {
   const run = c || db;
   const { rows } = await run.query(
     `select distinct pe.event_id from orders o join pass_events pe on pe.pass_id = o.pass_id
-      where o.team_id = $1 and o.status = 'paid'`, [teamId]);
+      where o.team_id = $1 and o.status in ${LIVE}`, [teamId]);
   return new Set(rows.map(r => r.event_id));
 }
 
@@ -122,6 +127,14 @@ async function invite(teamId, user, email) {
       `select count(*)::int as n from team_people where team_id = $1 and role = 'member' and status in ('invited', 'accepted')`,
       [teamId])).rows[0].n;
     if (1 + n >= TEAM_MAX) throw new HttpError(409, `the team is full (${TEAM_MAX} including the captain)`);
+    const known = await c.query('select 1 from participants where lower(email) = $1 limit 1', [email]);
+    if (!known.rows.length) {
+      throw new HttpError(409, 'this person has not signed in on the website yet. Ask them to sign in with this Google email and save their profile, then send the request again');
+    }
+    const other = await c.query(
+      `select t.name from team_people tp join teams t on t.id = tp.team_id
+        where tp.email = $1 and tp.status = 'accepted' and tp.team_id <> $2 limit 1`, [email, teamId]);
+    if (other.rows.length) throw new HttpError(409, 'this person is already in another team');
     await c.query(
       `insert into team_people (team_id, email, role, status) values ($1, $2, 'member', 'invited')
        on conflict (team_id, email) do update set status = 'invited', user_id = null, invited_at = now(), responded_at = null`,
@@ -133,10 +146,22 @@ async function accept(teamId, user) {
   await assertOpen();
   return db.tx(async c => {
     await c.query('select id from teams where id = $1 for update', [teamId]);
+    // one team per person: every team this person is in is locked first, so two accepts cannot both pass
+    await c.query(`select team_id from team_people where email = $1 for update`, [user.email]);
+    const other = await c.query(
+      `select 1 from team_people where email = $1 and status = 'accepted' and team_id <> $2 limit 1`, [user.email, teamId]);
+    if (other.rows.length) throw new HttpError(409, 'you are already in a team. Leave it first (ask its captain to remove you)');
+    const n = (await c.query(
+      `select count(*)::int as n from team_people where team_id = $1 and status = 'accepted'`, [teamId])).rows[0].n;
+    if (n >= TEAM_MAX) throw new HttpError(409, `this team is already full (${TEAM_MAX} people)`);
     const r = await c.query(
-      `update team_people set status = 'accepted', user_id = $3::uuid, responded_at = now()
+      `update team_people set status = 'accepted', user_id = $3::uuid, responded_at = now(), paid = false
         where team_id = $1 and email = $2 and status = 'invited'`, [teamId, user.email, user.id]);
     if (!r.rowCount) throw new HttpError(404, 'no waiting request for your account');
+    // the person's other waiting requests are cancelled
+    await c.query(
+      `update team_people set status = 'declined', responded_at = now()
+        where email = $1 and status = 'invited' and team_id <> $2`, [user.email, teamId]);
   });
 }
 
@@ -180,7 +205,7 @@ async function rename(teamId, user, name) {
 async function writeEntries(c, teamId, ev, entries) {
   const eventId = ev.id;
   const people = await c.query(
-    `select email from team_people where team_id = $1 and status = 'accepted'`, [teamId]);
+    `select email from team_people where team_id = $1 and status = 'accepted' and paid`, [teamId]);
   const allowed = new Set(people.rows.map(r => r.email));
   const list = entries.map(e => [...new Set(e.map(x => String(x).trim().toLowerCase()))]).filter(e => e.length);
   if (list.length > ev.max_entries) {
@@ -192,7 +217,7 @@ async function writeEntries(c, teamId, ev, entries) {
       throw new HttpError(400, `${ev.title}: each entry needs ${ev.min_size === ev.max_size ? ev.min_size : ev.min_size + ' to ' + ev.max_size} player${ev.max_size === 1 ? '' : 's'}`);
     }
     for (const email of e) {
-      if (!allowed.has(email)) throw new HttpError(400, `${email} is not an accepted member of this team`);
+      if (!allowed.has(email)) throw new HttpError(400, `${email} is not a paid member of this team`);
       if (seen.has(email)) throw new HttpError(400, `${email} can play ${ev.title} only once`);
       seen.add(email);
     }
@@ -200,8 +225,8 @@ async function writeEntries(c, teamId, ev, entries) {
   if (list.length && ev.capacity) {
     await c.query('select id from events where id = $1 for update', [eventId]);
     const n = (await c.query(
-      `select count(distinct team_id)::int as n from entries where event_id = $1 and team_id <> $2`, [eventId, teamId])).rows[0].n;
-    if (n >= ev.capacity) throw new HttpError(409, `${ev.title} is full (${ev.capacity} teams)`);
+      `select count(*)::int as n from entries where event_id = $1 and team_id <> $2`, [eventId, teamId])).rows[0].n;
+    if (n + list.length > ev.capacity) throw new HttpError(409, `${ev.title} is full (${ev.capacity} entries)`);
   }
   await c.query('delete from entries where team_id = $1 and event_id = $2', [teamId, eventId]);
   const made = [];
@@ -217,11 +242,115 @@ async function writeEntries(c, teamId, ev, entries) {
 }
 
 
+
+/* ---------------- making a team on the site ---------------- */
+async function createTeam(user, name) {
+  await assertOpen();
+  return db.tx(async c => {
+    await c.query(`select team_id from team_people where email = $1 for update`, [user.email]);
+    const mine = await c.query(
+      `select team_id from team_people where email = $1 and status = 'accepted' limit 1`, [user.email]);
+    if (mine.rows.length) throw new HttpError(409, 'you are already in a team');
+    const taken = await c.query('select id from teams where captain_user_id = $1::uuid', [user.id]);
+    if (taken.rows.length) throw new HttpError(409, 'you already captain a team');
+    const id = ids.newTeamId();
+    await c.query(
+      `insert into teams (id, captain_user_id, name, qr_code, site_made) values ($1, $2::uuid, $3, $4, true)`,
+      [id, user.id, name, ids.newQrCode()]);
+    await c.query(
+      `insert into team_people (team_id, email, user_id, role, status, responded_at)
+       values ($1, $2, $3::uuid, 'captain', 'accepted', now())`, [id, user.email, user.id]);
+    // the captain's own waiting requests are cancelled
+    await c.query(
+      `update team_people set status = 'declined', responded_at = now()
+        where email = $1 and status = 'invited' and team_id <> $2`, [user.email, id]);
+    return id;
+  });
+}
+
+// Cancel a request the captain sent that is still waiting.
+async function cancelInvite(teamId, user, email) {
+  await assertOpen();
+  return db.tx(async c => {
+    await lockAsCaptain(c, teamId, user);
+    const r = await c.query(
+      `update team_people set status = 'removed', responded_at = now()
+        where team_id = $1 and email = $2 and status = 'invited'`, [teamId, email]);
+    if (!r.rowCount) throw new HttpError(404, 'no waiting request for this email');
+  });
+}
+
+/* ---------------- registering for an event (one entry at a time) ---------------- */
+function assertEventOpen(ev) {
+  if (ev.register_until && Date.now() >= new Date(ev.register_until).getTime()) {
+    throw new HttpError(409, `${ev.title} registration is closed`);
+  }
+}
+
+// members: the emails who play this entry. A team may register again with the members left.
+async function addEntry(teamId, user, eventId, members) {
+  await assertOpen();
+  return db.tx(async c => {
+    await lockAsCaptain(c, teamId, user);
+    const ev = await eventConfig(eventId, c);
+    if (!ev) throw new HttpError(400, 'event_id: unknown event');
+    if (!(await teamEventIds(teamId, c)).has(eventId)) throw new HttpError(403, 'this event is not in your team’s passes');
+    assertEventOpen(ev);
+    const list = [...new Set((members || []).map(x => String(x).trim().toLowerCase()).filter(Boolean))];
+    const paid = new Set((await c.query(
+      `select email from team_people where team_id = $1 and status = 'accepted' and paid`, [teamId])).rows.map(r => r.email));
+    const already = new Set((await c.query(
+      `select email from entry_members where team_id = $1 and event_id = $2`, [teamId, eventId])).rows.map(r => r.email));
+    for (const e of list) {
+      if (!paid.has(e)) throw new HttpError(400, `${e} is not a paid member of your team`);
+      if (already.has(e)) throw new HttpError(400, `${e} is already registered for ${ev.title}`);
+    }
+    const left = [...paid].filter(e => !already.has(e)).length;
+    const sizeText = ev.min_size === ev.max_size ? `${ev.min_size}` : `${ev.min_size} to ${ev.max_size}`;
+    if (list.length < ev.min_size || list.length > ev.max_size) {
+      if (left < ev.min_size) {
+        throw new HttpError(409, `${ev.title} needs ${ev.min_size} player${ev.min_size === 1 ? '' : 's'}. ${left === 0 ? 'No members are' : left + ' member' + (left === 1 ? ' is' : 's are')} left: more members required`);
+      }
+      throw new HttpError(400, `${ev.title}: pick ${sizeText} player${ev.max_size === 1 ? '' : 's'}`);
+    }
+    const labels = (await c.query('select label from entries where team_id = $1 and event_id = $2', [teamId, eventId])).rows.map(r => r.label);
+    if (labels.length >= ev.max_entries) throw new HttpError(409, `${ev.title}: a team may register at most ${ev.max_entries} time${ev.max_entries === 1 ? '' : 's'}`);
+    if (ev.capacity) {
+      await c.query('select id from events where id = $1 for update', [eventId]);
+      const n = (await c.query('select count(*)::int as n from entries where event_id = $1', [eventId])).rows[0].n;
+      if (n >= ev.capacity) throw new HttpError(409, `${ev.title} is full (${ev.capacity} entries)`);
+    }
+    const label = LABELS.split('').find(l => !labels.includes(l));
+    const id = ids.newEntryId();
+    await c.query('insert into entries (id, team_id, event_id, label) values ($1, $2, $3, $4)', [id, teamId, eventId, label]);
+    for (const email of list) {
+      await c.query('insert into entry_members (entry_id, team_id, event_id, email) values ($1, $2, $3, $4)', [id, teamId, eventId, email]);
+    }
+    return id;
+  });
+}
+
+async function removeEntry(teamId, user, entryId) {
+  await assertOpen();
+  return db.tx(async c => {
+    await lockAsCaptain(c, teamId, user);
+    const e = (await c.query(
+      `select e.id, ev.title, ev.register_until from entries e join events ev on ev.id = e.event_id
+        where e.id = $1 and e.team_id = $2`, [entryId, teamId])).rows[0];
+    if (!e) throw new HttpError(404, 'entry not found');
+    assertEventOpen(e);
+    const played = await c.query(
+      `select 1 from entry_rounds where entry_id = $1 and (checked_in_at is not null or result is not null) limit 1`, [entryId]);
+    if (played.rows.length) throw new HttpError(409, 'this entry has already played; it cannot be removed');
+    await c.query('delete from entries where id = $1', [entryId]);
+  });
+}
+
 /* ---------------- planner ---------------- */
 async function eventConfig(eventId, c) {
   const run = c || db;
   const { rows } = await run.query(
-    `select id, title, category, min_size, max_size, max_entries, capacity from events where id = $1`, [eventId]);
+    `select id, title, category, min_size, max_size, max_entries, capacity, register_until from events where id = $1`, [eventId]);
   return rows[0] || null;
 }
 
@@ -233,6 +362,7 @@ async function savePlan(teamId, user, eventId, entries) {
     const ev = await eventConfig(eventId, c);
     if (!ev) throw new HttpError(400, 'event_id: unknown event');
     if (!(await teamEventIds(teamId, c)).has(eventId)) throw new HttpError(403, 'this event is not in your team’s passes');
+    assertEventOpen(ev);
     const played = await c.query(
       `select 1 from entries e join entry_rounds er on er.entry_id = e.id
         where e.team_id = $1 and e.event_id = $2 and (er.checked_in_at is not null or er.result is not null) limit 1`, [teamId, eventId]);
@@ -283,8 +413,9 @@ async function ensureDefaultEntries(eventId) {
 // Fills events the team left empty with a default entry, once, after the lock.
 async function applyDefaultsIfLocked(teamId) {
   if (!(await isLocked())) return;
-  const t = await db.query('select defaults_applied from teams where id = $1', [teamId]);
+  const t = await db.query('select defaults_applied, site_made from teams where id = $1', [teamId]);
   if (!t.rows[0] || t.rows[0].defaults_applied) return;
+  if (t.rows[0].site_made) return; // site teams register each event themselves; nothing is filled in for them
   await db.tx(async c => {
     const row = await c.query('select defaults_applied from teams where id = $1 for update', [teamId]);
     if (row.rows[0].defaults_applied) return;
@@ -317,21 +448,25 @@ async function teamView(teamId, viewer) {
   if (!team) throw new HttpError(404, 'team not found');
 
   const people = (await db.query(
-    `select tp.email, tp.role, tp.status, coalesce(tp.full_name, p.full_name) as full_name,
+    `select tp.email, tp.role, tp.status, tp.paid, coalesce(tp.full_name, p.full_name) as full_name,
             coalesce(tp.college, p.college) as college
        from team_people tp left join participants p on p.user_id = tp.user_id
       where tp.team_id = $1 and tp.status in ('invited', 'accepted')
       order by (tp.role = 'captain') desc, tp.invited_at`, [teamId])).rows;
 
   const passes = (await db.query(
-    `select pt.id, pt.title from orders o join pass_types pt on pt.id = o.pass_id
-      where o.team_id = $1 and o.status = 'paid' order by pt.sort_order`, [teamId])).rows;
+    `select pt.id, pt.title, bool_or(o.status = 'paid') as approved
+       from orders o join pass_types pt on pt.id = o.pass_id
+      where o.team_id = $1 and o.status in ${LIVE}
+      group by pt.id, pt.title, pt.sort_order order by pt.sort_order`, [teamId])).rows
+    .map(p => ({ id: p.id, title: p.title, status: p.approved ? 'paid' : 'review' }));
 
   const events = (await db.query(
-    `select distinct e.id, e.title, e.category, e.min_size, e.max_size, e.max_entries, e.capacity, e.sort_order
+    `select e.id, e.title, e.category, e.min_size, e.max_size, e.max_entries, e.capacity, e.sort_order, e.register_until,
+            bool_or(o.status = 'paid') as approved
        from orders o join pass_events pe on pe.pass_id = o.pass_id join events e on e.id = pe.event_id
-      where o.team_id = $1 and o.status = 'paid'
-      order by e.sort_order`, [teamId])).rows;
+      where o.team_id = $1 and o.status in ${LIVE}
+      group by e.id order by e.sort_order`, [teamId])).rows;
   const evIds = events.map(e => e.id);
 
   const rounds = evIds.length ? (await db.query(
@@ -346,6 +481,7 @@ async function teamView(teamId, viewer) {
   const er = entryIds.length ? (await db.query(
     `select entry_id, round_no, checked_in_at, result from entry_rounds where entry_id = any($1)`, [entryIds])).rows : [];
 
+  const paidEmails = people.filter(p => p.status === 'accepted' && p.paid).map(p => p.email);
   const roundsBy = {};
   rounds.forEach(r => { (roundsBy[r.event_id] = roundsBy[r.event_id] || []).push(r); });
   const published = new Set(rounds.filter(r => r.published_at).map(r => r.event_id + '#' + r.round_no));
@@ -361,9 +497,23 @@ async function teamView(teamId, viewer) {
         result: published.has(ev.id + '#' + x.round_no) ? x.result : null
       }))
     }));
+    const playing = new Set(myEntries.flatMap(e => e.members));
+    const free = paidEmails.filter(e => !playing.has(e));
+    const closed = !!ev.register_until && Date.now() >= new Date(ev.register_until).getTime();
+    let can_register = !closed && myEntries.length < ev.max_entries && free.length >= ev.min_size;
+    let note = null;
+    if (closed) note = 'Registration for this event is closed';
+    else if (myEntries.length >= ev.max_entries) note = 'Your team has registered the most entries allowed';
+    else if (free.length < ev.min_size) {
+      note = myEntries.length
+        ? `${free.length === 0 ? 'No members are' : free.length + ' member' + (free.length === 1 ? ' is' : 's are')} left. ${ev.title} needs ${ev.min_size}: more members required`
+        : `${ev.title} needs at least ${ev.min_size} paid member${ev.min_size === 1 ? '' : 's'}: more members required`;
+    }
     return {
       id: ev.id, title: ev.title, category: ev.category,
       min_size: ev.min_size, max_size: ev.max_size, max_entries: ev.max_entries, capacity: ev.capacity,
+      register_until: ev.register_until, closed, status: ev.approved ? 'paid' : 'review',
+      free_members: free, can_register, note,
       rounds: (roundsBy[ev.id] || []).map(r => ({
         round_no: r.round_no, name: r.name, starts_at: r.starts_at, ends_at: r.ends_at,
         max_qualifiers: r.max_qualifiers, online: r.online
@@ -399,9 +549,11 @@ async function teamView(teamId, viewer) {
       my_role: viewer.role,
       locked: !!at && Date.now() >= at.getTime(),
       lock_at: at,
-      qr: await ticketQr(team.qr_code)
+      approved: passes.some(p => p.status === 'paid'),
+      // the team QR exists once at least one payment is approved
+      qr: passes.some(p => p.status === 'paid') ? await ticketQr(team.qr_code) : null
     },
-    people: people.map(p => ({ email: p.email, role: p.role, status: p.status, name: p.full_name || null, college: p.college || null })),
+    people: people.map(p => ({ email: p.email, role: p.role, status: p.status, paid: !!p.paid, name: p.full_name || null, college: p.college || null })),
     max_people: TEAM_MAX,
     passes,
     events: evOut,
@@ -415,7 +567,8 @@ async function teamView(teamId, viewer) {
 }
 
 module.exports = {
-  TEAM_MAX, lockAt, isLocked, membership, requireMember, myTeams, listInvites,
+  TEAM_MAX, lockAt, isLocked, assertOpen, lockAsCaptain, membership, requireMember, myTeams, listInvites,
   teamPassIds, teamEventIds, invite, accept, decline, removePerson, rename, savePlan,
+  createTeam, cancelInvite, addEntry, removeEntry,
   applyDefaultsIfLocked, teamView, eventConfig, writeEntries, ensureDefaultEntries
 };
