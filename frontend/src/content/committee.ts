@@ -30,7 +30,7 @@ export const COMMITTEE: CrewMember[] = [
   { role: 'SOCIAL MEDIA', name: 'RAGU S', year: 'III YEAR', phone: '+91 72001 28138', photo: '/img/crew-ragu.jpg' },
   { role: 'TREASURER', name: 'PRASANNA ADITHYAA', year: 'III YEAR', phone: '+91 00000 00000', photo: '' },
   { role: 'TREASURER', name: 'PRAANESH', year: 'III YEAR', phone: '+91 90037 00333', photo: '/img/crew-praanesh.jpg' },
-  { role: 'TREASURER', name: 'SWETHA', year: 'III YEAR', phone: '+91 00000 00000', photo: '' },
+  { role: 'TREASURER', name: 'SWETHA', year: 'III YEAR', phone: '+91 73973 79773', photo: '/img/crew-swetha.jpg' },
 ];
 
 /** Hierarchy: one tier per level; groups of the same role sit side by side. */
