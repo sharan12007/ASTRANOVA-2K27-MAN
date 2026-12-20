@@ -24,9 +24,6 @@ export function SimpleHeader({ current }: { current: Current }) {
         <a href="/contact" aria-current={current === 'contact' ? 'page' : undefined}>
           CONTACT
         </a>
-        <a href="/privacy-policy/" aria-current={current === 'privacy' ? 'page' : undefined}>
-          PRIVACY
-        </a>
       </nav>
     </header>
   );

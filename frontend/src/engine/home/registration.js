@@ -1,12 +1,8 @@
 /**
- * REGISTER buttons (Google Forms version: no payments on this site).
- * - An event's REGISTER opens the Google Form of the pass that covers it (new tab):
- *   tech events → Tech Pass form, non-tech → Non-Tech Pass form, workshop → Workshop Pass form,
- *   Hackathon → Hackathon Pass form.
- * - Any other REGISTER (nav, schedule) opens the pass desk: /passes.
- * Passes, prices and form links live in src/content/passes.ts.
+ * REGISTER buttons. There are no Google Forms on the site: every REGISTER opens the pass desk (/passes),
+ * where the team is made and passes are bought. An event's REGISTER jumps to the pass that covers it.
  */
-import { passForEvent, formUrl } from '@/content/passes';
+import { passForEvent } from '@/content/passes';
 
 /** @param {import('./types').HomeContext} ctx */
 export function initRegistration(ctx) {
@@ -17,10 +13,8 @@ export function initRegistration(ctx) {
     e.preventDefault();
     const pass = passForEvent(t.dataset.reg || '');
     if (pass) {
-      Cat.log(`OPENING THE ${pass.title} FORM`, {type:'nav', bubble:'FILL IT IN!'});
-      const w = window.open(formUrl(pass), '_blank');
-      if (w) w.opener = null;
-      else location.href = formUrl(pass); // pop-up blocked: open it here
+      Cat.log(`OFF TO THE ${pass.title}`, {type:'nav', bubble:'PICK A PASS!'});
+      location.href = '/passes#pass-' + pass.id;
       return;
     }
     Cat.log('OFF TO THE PASS DESK', {type:'nav', bubble:'PICK A PASS!'});

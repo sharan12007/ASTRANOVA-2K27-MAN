@@ -135,3 +135,4 @@ p.lead{font-size:clamp(17px,2.2vw,20px);color:var(--silver2);max-width:720px;mar
 .mine .team-name:focus{border-color:var(--mint)}
 .tag.wait{border-color:#7a6233;color:#ffd27a}
 .tag.bad{border-color:var(--red,#ff6b7a);color:var(--red,#ff6b7a)}
+.ticket.held .pbtn{background:transparent;color:var(--mint);border:2px solid var(--mint3);box-shadow:none;cursor:default;text-align:center}

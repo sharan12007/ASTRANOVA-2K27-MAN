@@ -10,7 +10,7 @@
 const db = require('../db');
 const ids = require('../utils/ids');
 const { HttpError } = require('../utils/errors');
-const { ticketQr } = require('./qr.service');
+const { teamTicketQr } = require('./qr.service');
 
 const TEAM_MAX = 4;
 const LABELS = 'ABCDEFGH';
@@ -297,6 +297,8 @@ async function addEntry(teamId, user, eventId, members) {
     await lockAsCaptain(c, teamId, user);
     const ev = await eventConfig(eventId, c);
     if (!ev) throw new HttpError(400, 'event_id: unknown event');
+    const named = (await c.query(`select coalesce(trim(name), '') as name from teams where id = $1`, [teamId])).rows[0];
+    if (!named || named.name.length < 2) throw new HttpError(409, 'give your team a name first (at the top of the team page), then register for events');
     if (!(await teamEventIds(teamId, c)).has(eventId)) throw new HttpError(403, 'this event is not in an approved pass of your team (events open once the organisers approve your payment)');
     assertEventOpen(ev);
     const list = [...new Set((members || []).map(x => String(x).trim().toLowerCase()).filter(Boolean))];
@@ -443,35 +445,6 @@ async function applyDefaultsIfLocked(teamId) {
   });
 }
 
-/* ---------------- one QR per approved pass ---------------- */
-// Makes the missing QR codes for every approved pass of the team (called when a payment is approved).
-async function ensurePassQrs(c, teamId) {
-  const paid = (await c.query(
-    `select distinct o.pass_id from orders o where o.team_id = $1 and o.status = 'paid'`, [teamId])).rows.map(r => r.pass_id);
-  for (const passId of paid) {
-    await c.query(
-      `insert into team_pass_qr (team_id, pass_id, qr_code) values ($1, $2, $3) on conflict (team_id, pass_id) do nothing`,
-      [teamId, passId, ids.newQrCode()]);
-  }
-  // a pass that is no longer approved loses its QR
-  await c.query(`delete from team_pass_qr where team_id = $1 and not (pass_id = any($2::text[]))`, [teamId, paid]);
-}
-
-async function passQrs(teamId, teamCode) {
-  const rows = (await db.query(
-    `select q.pass_id, pt.title, q.qr_code from team_pass_qr q join pass_types pt on pt.id = q.pass_id
-      join orders o on o.team_id = q.team_id and o.pass_id = q.pass_id and o.status = 'paid'
-      where q.team_id = $1 group by q.pass_id, pt.title, q.qr_code, pt.sort_order order by pt.sort_order`, [teamId])).rows;
-  const out = [];
-  for (const r of rows) out.push({ pass_id: r.pass_id, title: r.title, qr: await ticketQr(r.qr_code) });
-  if (!out.length && teamCode) {
-    // older teams from the per-pass Google Forms: their one team QR, until a pass QR is made
-    const paid = (await db.query(`select 1 from orders where team_id = $1 and status = 'paid' limit 1`, [teamId])).rows.length;
-    if (paid) out.push({ pass_id: null, title: 'ALL PASSES', qr: await ticketQr(teamCode) });
-  }
-  return out;
-}
-
 /* ---------------- full team view ---------------- */
 async function teamView(teamId, viewer) {
   await applyDefaultsIfLocked(teamId);
@@ -576,7 +549,14 @@ async function teamView(teamId, viewer) {
 
   const at = await lockAt();
   const accepted = people.filter(p => p.status === 'accepted');
-  const qrs = await passQrs(teamId, team.qr_code);
+  // ONE team QR, made once a payment is approved. Inside: the code the scanner looks up, plus the
+  // team's details as plain text, so any phone camera also shows who the team is.
+  const approvedPasses = passes.filter(p => p.status === 'paid');
+  const qr = approvedPasses.length ? await teamTicketQr(team.qr_code, [
+    'TEAM ' + (team.name || '(no name yet)') + ' · ' + team.id,
+    'PASSES ' + approvedPasses.map(p => p.title).join(' + '),
+    'PEOPLE ' + accepted.map(p => (p.full_name || p.email) + (p.role === 'captain' ? ' (captain)' : '')).join(', ')
+  ]) : null;
   return {
     team: {
       id: team.id,
@@ -586,9 +566,7 @@ async function teamView(teamId, viewer) {
       locked: !!at && Date.now() >= at.getTime(),
       lock_at: at,
       approved: passes.some(p => p.status === 'paid'),
-      // one QR per approved pass; older teams (one Google Form per pass) keep their single team QR too
-      qrs,
-      qr: qrs.length ? qrs[0].qr : null
+      qr
     },
     people: people.map(p => ({ email: p.email, role: p.role, status: p.status, paid: !!p.paid, in_review: !!p.in_review && !p.paid, name: p.full_name || null, college: p.college || null })),
     max_people: TEAM_MAX,
@@ -606,6 +584,6 @@ async function teamView(teamId, viewer) {
 module.exports = {
   TEAM_MAX, lockAt, isLocked, assertOpen, lockAsCaptain, membership, requireMember, myTeams, listInvites,
   teamPassIds, teamEventIds, invite, accept, decline, removePerson, rename, savePlan,
-  createTeam, cancelInvite, addEntry, removeEntry, ensurePassQrs, passQrs,
+  createTeam, cancelInvite, addEntry, removeEntry,
   applyDefaultsIfLocked, teamView, eventConfig, writeEntries, ensureDefaultEntries
 };

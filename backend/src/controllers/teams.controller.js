@@ -80,8 +80,9 @@ const hello = wrap(async (req, res) => {
 
 const create = wrap(async (req, res) => {
   const user = await auth.requireUser(req);
+  // The team name is optional here; it is needed before the team registers for an event.
   const name = String((req.body && req.body.name) || '').replace(/\s+/g, ' ').trim().slice(0, 40);
-  if (name.length < 2) throw new HttpError(400, 'name: at least 2 characters');
+  if (name.length === 1) throw new HttpError(400, 'name: at least 2 characters, or leave it empty for now');
   const profile = await auth.getProfile(user);
   if (!profile) throw new HttpError(400, 'please complete your profile (name, college, phone) first');
   await store.upsertParticipant(user, profile);

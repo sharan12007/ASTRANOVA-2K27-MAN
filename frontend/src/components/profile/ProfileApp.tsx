@@ -7,7 +7,8 @@ import { getClient, getUser, signIn, signOut, staffHome, staffInfo, takeNext } f
 type View = 'loading' | 'signedOut' | 'profile' | 'broken';
 
 /** ?next=page.html: where to go after sign-in (scanner, admin, passes…). */
-const wantedNext = () => (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('next') || '');
+const wantedNext = () =>
+  typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('next') || '';
 type MsgKind = '' | 'ok' | 'err';
 interface Msg {
   text: string;
@@ -20,6 +21,7 @@ interface ProfileRow {
 }
 
 const NO_MSG: Msg = { text: '', kind: '' };
+const PROFILE_CACHE = 'astra_profile';
 const cleanPhone = (v: string) => String(v || '').replace(/[^\d+]/g, '');
 
 /** Google sends errors back in the URL (?error_description=… or #error_description=…). */
@@ -76,15 +78,37 @@ export function ProfileApp() {
   const [avatarOk, setAvatarOk] = useState(false);
   const [complete, setComplete] = useState(false);
   const [form, setForm] = useState({ full_name: '', college: '', phone: '' });
+  const [saved, setSaved] = useState({ full_name: '', college: '', phone: '' });
+  const [editing, setEditing] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const collegeRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
 
+  // The profile shows at once from this browser's last copy, then the saved one from the database replaces it.
   const loadProfile = useCallback(async (u: User) => {
     const meta = (u.user_metadata || {}) as Record<string, string | undefined>;
     const googleName = meta.full_name || meta.name || '';
     setUser(u);
     setDisplayName(googleName || 'Player');
+    const show = (row: ProfileRow | null, fromDb: boolean) => {
+      const f = {
+        full_name: (row && row.full_name) || googleName,
+        college: (row && row.college) || '',
+        phone: (row && row.phone) || '',
+      };
+      const done = !!(row && row.full_name && row.college && row.phone);
+      setForm(f);
+      setSaved(f);
+      setComplete(done);
+      if (fromDb || done) setEditing(!done); // an incomplete profile opens ready to fill in
+      if (row && row.full_name) setDisplayName(row.full_name);
+    };
+    try {
+      const cached = JSON.parse(localStorage.getItem(PROFILE_CACHE) || 'null');
+      if (cached && cached.id === u.id) show(cached.row, false);
+    } catch {
+      /* no copy */
+    }
     setView('profile');
 
     const { data, error } = await getClient()!
@@ -92,14 +116,13 @@ export function ProfileApp() {
       .select('full_name, college, phone')
       .eq('id', u.id)
       .maybeSingle<ProfileRow>();
-    if (error) setMsg({ text: 'COULD NOT LOAD YOUR PROFILE: ' + error.message, kind: 'err' });
-    setForm({
-      full_name: (data && data.full_name) || googleName,
-      college: (data && data.college) || '',
-      phone: (data && data.phone) || '',
-    });
-    setComplete(!!data);
-    if (data && data.full_name) setDisplayName(data.full_name);
+    if (error) return setMsg({ text: 'COULD NOT LOAD YOUR PROFILE: ' + error.message, kind: 'err' });
+    show(data || null, true);
+    try {
+      localStorage.setItem(PROFILE_CACHE, JSON.stringify({ id: u.id, row: data || null }));
+    } catch {
+      /* private mode */
+    }
   }, []);
 
   useEffect(() => {
@@ -128,7 +151,10 @@ export function ProfileApp() {
       const next = takeNext(wanted);
       if (next) return location.replace('/' + next);
       // Staff can also be players: they stay here (with their tickets) and get a button to their staff page.
-      staffInfo().then((s) => s && setStaffLink({ href: staffHome(s), label: s.role === 'admin' ? '▶ OPEN ADMIN' : '▶ OPEN SCANNER' }));
+      // The profile loads at the same time (not after the staff check).
+      staffInfo().then(
+        (s) => s && setStaffLink({ href: staffHome(s), label: s.role === 'admin' ? '▶ OPEN ADMIN' : '▶ OPEN SCANNER' }),
+      );
       await loadProfile(u);
     })();
   }, [loadProfile]);
@@ -145,6 +171,11 @@ export function ProfileApp() {
 
   async function onSignOut() {
     await signOut();
+    try {
+      localStorage.removeItem(PROFILE_CACHE);
+    } catch {
+      /* private mode */
+    }
     setMsg(NO_MSG);
     setAvatarOk(false);
     setUser(null);
@@ -168,10 +199,46 @@ export function ProfileApp() {
       .upsert({ id: user.id, email: user.email, full_name, college, phone });
     setSaving(false);
     if (error) return setMsg({ text: 'COULD NOT SAVE: ' + error.message, kind: 'err' });
-    setForm((f) => ({ ...f, phone }));
+    const row = { full_name, college, phone };
+    setForm(row);
+    setSaved(row);
     setDisplayName(full_name);
     setComplete(true);
+    setEditing(false);
+    try {
+      localStorage.setItem(PROFILE_CACHE, JSON.stringify({ id: user.id, row }));
+    } catch {
+      /* private mode */
+    }
     setMsg({ text: '✓ PROFILE SAVED', kind: 'ok' });
+  }
+
+  function onEdit() {
+    setMsg(NO_MSG);
+    setEditing(true);
+    setTimeout(() => nameRef.current?.focus(), 0);
+  }
+
+  function onCancel() {
+    setForm(saved);
+    setMsg(NO_MSG);
+    if (complete) setEditing(false);
+    else goBack();
+  }
+
+  // Back: to the page the player came from on this site, else the home page.
+  function goBack() {
+    let sameSite = false;
+    try {
+      sameSite =
+        !!document.referrer &&
+        new URL(document.referrer).origin === location.origin &&
+        !/\/profile/.test(document.referrer);
+    } catch {
+      /* no referrer */
+    }
+    if (sameSite) history.back();
+    else window.location.assign('/passes');
   }
 
   const meta = (user?.user_metadata || {}) as Record<string, string | undefined>;
@@ -235,6 +302,7 @@ export function ProfileApp() {
               maxLength={60}
               autoComplete="name"
               required
+              readOnly={!editing}
               value={form.full_name}
               onChange={(e) => setForm({ ...form, full_name: e.target.value })}
             />
@@ -248,6 +316,7 @@ export function ProfileApp() {
               maxLength={90}
               autoComplete="organization"
               required
+              readOnly={!editing}
               value={form.college}
               onChange={(e) => setForm({ ...form, college: e.target.value })}
             />
@@ -264,6 +333,7 @@ export function ProfileApp() {
               autoComplete="tel"
               placeholder="98765 43210"
               required
+              readOnly={!editing}
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
             />
@@ -276,9 +346,25 @@ export function ProfileApp() {
           </label>
           <Message msg={msg} id="pMsg" role="status" />
           <div className="row">
-            <button className="pbtn mint" type="submit" id="btnSave" disabled={saving}>
-              {saving ? 'SAVING…' : 'SAVE PROFILE'}
-            </button>
+            {editing ? (
+              <>
+                <button key="save" className="pbtn mint" type="submit" id="btnSave" disabled={saving}>
+                  {saving ? 'SAVING…' : 'SAVE PROFILE'}
+                </button>
+                <button key="cancel" className="pbtn ghost" type="button" id="btnCancel" onClick={onCancel} disabled={saving}>
+                  ◀ BACK
+                </button>
+              </>
+            ) : (
+              <>
+                <button key="edit" className="pbtn mint" type="button" id="btnEdit" onClick={onEdit}>
+                  ✎ EDIT PROFILE
+                </button>
+                <button key="back" className="pbtn ghost" type="button" id="btnBack" onClick={goBack}>
+                  ◀ BACK
+                </button>
+              </>
+            )}
             <button className="pbtn ghost" type="button" id="btnSignOut" onClick={onSignOut}>
               SIGN OUT
             </button>

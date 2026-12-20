@@ -327,9 +327,8 @@ async function approve(actor, id) {
     if (p.status !== 'review') throw new HttpError(409, `this payment is ${p.status}, not under review`);
     await c.query(`update payments set status = 'approved', decided_by = $2, decided_at = now(), reason = null where id = $1`, [id, actor]);
     await c.query(`update orders set status = 'paid', paid_at = now() where payment_id = $1 and status = 'review'`, [id]);
-    // the members this payment covers can now play, and every approved pass gets its team QR
+    // the members this payment covers can now play, and the team QR appears
     await c.query(`update team_people set paid = true where team_id = $1 and email = any($2) and status = 'accepted'`, [p.team_id, p.emails]);
-    await teams.ensurePassQrs(c, p.team_id);
     await c.query(`insert into audit_log (actor, action, details) values ($1, 'payment approved', $2)`, [actor, JSON.stringify({ id, team_id: p.team_id })]);
     return { id, status: 'approved' };
   });
@@ -346,7 +345,6 @@ async function settleTeam(c, teamId) {
                          and p.status = 'approved')
         and not exists (select 1 from registrations r where r.team_id = tp.team_id and r.status = 'approved'
                          and r.people @> jsonb_build_array(jsonb_build_object('email', tp.email)))`, [teamId]);
-  await teams.ensurePassQrs(c, teamId);
   const events = await teams.teamEventIds(teamId, c);
   const removed = [];
   const gone = await c.query(

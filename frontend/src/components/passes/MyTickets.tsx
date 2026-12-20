@@ -24,10 +24,9 @@ interface TeamView {
     name: string;
     my_role: string;
     qr: string | null;
-    qrs?: { pass_id: string | null; title: string; qr: string }[];
   };
   people: Person[];
-  passes: { id: string; title: string }[];
+  passes: { id: string; title: string; status?: string }[];
 }
 
 async function call(path: string) {
@@ -56,7 +55,7 @@ export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
             ((mine?.teams || []) as { id: string }[]).map((t) => call('/api/teams/' + encodeURIComponent(t.id))),
           );
           // a ticket = a team with an approved payment (one QR per pass); teams still under review are on the pass desk
-          setList((views.filter(Boolean) as TeamView[]).filter((v) => (v.team.qrs || []).length || v.team.qr));
+          setList((views.filter(Boolean) as TeamView[]).filter((v) => v.team.qr));
           setErr('');
         } catch (e) {
           setErr(String((e as Error).message || e).toUpperCase());
@@ -81,12 +80,23 @@ export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
         <article className="tk" key={v.team.id}>
           <div className="tk-info">
             <span className="tk-ok">✓ PAYMENT APPROVED</span>
-            <h2>{v.team.name}</h2>
+            <h2>{v.team.name || 'TEAM WITHOUT A NAME'}</h2>
             <p className="tk-id">
               TEAM ID {v.team.form_team_id ? v.team.form_team_id + ' · ' : ''}
               {v.team.id}
             </p>
-            <p className="tk-pass">{v.passes.map((p) => p.title).join(' + ') || 'NO PASS'}</p>
+            <p className="tk-pass">
+              {v.passes
+                .filter((p) => p.status === 'paid')
+                .map((p) => p.title)
+                .join(' + ') || 'NO PASS'}
+              {v.passes.some((p) => p.status !== 'paid') &&
+                ' · UNDER REVIEW: ' +
+                  v.passes
+                    .filter((p) => p.status !== 'paid')
+                    .map((p) => p.title)
+                    .join(' + ')}
+            </p>
             <ul>
               {v.people
                 .filter((p) => p.status === 'accepted')
@@ -102,19 +112,12 @@ export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
               ▶ OPEN TEAM PAGE
             </a>
           </div>
-          <div className="tk-qrs">
-            {(v.team.qrs && v.team.qrs.length
-              ? v.team.qrs
-              : [{ pass_id: null, title: 'TEAM QR', qr: v.team.qr as string }]
-            ).map((q) => (
-              <div className="tk-qr" key={q.pass_id || 'team'}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- QR data URL from the API */}
-                <img src={q.qr} alt={'Team QR for ' + v.team.name + ', ' + q.title} width={220} height={220} />
-                <small>
-                  <b>{q.title}</b> · show it at the gate and at this pass&apos;s event desks, with your college ID.
-                </small>
-              </div>
-            ))}
+          <div className="tk-qr">
+            {/* eslint-disable-next-line @next/next/no-img-element -- QR data URL from the API */}
+            <img src={v.team.qr as string} alt={'Team QR for ' + (v.team.name || v.team.id)} width={240} height={240} />
+            <small>
+              One QR for your team and all its passes. Show it at the gate and at each event desk, with your college ID.
+            </small>
           </div>
         </article>
       ))}

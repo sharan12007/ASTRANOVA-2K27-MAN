@@ -84,7 +84,7 @@
       <div class="row no-print" id="renameRow" hidden style="margin:0 0 14px">
         <form class="inline-form" id="renameForm" style="flex:1">
           <input id="renameInput" maxlength="40" aria-label="Team name">
-          <button class="pbtn" type="submit">RENAME</button>
+          <button class="pbtn" type="submit" id="renameBtn">RENAME</button>
         </form>
       </div>
       <p id="statusBar"></p>
@@ -145,7 +145,7 @@
 <script src="js/vendor/supabase-2.120.0.js"></script>
 <script src="js/config.js?v=20261218i"></script>
 <script src="js/auth.js?v=20261218d"></script>
-<script src="js/astra-api.js?v=20261220b"></script>
+<script src="js/astra-api.js?v=20261220c"></script>
 <script src="js/astra-ui.js?v=20261220b"></script>
 <script>
 (function () {
@@ -182,9 +182,11 @@
     T = v;
     const t = v.team;
     $('tId').textContent = t.form_team_id ? t.form_team_id + ' · ' + t.id : t.id;
-    $('tName').textContent = t.name;
+    $('tName').textContent = t.name || 'TEAM WITHOUT A NAME';
     $('renameRow').hidden = !canEdit();
-    $('renameInput').value = t.name;
+    $('renameInput').value = t.name || '';
+    $('renameInput').placeholder = 'team name (needed before you register for events)';
+    $('renameBtn').textContent = t.name ? 'RENAME' : 'SAVE NAME';
 
     // status bar
     const sb = $('statusBar');
@@ -192,20 +194,20 @@
     if (t.locked) { sb.className = 'okbar'; sb.textContent = 'REGISTRATION IS CLOSED. THIS IS YOUR FINAL TEAM AND LINE-UP.'; }
     else if (v.payments.some(p => p.status === 'awaiting') && isCaptain()) { const a = v.payments.find(p => p.status === 'awaiting'); sb.className = 'warnbar'; sb.textContent = 'NEXT: PAY ₹' + Number(a.amount).toFixed(2) + ' BY UPI, THEN SEND THE UTR AND THE SCREENSHOT BELOW (STEP 2).'; }
     else if (!v.passes.length) { sb.className = 'warnbar'; sb.textContent = 'NEXT: ' + (accepted().length < 2 && isCaptain() ? 'ADD YOUR TEAM MEMBERS, THEN ' : '') + 'CHOOSE YOUR PASSES AND PAY (STEP 2).'; }
-    else if (review && !t.approved) { sb.className = 'warnbar'; sb.textContent = '⏳ PAYMENT UNDER REVIEW. ONCE THE ORGANISERS APPROVE IT, YOUR EVENTS OPEN FOR REGISTRATION AND EACH PASS GETS ITS TEAM QR.'; }
+    else if (review && !t.approved) { sb.className = 'warnbar'; sb.textContent = '⏳ PAYMENT UNDER REVIEW. ONCE THE ORGANISERS APPROVE IT, YOUR EVENTS OPEN FOR REGISTRATION AND YOUR TEAM QR APPEARS.'; }
     else if (review) { sb.className = 'warnbar'; sb.textContent = '⏳ A NEWER PAYMENT IS UNDER REVIEW. ITS PASSES AND MEMBERS OPEN ONCE THE ORGANISERS APPROVE IT. REGISTER FOR YOUR APPROVED EVENTS BELOW.'; }
+    else if (!t.name && isCaptain()) { sb.className = 'warnbar'; sb.textContent = '✓ PAYMENT APPROVED. NEXT: GIVE YOUR TEAM A NAME ABOVE, THEN REGISTER FOR YOUR EVENTS (STEP 3).'; }
     else { sb.className = 'okbar'; sb.textContent = '✓ PAYMENT APPROVED. REGISTER FOR YOUR EVENTS BELOW UNTIL ' + (t.lock_at ? dateTime(t.lock_at).toUpperCase() : 'THE LOCK') + '.'; }
     $('warnBox').hidden = !v.warnings.length || !isCaptain();
     $('warnSum').textContent = '⚠ ' + v.warnings.length + ' TIME CLASH' + (v.warnings.length === 1 ? '' : 'ES') + ' (a player is in two events at the same time) · TAP TO SEE';
     $('warnList').innerHTML = v.warnings.map(w => `<li>${esc(w)}</li>`).join('');
 
     // QR
-    const qrs = t.qrs || [];
-    $('tQrs').innerHTML = qrs.map(q => `<figure><img class="qr" src="${q.qr}" alt="Team QR for ${esc(q.title)}"><figcaption>${esc(q.title)}</figcaption></figure>`).join('');
-    $('qrPrint').hidden = !qrs.length;
-    $('qrNote').textContent = qrs.length
-      ? 'One QR for each pass. Every member sees the same QRs. Show the QR of the pass at the gate and at its event desks, with your college ID: it shows your team and who plays in each event.'
-      : 'Your team QRs appear here once the organisers approve your payment, one for each pass.';
+    $('tQrs').innerHTML = t.qr ? `<figure><img class="qr" src="${t.qr}" alt="Team QR"><figcaption>${esc(v.passes.filter(p => p.status === 'paid').map(p => p.title).join(' + '))}</figcaption></figure>` : '';
+    $('qrPrint').hidden = !t.qr;
+    $('qrNote').textContent = t.qr
+      ? 'One QR for the whole team, with all your passes. Every member sees the same QR. Show it at the gate and at each event desk, with your college ID: it shows your team, passes and who plays in each event.'
+      : 'Your team QR appears here once the organisers approve your payment.';
 
     renderPeople(v);
     renderPasses(v);
@@ -313,7 +315,7 @@
       <ol>
         <li>Scan the QR in GPay, PhonePe or Paytm (or press the button on your phone). The amount and note are filled in.</li>
         <li>Pay, copy the 12-digit UPI reference (UTR) and take a screenshot of the successful payment.</li>
-        <li>Type the UTR below, add the screenshot and press SEND. Your passes show UNDER REVIEW; once the organisers approve the payment, your events open and each pass gets its team QR.</li>
+        <li>Type the UTR below, add the screenshot and press SEND. Your passes show UNDER REVIEW; once the organisers approve the payment, your events open and your team QR appears.</li>
       </ol>
       <form class="payform" id="payForm">
         <label>UPI REFERENCE (UTR) · 12 DIGITS<input id="utrIn" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="e.g. 412345678901" required></label>
@@ -345,10 +347,10 @@
         }).join('')
         : '<p class="res">NOT REGISTERED</p>';
       const free = ev.free_members || [];
-      const picker = editable && ev.can_register ? `
+      const picker = editable && ev.can_register && T.team.name ? `
         <div class="picks no-print">${free.map(email => `<label><input type="checkbox" value="${esc(email)}"> ${esc(nameOf(email))}</label>`).join('')}</div>
         <div class="row no-print"><button class="small-btn" type="button" data-reg="${esc(ev.id)}">REGISTER${ev.entries.length ? ' ANOTHER ENTRY' : ''}</button></div>` : '';
-      const note = isCaptain() && ev.note && !(ev.entries.length && ev.entries.length >= ev.max_entries) ? `<p class="note">⚠ ${esc(ev.note)}</p>` : '';
+      const note = isCaptain() && ev.can_register && !T.team.name ? '<p class="note">⚠ Give your team a name (at the top of this page) to register.</p>' : isCaptain() && ev.note && !(ev.entries.length && ev.entries.length >= ev.max_entries) ? `<p class="note">⚠ ${esc(ev.note)}</p>` : '';
       return `<section class="ev" data-ev="${esc(ev.id)}">
         <h3>${esc(ev.title)} ${ev.status === 'review' ? '<span class="tag wait">OPENS AFTER APPROVAL</span>' : ''} ${ev.closed ? '<span class="tag bad">CLOSED</span>' : ''}</h3>
         <div class="rule">${rule}${ev.register_until ? ' · REGISTER BY ' + esc(dateTime(ev.register_until).toUpperCase()) : ''}${ev.capacity ? ' · LIMITED TO ' + ev.capacity + ' ENTRIES' : ''}</div>
@@ -465,7 +467,7 @@
     if (!r.ok) { b.disabled = false; b.textContent = '▶ SEND UTR AND SCREENSHOT'; return msg($('payMsg'), upper(r.data.error), 'err'); }
     shotData = null;
     render(r.data);
-    msg($('payMsg'), '✓ PAYMENT SENT. IT IS UNDER REVIEW: ONCE THE ORGANISERS APPROVE IT, YOUR EVENTS OPEN AND YOUR TEAM QRS APPEAR.', 'ok');
+    msg($('payMsg'), '✓ PAYMENT SENT. IT IS UNDER REVIEW: ONCE THE ORGANISERS APPROVE IT, YOUR EVENTS OPEN AND YOUR TEAM QR APPEARS.', 'ok');
   });
 
   $('unpaidBox').addEventListener('click', e => { if (e.target.id === 'btnPayMembers') startPayment({ members: true }, e.target); });
@@ -508,7 +510,7 @@
     const r = await api('', { method: 'PATCH', body: { name: $('renameInput').value } });
     if (!r.ok) return msg($('topMsg'), upper(r.data.error), 'err');
     await load();
-    msg($('topMsg'), '✓ TEAM RENAMED', 'ok');
+    msg($('topMsg'), '✓ TEAM NAME SAVED', 'ok');
   };
 
   (async () => {

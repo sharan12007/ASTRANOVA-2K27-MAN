@@ -4,7 +4,7 @@ import { SimpleHeader } from '@/components/shared/SimpleHeader';
 import { PassHighlight } from '@/components/passes/PassHighlight';
 import { MyStatus } from '@/components/passes/MyStatus';
 import { MyTickets } from '@/components/passes/MyTickets';
-import { PASSES, PASS_RULES } from '@/content/passes';
+import { PassCards } from '@/components/passes/PassCards';
 import '@/styles/passes.css';
 
 export const metadata = pageMetadata({
@@ -54,36 +54,7 @@ export default function PassesPage() {
           ))}
         </ol>
 
-        <div className="tickets">
-          {PASSES.map((p, i) => (
-            <article className="ticket" id={`pass-${p.id}`} data-pass={p.id} style={vars(i)} key={p.id}>
-              <div className="t-main">
-                <div className="t-top">
-                  <span>ADMIT ONE TEAM</span>
-                  <span>{p.id === 'hackathon' ? '3 + 9 JAN 2027' : p.id === 'workshop' ? '9 JAN 2027' : '8–9 JAN 2027'}</span>
-                </div>
-                <h2>{p.title}</h2>
-                <p className="t-blurb">{p.blurb}</p>
-                <ul className="t-events">
-                  {p.events.map((e) => (
-                    <li key={e}>{e}</li>
-                  ))}
-                </ul>
-                <div className="t-price">
-                  {p.price}
-                  <small>/ {PASS_RULES.per}</small>
-                </div>
-                <a className="pbtn mint wide" href="#inbox">
-                  ▶ GET IT ON YOUR TEAM PAGE
-                </a>
-              </div>
-              <div className="t-stub" aria-hidden="true">
-                <span>AN27 · {p.code}</span>
-                <i />
-              </div>
-            </article>
-          ))}
-        </div>
+        <PassCards />
 
         <div className="box notes">
           <b>GOOD TO KNOW</b>

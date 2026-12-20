@@ -48,7 +48,13 @@ interface State {
 }
 
 const when = (ts: string) =>
-  new Date(ts).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  new Date(ts).toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 
 async function call(path: string, method = 'GET', body?: unknown) {
   const s = (await getClient()?.auth.getSession())?.data.session;
@@ -75,8 +81,17 @@ export function MyStatus() {
   const load = useCallback(async () => {
     try {
       const hello = await call('/api/me/hello', 'POST'); // lets captains send me requests
-      const [r, t, i] = await Promise.all([call('/api/me/registrations'), call('/api/me/teams'), call('/api/me/invites')]);
-      setSt({ regs: r?.registrations || [], teams: t?.teams || [], invites: i?.invites || [], profileOk: !!hello?.profile_complete });
+      const [r, t, i] = await Promise.all([
+        call('/api/me/registrations'),
+        call('/api/me/teams'),
+        call('/api/me/invites'),
+      ]);
+      setSt({
+        regs: r?.registrations || [],
+        teams: t?.teams || [],
+        invites: i?.invites || [],
+        profileOk: !!hello?.profile_complete,
+      });
       setErr('');
     } catch (e) {
       setErr(String((e as Error).message || e).toUpperCase());
@@ -98,7 +113,7 @@ export function MyStatus() {
     try {
       await call(`/api/teams/${encodeURIComponent(teamId)}/${verb}`, 'POST');
       if (verb === 'accept') {
-        window.location.href = teamUrl(teamId);
+        window.location.assign(teamUrl(teamId));
         return;
       }
       await load();
@@ -110,11 +125,11 @@ export function MyStatus() {
 
   async function makeTeam(e: React.FormEvent) {
     e.preventDefault();
-    if (name.trim().length < 2) return setErr('GIVE YOUR TEAM A NAME (AT LEAST 2 LETTERS)');
+    if (name.trim().length === 1) return setErr('A TEAM NAME NEEDS AT LEAST 2 LETTERS, OR LEAVE IT EMPTY FOR NOW');
     setBusy('make');
     try {
       const r = await call('/api/teams', 'POST', { name: name.trim() });
-      window.location.href = teamUrl(r.team_id);
+      window.location.assign(teamUrl(r.team_id));
       return;
     } catch (e2) {
       setErr(String((e2 as Error).message || e2).toUpperCase());
@@ -139,7 +154,8 @@ export function MyStatus() {
   return (
     <div className="box mine" id="inbox">
       <b>
-        INBOX{st && st.invites.length ? ' · ' + st.invites.length + ' REQUEST' + (st.invites.length === 1 ? '' : 'S') : ''}
+        INBOX
+        {st && st.invites.length ? ' · ' + st.invites.length + ' REQUEST' + (st.invites.length === 1 ? '' : 'S') : ''}
       </b>
       {err && <p className="msg err">{err}</p>}
       {!st && !err && <p>LOADING…</p>}
@@ -152,14 +168,26 @@ export function MyStatus() {
             <small>
               {i.captain_name ? 'Captain ' + i.captain_name + (i.captain_college ? ', ' + i.captain_college : '') : ''}
               {i.passes ? ' · ' + i.passes : ''}
-              {team ? ' · You are already in a team: leave it first to join this one.' : ' · Accepting one request cancels your other requests.'}
+              {team
+                ? ' · You are already in a team: leave it first to join this one.'
+                : ' · Accepting one request cancels your other requests.'}
             </small>
           </div>
           <div className="acts">
-            <button className="pbtn mint" type="button" disabled={busy === i.team_id || !!team} onClick={() => answer(i.team_id, 'accept')}>
+            <button
+              className="pbtn mint"
+              type="button"
+              disabled={busy === i.team_id || !!team}
+              onClick={() => answer(i.team_id, 'accept')}
+            >
               ACCEPT
             </button>
-            <button className="pbtn ghost" type="button" disabled={busy === i.team_id} onClick={() => answer(i.team_id, 'decline')}>
+            <button
+              className="pbtn ghost"
+              type="button"
+              disabled={busy === i.team_id}
+              onClick={() => answer(i.team_id, 'decline')}
+            >
               DECLINE
             </button>
           </div>
@@ -171,13 +199,20 @@ export function MyStatus() {
         <div className="row-item">
           <div>
             <span className={team.approved ? 'tag ok' : team.pass_ids.length ? 'tag wait' : 'tag'}>
-              {team.approved ? '✓ PAYMENT APPROVED' : team.pass_ids.length ? '⏳ PAYMENT UNDER REVIEW' : 'NO PASSES YET'}
+              {team.approved
+                ? '✓ PAYMENT APPROVED'
+                : team.pass_ids.length
+                  ? '⏳ PAYMENT UNDER REVIEW'
+                  : 'NO PASSES YET'}
             </span>
             <strong>
               {team.name} {team.role === 'captain' ? '★ CAPTAIN' : ''}
             </strong>
             <small>
-              {team.passes || (team.role === 'captain' ? 'Next: add your members, then choose passes and pay on the team page.' : 'Your captain chooses the passes and pays.')}
+              {team.passes ||
+                (team.role === 'captain'
+                  ? 'Next: add your members, then choose passes and pay on the team page.'
+                  : 'Your captain chooses the passes and pays.')}
               {team.waiting ? ' · ' + team.waiting + ' request' + (team.waiting === 1 ? '' : 's') + ' waiting' : ''}
               {team.pass_ids.length && !team.paid ? ' · You have not paid yet: ask your captain to pay for you.' : ''}
             </small>
@@ -199,14 +234,17 @@ export function MyStatus() {
         <form className="row-item" onSubmit={makeTeam}>
           <div>
             <strong>Make a team and be its captain</strong>
-            <small>Or wait for a friend&apos;s request above. A team is 1 to 4 people; you can play alone too.</small>
+            <small>
+              Or wait for a friend&apos;s request above. A team is 1 to 4 people; you can play alone too. The team name
+              can wait: you need it before registering for events.
+            </small>
           </div>
           <div className="acts">
             <input
               className="team-name"
               value={name}
               maxLength={40}
-              placeholder="team name"
+              placeholder="team name (optional)"
               aria-label="Team name"
               onChange={(e) => setName(e.target.value)}
             />

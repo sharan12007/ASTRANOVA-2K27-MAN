@@ -204,7 +204,7 @@
 <script src="js/vendor/supabase-2.120.0.js"></script>
 <script src="js/config.js?v=20261218i"></script>
 <script src="js/auth.js?v=20261218d"></script>
-<script src="js/astra-api.js?v=20261220b"></script>
+<script src="js/astra-api.js?v=20261220c"></script>
 <script src="js/astra-ui.js?v=20261220b"></script>
 <script>
 (function () {
@@ -253,7 +253,7 @@
         ${p.dup_utr ? '<span class="tag bad">⚠ UTR USED IN ANOTHER PAYMENT</span>' : ''}
         ${p.dup_form_utr ? '<span class="tag bad">⚠ UTR USED IN AN OLDER FORM</span>' : ''}
         ${p.dup_shot ? '<span class="tag bad">⚠ SAME SCREENSHOT AS ANOTHER PAYMENT</span>' : ''}</p>
-      <h3 style="margin:6px 0">${esc(rupees(p.amount))} · ${esc(p.team_name)}</h3>
+      <h3 style="margin:6px 0">${esc(rupees(p.amount))} · ${esc(p.team_name || "TEAM WITHOUT A NAME")}</h3>
       <p style="margin:0 0 8px"><b>${esc(p.kind === 'members' ? 'NEW MEMBERS · ' : '')}${esc(p.passes || '')}</b> · ${esc(rupees(p.per_person))} × ${p.emails.length} ${p.emails.length === 1 ? 'person' : 'people'}</p>
       <p style="margin:0 0 8px"><b>UTR:</b> ${esc(p.utr || '—')} ${p.has_screenshot ? ` · <button class="small-btn" type="button" data-sp-shot="${esc(p.id)}">VIEW SCREENSHOT</button>` : p.status === 'awaiting' ? '' : ' · <span class="tag bad">NO SCREENSHOT</span>'}${p.screenshot_url ? ' · ' + link(p.screenshot_url, 'IN DRIVE ↗') : ''}</p>
       <div class="no-print" id="shot-${esc(p.id)}"></div>

@@ -8,7 +8,7 @@ export function Sponsors() {
         <div>
           <div className="kicker">POWER-UPS</div>
           <h2 className="h2" data-fx="words">
-            Our <em>sponsors</em>
+            <em>Sponsors</em>
           </h2>
           <p className="lead" data-fx="wipe">
             Partner with ASTRANOVA 2K27: contribute problem statements for the Hackathon, support prizes for individual

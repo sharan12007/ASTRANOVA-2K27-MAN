@@ -17,10 +17,20 @@ async function ticketQr(code) {
   return QRCode.toDataURL(PREFIX + code, { errorCorrectionLevel: 'M', margin: 2, width: 360 });
 }
 
-// Accepts what a scanner reads: "ASTRANOVA27:<code>" or just "<code>".
+// The one team QR: the first line is "ASTRANOVA27:<code>" (what the scanner looks up), then the
+// team's details as text lines, so any phone camera shows them too.
+async function teamTicketQr(code, lines) {
+  await ticketQr(code); // loads the library (or throws the helpful error)
+  const text = [PREFIX + code].concat((lines || []).map(l => String(l).replace(/\s+/g, ' ').trim().slice(0, 300))).join('\n');
+  return QRCode.toDataURL(text, { errorCorrectionLevel: 'M', margin: 2, width: 420 });
+}
+
+// Accepts what a scanner reads: "ASTRANOVA27:<code>" (with or without detail lines after it) or just "<code>".
 function codeFromScan(text) {
   const s = String(text || '').trim();
+  const m = /ASTRANOVA27:([A-Za-z0-9_-]{24})/.exec(s);
+  if (m) return m[1];
   return s.startsWith(PREFIX) ? s.slice(PREFIX.length) : s;
 }
 
-module.exports = { ticketQr, codeFromScan, PREFIX };
+module.exports = { ticketQr, teamTicketQr, codeFromScan, PREFIX };

@@ -3,7 +3,7 @@
 .tickets-mine .kicker{font:10px var(--px);letter-spacing:.12em;color:var(--mint);margin:0 0 14px}
 .tickets-mine .note{color:var(--silver2);margin:0 0 14px}
 .tickets-mine .msg.err{font:18px var(--vt);border:2px solid var(--red);color:var(--red);padding:10px 12px}
-.tk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:22px;align-items:center;margin:0 0 18px;padding:22px clamp(16px,3vw,26px);
+.tk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:22px;align-items:center;margin:0 0 18px;padding:22px clamp(16px,3vw,26px);
   background:linear-gradient(160deg,#12241f,#0a1214);border:3px solid var(--mint);box-shadow:8px 8px 0 var(--mint4)}
 .tk-ok{display:inline-block;font:8px var(--px);letter-spacing:.1em;color:var(--bg);background:var(--mint);padding:5px 7px}
 .tk h2{font:clamp(15px,2.4vw,19px)/1.5 var(--px);margin:12px 0 6px;color:var(--silver);font-weight:400}
@@ -13,10 +13,10 @@
 .tk li{font:19px var(--vt);color:var(--silver2)}
 .tk li::before{content:"■ ";color:var(--mint)}
 .tk .pbtn{padding:13px 16px;font-size:9.5px}
-.tk-qrs{display:flex;flex-wrap:wrap;gap:18px;justify-content:center}
-.tk-qr{text-align:center}
-.tk-qr img{display:block;width:220px;height:220px;background:#fff;padding:8px;image-rendering:pixelated}
-.tk-qr small{display:block;max-width:220px;margin-top:8px;color:var(--muted);font-size:13px;line-height:1.4}
+.tk-qr{text-align:center;justify-self:center}
+.tk-ok{white-space:nowrap}.tk h2,.tk-pass{overflow-wrap:anywhere}
+.tk-qr img{display:block;width:240px;height:240px;max-width:100%;margin:0 auto;background:#fff;padding:8px;image-rendering:pixelated}
+.tk-qr small{display:block;max-width:260px;margin:8px auto 0;color:var(--muted);font-size:13px;line-height:1.4}
 @media (max-width:620px){.tk{grid-template-columns:1fr}.tk-qr img{margin:0 auto}.tk-qr small{margin:8px auto 0}}
 
 /* WhatsApp group links (passes page, profile page, tickets) */

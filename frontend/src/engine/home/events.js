@@ -19,10 +19,10 @@ export function initEvents(ctx) {
     const byId = id => EVENTS.find(e => e.id === id);
     const sec = (h, html) => `<section class="evd-sec"><h5>${h}</h5>${html}</section>`;
     const list = a => `<ul class="evd-list">${a.map(x => Array.isArray(x) ? `<li><b>${x[0]}:</b> ${x[1]}</li>` : `<li>${x}</li>`).join('')}</ul>`;
-    // Which pass the event needs (the REGISTER button opens that pass's Google Form).
+    // Which pass the event needs (the REGISTER button opens the pass desk at that pass).
     const passLine = e => {
       const p = passForEvent(e.id);
-      return p ? `<p class="evd-pass">NEEDS THE <b>${p.title}</b> · ${p.price} PER PERSON · REGISTER OPENS THE FORM</p>` : '';
+      return p ? `<p class="evd-pass">NEEDS THE <b>${p.title}</b> · ${p.price} PER PERSON · REGISTER OPENS THE PASS DESK</p>` : '';
     };
     let lastFocus = null;
     function render(e){

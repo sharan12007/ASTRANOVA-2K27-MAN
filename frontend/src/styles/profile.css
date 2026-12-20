@@ -68,3 +68,4 @@ main > *{animation:profIn .6s steps(7) .1s backwards}
 @keyframes profIn{0%{opacity:0;clip-path:inset(50% 0 50% 0)}60%{opacity:1;clip-path:inset(46% 0 46% 0)}100%{clip-path:inset(0 0 0 0)}}
 main input:focus,main select:focus{box-shadow:0 0 18px -6px rgba(78,240,180,.6)}
 @media (prefers-reduced-motion:reduce){main > *{animation:none!important}}
+main > .tickets-mine{margin-top:34px}

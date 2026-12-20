@@ -31,7 +31,7 @@ export function SiteNav({ page }: { page: 'home' | 'committee' }) {
           )}
           <a href={sec('faq')}>FAQ</a>
           <a href="/contact">CONTACT</a>
-          <a href="/privacy-policy/">PRIVACY</a>
+          <a href="/passes">PASSES</a>
           <AuthLink />
           <a className="pbtn mint" href="/passes" style={{ padding: '12px 14px', fontSize: '9.5px' }}>
             REGISTER

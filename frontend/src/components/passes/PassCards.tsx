@@ -1,0 +1,127 @@
+'use client';
+
+import { useEffect, useState, type CSSProperties } from 'react';
+import { getConfig } from '@/lib/config';
+import { getClient, onUserChange } from '@/lib/auth';
+import { PASSES, PASS_RULES, type Pass } from '@/content/passes';
+
+const vars = (i: number) => ({ '--i': i }) as CSSProperties;
+const teamUrl = (id: string) => '/team?team_id=' + encodeURIComponent(id);
+
+interface Mine {
+  teamId: string;
+  held: string[];
+}
+
+/** Why the signed-in player's team cannot add this pass (it already has it, or a pass that covers it), or ''. */
+function heldReason(id: string, held: string[]): string {
+  if (held.includes(id)) return '✓ YOUR TEAM HAS THIS PASS';
+  if ((id === 'tech' || id === 'non-tech') && held.includes('tech-non-tech')) return '✓ IN YOUR TECH + NON-TECH PASS';
+  if ((id === 'tech' && held.includes('non-tech')) || (id === 'non-tech' && held.includes('tech')))
+    return 'NOT WITH YOUR PASS: TAKE TECH + NON-TECH';
+  return '';
+}
+
+/**
+ * The pass tickets. Passes whose sale has closed (from the API) are left out; with none left the desk says so.
+ * For a signed-in player in a team, a pass the team already has cannot be chosen again.
+ */
+export function PassCards() {
+  const [open, setOpen] = useState<Set<string> | null>(null); // null: not known yet, show every pass
+  const [mine, setMine] = useState<Mine | null>(null);
+
+  useEffect(() => {
+    fetch(getConfig().apiBase + '/api/passes')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || !Array.isArray(d.passes)) return;
+        setOpen(
+          new Set(
+            (d.passes as { id: string; on_sale?: boolean }[]).filter((p) => p.on_sale !== false).map((p) => p.id),
+          ),
+        );
+      })
+      .catch(() => {});
+    return onUserChange(async (u) => {
+      if (!u) return setMine(null);
+      try {
+        const s = (await getClient()?.auth.getSession())?.data.session;
+        if (!s) return;
+        const r = await fetch(getConfig().apiBase + '/api/me/teams', {
+          headers: { Authorization: 'Bearer ' + s.access_token },
+        });
+        const d = await r.json().catch(() => ({}));
+        const t = Array.isArray(d.teams) ? d.teams[0] : null;
+        setMine(t ? { teamId: t.id, held: t.pass_ids || [] } : null);
+      } catch {
+        setMine(null);
+      }
+    });
+  }, []);
+
+  // REGISTER on an event opens /passes#pass-<id>: tickets above load late and push the card down, so scroll again.
+  useEffect(() => {
+    if (!open || !location.hash.startsWith('#pass-')) return;
+    const t = setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' }), 600);
+    return () => clearTimeout(t);
+  }, [open, mine]);
+
+  const list: Pass[] = open ? PASSES.filter((p) => open.has(p.id)) : PASSES;
+  if (!list.length) {
+    return (
+      <div className="box notes" id="no-passes">
+        <b>NO PASSES AVAILABLE</b>
+        <p>Registration is closed for every pass right now. Check back later or contact us.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="tickets">
+      {list.map((p, i) => {
+        const why = mine ? heldReason(p.id, mine.held) : '';
+        return (
+          <article
+            className={'ticket' + (why ? ' held' : '')}
+            id={`pass-${p.id}`}
+            data-pass={p.id}
+            style={vars(i)}
+            key={p.id}
+          >
+            <div className="t-main">
+              <div className="t-top">
+                <span>ADMIT ONE TEAM</span>
+                <span>
+                  {p.id === 'hackathon' ? '3 + 9 JAN 2027' : p.id === 'workshop' ? '9 JAN 2027' : '8–9 JAN 2027'}
+                </span>
+              </div>
+              <h2>{p.title}</h2>
+              <p className="t-blurb">{p.blurb}</p>
+              <ul className="t-events">
+                {p.events.map((e) => (
+                  <li key={e}>{e}</li>
+                ))}
+              </ul>
+              <div className="t-price">
+                {p.price}
+                <small>/ {PASS_RULES.per}</small>
+              </div>
+              {why ? (
+                <span className="pbtn wide" aria-disabled="true">
+                  {why}
+                </span>
+              ) : (
+                <a className="pbtn mint wide" href={mine ? teamUrl(mine.teamId) : '#inbox'}>
+                  {mine ? '▶ BUY IT ON YOUR TEAM PAGE' : '▶ GET IT ON YOUR TEAM PAGE'}
+                </a>
+              )}
+            </div>
+            <div className="t-stub" aria-hidden="true">
+              <span>AN27 · {p.code}</span>
+              <i />
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
