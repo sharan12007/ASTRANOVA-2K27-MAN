@@ -2,7 +2,9 @@
 .qr{display:block;width:min(260px,70vw);height:auto;margin:6px auto 14px;background:#fff;padding:8px;image-rendering:pixelated}
 .qrbox{text-align:center}
 .qrs{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 26px}
-.qrs figure{margin:0}.qrs figcaption{font:14px var(--px);color:var(--mint)}
+.qrs figure{margin:0}.qrs figcaption{font:14px var(--px);color:var(--mint);text-align:center;max-width:300px;margin:6px auto 0}
+.qrs .qr-pass{display:block;line-height:1.35;overflow-wrap:anywhere}
+.qrs .qr-pass small{display:block;font:18px/1.2 var(--vt);color:var(--ink);text-transform:uppercase;margin:3px 0 6px}
 .shotprev{max-width:180px;max-height:240px;border:2px solid var(--mint3);display:block}
 .payform{display:grid;gap:10px}.payform label{display:grid;gap:6px;font:16px var(--vt)}
 .plist{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}

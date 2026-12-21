@@ -141,10 +141,11 @@ async function createPayment(teamId, user, body) {
     let kind, passIds, emails;
     if (body && body.members) {
       kind = 'members';
-      if (!held.length) throw new HttpError(409, 'your team has no passes yet: choose passes first');
+      // an individual pass (the Workshop Pass) is per person: members who join later need not buy it
+      passIds = held.filter(id => !teams.isIndividual(id));
+      if (!passIds.length) throw new HttpError(409, held.length ? 'nothing to pay: the Workshop Pass is per person, so new members do not need it' : 'your team has no passes yet: choose passes first');
       emails = people.filter(p => !p.covered).map(p => p.email);
       if (!emails.length) throw new HttpError(409, 'every member has already paid');
-      passIds = held;
     } else {
       kind = 'passes';
       const want = [...new Set((Array.isArray(body && body.passes) ? body.passes : []).map(x => String(x).trim()))];
@@ -156,7 +157,7 @@ async function createPayment(teamId, user, body) {
         if (why) throw new HttpError(409, `${pass.title}: ${why}`);
       }
       const unpaid = people.filter(p => !p.covered);
-      if (held.length && unpaid.length) {
+      if (held.some(id => !teams.isIndividual(id)) && unpaid.length) {
         throw new HttpError(409, `${unpaid.map(p => p.email).join(', ')} joined after your passes were bought. Pay for them first (MEMBERS WHO HAVE NOT PAID), then add new passes`);
       }
       passIds = catalog.filter(p => want.includes(p.id)).map(p => p.id); // in pass order
@@ -379,6 +380,16 @@ async function settleTeam(c, teamId) {
     `delete from entry_members em using team_people tp
       where em.team_id = $1 and tp.team_id = em.team_id and tp.email = em.email and not tp.paid
         and not exists (select 1 from entry_rounds er where er.entry_id = em.entry_id and er.checked_in_at is not null)`, [teamId]);
+  // an individual pass's events (the Workshop): players who no longer hold that pass leave the line-up
+  const holders = await teams.individualHolders(teamId, c);
+  for (const passId of teams.INDIVIDUAL) {
+    await c.query(
+      `delete from entry_members em
+        where em.team_id = $1 and em.event_id in (select event_id from pass_events where pass_id = $2)
+          and not (em.email = any($3::text[]))
+          and not exists (select 1 from entry_rounds er where er.entry_id = em.entry_id and er.checked_in_at is not null)`,
+      [teamId, passId, [...(holders.get(passId) || [])]]);
+  }
   // entries that became smaller than their event allows
   const small = await c.query(
     `delete from entries e using events ev

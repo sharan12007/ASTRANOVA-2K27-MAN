@@ -750,6 +750,7 @@ function TeamInfo({ c }: { c: Data | null | undefined }) {
             {p.role === 'captain' ? ' ★ CAPTAIN' : ''}
             {p.college ? ' · ' + p.college : ''}
             {p.paid === false ? ' · NOT PAID' : ''}
+            {p.individual_passes?.length ? ' · ' + (p.individual_passes as string[]).join(' + ') : ''}
           </li>
         ))}
       </ul>

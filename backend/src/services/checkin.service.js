@@ -41,10 +41,13 @@ async function findTeam({ code, team_id }) {
 // What the scanner shows for any team QR: the team, its people, and for the scanned pass
 // (or every approved pass) each event with the line-ups the captain registered.
 async function teamCard(team, people) {
+  // the team's approved passes, plus individual passes (the Workshop Pass) its members hold
+  const held = [...new Set(people.flatMap(p => p.holds || []))];
   const passes = (await db.query(
-    `select pt.id, pt.title from orders o join pass_types pt on pt.id = o.pass_id
-      where o.team_id = $1 and o.status = 'paid' and ($2::text is null or pt.id = $2)
-      group by pt.id, pt.title, pt.sort_order order by pt.sort_order`, [team.id, team.pass_id || null])).rows;
+    `select pt.id, pt.title from pass_types pt
+      where (pt.id in (select pass_id from orders where team_id = $1 and status = 'paid') or pt.id = any($3::text[]))
+        and ($2::text is null or pt.id = $2)
+      order by pt.sort_order`, [team.id, team.pass_id || null, held])).rows;
   const nameOf = email => (people.find(p => p.email === email) || {}).full_name || email;
   const out = [];
   // every pass's events and the team's line-ups: two queries in all, not two per pass
@@ -62,8 +65,11 @@ async function teamCard(team, people) {
   ]) : [[], []];
   for (const ps of passes) {
     const evs = allEvs.filter(e => e.pass_id === ps.id);
+    const ind = teams.isIndividual(ps.id);
     out.push({
       id: ps.id, title: ps.title,
+      // an individual pass: only these people hold it
+      holders: ind ? people.filter(p => (p.holds || []).includes(ps.id)).map(p => p.full_name || p.email) : null,
       events: evs.map(ev => ({
         id: ev.id, title: ev.title, min_size: ev.min_size, max_size: ev.max_size,
         entries: entries.filter(x => x.event_id === ev.id).map(x => ({ label: x.label, players: x.members.map(nameOf) }))
@@ -72,7 +78,8 @@ async function teamCard(team, people) {
   }
   return {
     scanned_pass: team.pass_id ? (passes[0] ? passes[0].title : 'PASS NOT APPROVED') : null,
-    people: people.map(p => ({ name: p.full_name || p.email, email: p.email, college: p.college, role: p.role, paid: !!p.paid })),
+    people: people.map(p => ({ name: p.full_name || p.email, email: p.email, college: p.college, role: p.role, paid: !!p.entry,
+                               individual_passes: p.hold_titles || [] })),
     passes: out
   };
 }
@@ -85,12 +92,22 @@ async function getRound(eventId, roundNo) {
   return rows[0];
 }
 
+// The team's people. holds: the individual passes (the Workshop Pass) each one holds;
+// entry: may enter at the gate (paid for the team's passes, or holds an individual pass).
 async function accepted(teamId) {
-  const { rows } = await db.query(
+  const [{ rows }, holders, titles] = await Promise.all([db.query(
     `select tp.email, tp.role, tp.paid, coalesce(tp.full_name, p.full_name) as full_name, coalesce(tp.college, p.college) as college
        from team_people tp left join participants p on p.user_id = tp.user_id
       where tp.team_id = $1 and tp.status = 'accepted'
-      order by (tp.role = 'captain') desc, tp.invited_at`, [teamId]);
+      order by (tp.role = 'captain') desc, tp.invited_at`, [teamId]),
+    teams.individualHolders(teamId),
+    db.query('select id, title from pass_types where id = any($1)', [teams.INDIVIDUAL]).then(r => new Map(r.rows.map(x => [x.id, x.title])))
+  ]);
+  rows.forEach(p => {
+    p.holds = [...holders].filter(([, set]) => set.has(p.email)).map(([id]) => id);
+    p.hold_titles = p.holds.map(id => titles.get(id) || id);
+    p.entry = !!p.paid || p.holds.length > 0;
+  });
   return rows;
 }
 
@@ -122,13 +139,18 @@ async function entriesFor(teamId, eventId) {
 async function lookup(staffCtx, body) {
   const team = await findTeam(body);
   await teams.applyDefaultsIfLocked(team.id);
-  const [people, passes] = await Promise.all([
-    accepted(team.id),
-    db.query(
-      `select pt.title from orders o join pass_types pt on pt.id = o.pass_id
-        where o.team_id = $1 and o.status = 'paid' order by pt.sort_order`, [team.id]).then(r => r.rows.map(x => x.title))
-  ]);
-  const base = { team: { id: team.id, name: team.name, passes }, mode: body.mode, card: await teamCard(team, people) };
+  const people = await accepted(team.id);
+  const card = await teamCard(team, people);
+  // pass titles; an individual pass (the Workshop Pass) names who holds it
+  const passes = card.passes.map(p => (p.holders && p.holders.length ? p.title + ' (' + p.holders.join(', ') + ')' : p.title));
+  if (team.pass_id) {
+    // a per-pass QR: the scanned pass only; the other approved passes are still listed
+    passes.length = 0;
+    passes.push(...(await db.query(
+      `select distinct pt.title, pt.sort_order from orders o join pass_types pt on pt.id = o.pass_id
+        where o.team_id = $1 and o.status = 'paid' order by pt.sort_order`, [team.id])).rows.map(x => x.title));
+  }
+  const base = { team: { id: team.id, name: team.name, passes }, mode: body.mode, card };
 
   if (body.mode === 'gate') {
     const day = body.day;
@@ -150,7 +172,8 @@ async function lookup(staffCtx, body) {
       people: people.map(p => {
         const hit = g.find(x => x.email === p.email);
         return {
-          email: p.email, name: p.full_name, college: p.college, role: p.role, paid: !!p.paid,
+          email: p.email, name: p.full_name, college: p.college, role: p.role, paid: !!p.entry,
+          individual_passes: p.hold_titles,
           entered_at: hit ? hit.checked_in_at : null,
           entered_with: hit && hit.team_id !== team.id ? hit.team_name : null
         };
@@ -175,7 +198,9 @@ async function lookup(staffCtx, body) {
     const solo = ev.max_size === 1;
     const planned = new Set(list.flatMap(e => e.members));
     const checked = new Set(list.filter(e => e.rounds.some(r => r.round_no === 1 && r.checked_in_at)).flatMap(e => e.members));
-    const paidCount = people.filter(p => p.paid).length; // only paid members may play
+    // only paid members may play (an individual pass's event, e.g. the Workshop: only its holders)
+    const players = new Set(await teams.playersFor(null, team.id, round.event_id));
+    const paidCount = players.size;
     pick = {
       solo, min_size: ev.min_size, max_size: ev.max_size, max_entries: ev.max_entries,
       team_size: paidCount,
@@ -185,7 +210,7 @@ async function lookup(staffCtx, body) {
       locked: checked.size > 0,
       people: people.map(p => ({
         email: p.email, name: p.full_name || p.email, at_gate: entered ? entered.has(p.email) : null,
-        planned: planned.has(p.email), checked_in: checked.has(p.email), paid: !!p.paid
+        planned: planned.has(p.email), checked_in: checked.has(p.email), paid: players.has(p.email)
       }))
     };
   }
@@ -220,7 +245,7 @@ async function gateCheckIn(staffCtx, body) {
     const p = people.get(email);
     if (!p) throw new HttpError(400, `${email} is not in this team`);
     // a member whose passes are not paid (approved) does not get in
-    if (!p.paid) throw new HttpError(409, `NOT PAID: ${p.full_name || email} has passes left to pay and cannot enter`);
+    if (!p.entry) throw new HttpError(409, `NOT PAID: ${p.full_name || email} has passes left to pay and cannot enter`);
   }
   // ONE gate scan per team per day: whoever is ticked at that scan goes in; a second scan of the
   // same team QR (from any member's phone) is refused. A gate coordinator can undo to reopen it.
@@ -286,7 +311,8 @@ async function createEntryAndCheckIn(staffCtx, body) {
     const ev = await teams.eventConfig(round.event_id, c);
     const rows = (await c.query(
       `select email, paid from team_people where team_id = $1 and status = 'accepted'`, [team.id])).rows;
-    const people = rows.filter(r => r.paid).map(r => r.email); // only paid members may play
+    // only paid members may play (an individual pass's event, e.g. the Workshop: only its holders)
+    const people = await teams.playersFor(c, team.id, ev.id);
     const stranger = emails.find(e => !rows.some(r => r.email === e));
     if (stranger) throw new HttpError(400, `${stranger} is not in this team`);
     const unpaid = emails.find(e => !people.includes(e));

@@ -124,7 +124,8 @@ export function TeamApp() {
   const isCaptain = () => !!T && T.team.my_role === 'captain';
   const canEdit = () => isCaptain() && !T!.team.locked;
   const accepted = (v = T) => ((v?.people as Data[]) || []).filter((x) => x.status === 'accepted');
-  const unpaid = (v = T) => accepted(v).filter((x) => !x.paid && !x.in_review);
+  // the Workshop Pass is per person: only the team's shared passes leave someone unpaid
+  const unpaid = (v = T) => ((v?.due_per_person?.count || 0) > 0 ? accepted(v).filter((x) => !x.paid && !x.in_review) : []);
   const awaiting = (v = T) => ((v?.payments as Data[]) || []).find((p) => p.status === 'awaiting');
   const nameOf = (email: string) => (T?.people as Data[]).find((x) => x.email === email)?.name || email;
   const passTitle = (id: string) => (T?.pass_options as Data[]).find((p) => p.id === id)?.title || id;
@@ -487,7 +488,14 @@ export function TeamApp() {
 
   /* people */
   const u = unpaid();
-  const perPerson = (v.passes as Data[]).reduce((s, p) => s + ((v.pass_options as Data[]).find((o) => o.id === p.id)?.price || 0), 0);
+  const shared = (v.passes as Data[]).filter((p) => !p.individual); // every member holds these
+  const hasShared = shared.length > 0;
+  const perPerson = shared.reduce((s, p) => s + ((v.pass_options as Data[]).find((o) => o.id === p.id)?.price || 0), 0);
+  const indiv = (v.passes as Data[]).filter((p) => p.individual && p.status === 'paid');
+  const nameOfEmail = (e: string) => (v.people as Data[]).find((x) => x.email === e)?.name || e;
+  const qrPasses = (v.passes as Data[])
+    .filter((p) => p.status === 'paid' && (!p.individual || p.holders?.length))
+    .map((p) => ({ title: p.title as string, who: p.individual && !t.solo ? (p.holders as string[]).map(nameOfEmail).join(', ') : '' }));
   const invitedN = (v.people as Data[]).filter((x) => x.status === 'invited').length;
   const toTeam = !!t.solo;
   const toSolo = !t.solo && accepted().length === 1 && !invitedN && !hasPasses;
@@ -502,9 +510,10 @@ export function TeamApp() {
         ? 'The team is locked.'
         : v.people.length < v.max_people
           ? 'Add up to ' + (v.max_people - 1) + ' friends by their Google email. They must sign in on this website first, then they accept your request in their INBOX on the passes page.' +
-            (hasPasses
+            (hasShared
               ? ' Your team has already bought ' + v.due_per_person.titles.join(' + ') + ': only someone who already holds the same pass' + (v.due_per_person.count === 1 ? '' : 'es') + ' can be added. Anyone else is declined.'
-              : ' Add everyone before you pay: once your team has bought passes, only someone who already holds the same passes can join.')
+              : ' Add everyone before you pay: once your team has bought passes, only someone who already holds the same passes can join.') +
+            ' The Workshop Pass is per person: a friend can join without it.'
           : 'Your team is full.'
       : 'Only the captain can add or remove people.';
 
@@ -580,25 +589,30 @@ export function TeamApp() {
           </div>
 
           <div className="box qrbox">
-            <p className="kicker">{'// TEAM QR'}</p>
+            <p className="kicker">{t.solo ? '// YOUR QR' : '// TEAM QR'}</p>
             <div className="qrs">
               {t.qr && (
                 <figure>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img className="qr" src={t.qr} alt="Team QR" />
+                  <img className="qr" src={t.qr} alt={t.solo ? 'Your QR' : 'Team QR'} />
                   <figcaption>
-                    {(v.passes as Data[])
-                      .filter((p) => p.status === 'paid')
-                      .map((p) => p.title)
-                      .join(' + ')}
+                    {qrPasses.map((x, i) => (
+                      <span className="qr-pass" key={i}>
+                        {x.title}
+                        {x.who && <small>{'ONLY ' + x.who}</small>}
+                      </span>
+                    ))}
                   </figcaption>
                 </figure>
               )}
             </div>
             <p className="hint">
               {t.qr
-                ? 'One QR for the whole team, with all your passes. Every member sees the same QR. Show it at the gate and at each event desk, with your college ID: it shows your team, passes and who plays in each event.'
-                : 'Your team QR appears here once the organisers approve your payment.'}
+                ? t.solo
+                  ? 'Your own QR, with your passes. Show it at the gate and at each event desk, with your college ID.'
+                  : 'One QR for the whole team, with all your passes. Every member sees the same QR. Show it at the gate and at each event desk, with your college ID: it shows your team, passes and who plays in each event.' +
+                    (indiv.length ? ' The Workshop Pass is per person: the QR names the members who hold it, and only they enter the workshop.' : '')
+                : (t.solo ? 'Your QR' : 'Your team QR') + ' appears here once the organisers approve your payment.'}
             </p>
             {t.qr && (
               <div className="row no-print" style={{ justifyContent: 'center' }}>
@@ -631,7 +645,13 @@ export function TeamApp() {
                     ) : (
                       <span className="tag wait">REQUEST WAITING</span>
                     )}
-                    {pp.status === 'accepted' && hasPasses && (
+                    {pp.status === 'accepted' && (pp.individual_passes as string[] | undefined)?.length ? (
+                      <>
+                        {' '}
+                        <span className="tag ok">✓ {(pp.individual_passes as string[]).join(' + ')}</span>
+                      </>
+                    ) : null}
+                    {pp.status === 'accepted' && hasShared && (
                       <>
                         {' '}
                         {pp.paid ? (
@@ -701,7 +721,7 @@ export function TeamApp() {
               <div className="no-print">
                 <p className="warnbar" style={{ margin: '14px 0 10px' }}>
                   {u.length} MEMBER{u.length === 1 ? ' HAS' : 'S HAVE'} NOT PAID: {u.map((x) => x.name || x.email).join(', ')}. Every member
-                  holds the same passes: {rupees(perPerson)} each for {(v.passes as Data[]).map((p) => p.title).join(' + ')}.
+                  holds the same passes: {rupees(perPerson)} each for {shared.map((p) => p.title).join(' + ')}.
                 </p>
                 <button className="pbtn mint" type="button" disabled={busy === 'payMembers'} onClick={() => startPayment({ members: true }, 'payMembers')}>
                   PAY FOR {u.length === 1 ? 'THIS MEMBER' : 'THESE MEMBERS'} · {rupees(perPerson * u.length)}

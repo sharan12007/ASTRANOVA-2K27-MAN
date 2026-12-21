@@ -17,6 +17,55 @@ const LABELS = 'ABCDEFGH';
 // A pass counts (its events open) while its payment is under review or once it is approved.
 const LIVE = `('paid', 'review')`;
 
+/* ---------------- individual passes (the Workshop Pass) ----------------
+   An individual pass belongs to one person, never to the whole team:
+   - a team and a person who joins it need not share it (no request or ACCEPT waits for it);
+   - a player who chose PLAY ALONE and bought it has it on their own QR;
+   - in a team, only the members who hold it can play its events, and the team QR names them.
+   Who holds it: everyone an approved payment for it covered (in any team, so it moves with a
+   solo player who joins a team), or a paid member of an older Google Form team that bought it. */
+const INDIVIDUAL = ['workshop'];
+const isIndividual = id => INDIVIDUAL.includes(id);
+const INDIVIDUAL_NAME = { workshop: 'Workshop Pass' };
+const NOT_INDIVIDUAL = `pass_id <> all('{${INDIVIDUAL.join(',')}}'::text[])`;
+
+// The team's accepted members who hold each individual pass → Map(pass_id → Set(email))
+async function individualHolders(teamId, c) {
+  const run = c || db;
+  const { rows } = await run.query(
+    `with ppl as (select email from team_people where team_id = $1 and status = 'accepted')
+     select x.pid as pass_id, e.email
+       from payments p cross join lateral unnest(p.emails) as e(email) cross join lateral unnest(p.pass_ids) as x(pid)
+      where p.status = 'approved' and x.pid = any($2) and e.email in (select email from ppl)
+     union
+     select o.pass_id, tp.email from team_people tp
+       join orders o on o.team_id = tp.team_id and o.status = 'paid' and o.payment_id is null
+      where tp.paid and o.pass_id = any($2) and tp.email in (select email from ppl)`, [teamId, INDIVIDUAL]);
+  const out = new Map();
+  rows.forEach(r => { (out.get(r.pass_id) || out.set(r.pass_id, new Set()).get(r.pass_id)).add(r.email); });
+  return out;
+}
+
+// The individual pass an event belongs to (its players must hold it), or null.
+async function individualPassOf(eventId, c) {
+  const { rows } = await (c || db).query(
+    `select pass_id from pass_events where event_id = $1 and pass_id = any($2) limit 1`, [eventId, INDIVIDUAL]);
+  return rows[0] ? rows[0].pass_id : null;
+}
+
+// Who may play this event for the team (captain first): paid members, or for an individual
+// pass's event the members who hold that pass.
+async function playersFor(c, teamId, eventId) {
+  const run = c || db;
+  const people = (await run.query(
+    `select email, paid from team_people where team_id = $1 and status = 'accepted'
+      order by (role = 'captain') desc, invited_at`, [teamId])).rows;
+  const ind = await individualPassOf(eventId, run);
+  if (!ind) return people.filter(p => p.paid).map(p => p.email);
+  const holders = (await individualHolders(teamId, run)).get(ind) || new Set();
+  return people.filter(p => holders.has(p.email)).map(p => p.email);
+}
+
 /* ---------------- batched inserts ---------------- */
 // Writes entries and their members in two statements instead of one per row.
 // groups: [{ id, label, emails: [] }]
@@ -96,6 +145,12 @@ async function myTeams(user) {
        from team_people tp join teams t on t.id = tp.team_id
       where tp.status = 'accepted' and (tp.email = $1 or tp.user_id = $2::uuid)
       order by (tp.role = 'captain') desc, t.created_at`, [user.email, user.id]);
+  // An individual pass (the Workshop Pass) counts for this person only if they hold it.
+  await Promise.all(rows.map(async t => {
+    const held = await individualHolders(t.id);
+    const mine = [...held].filter(([, set]) => set.has(user.email)).map(([id]) => id);
+    t.pass_ids = [...new Set(t.pass_ids.filter(id => !isIndividual(id)).concat(mine))];
+  }));
   return rows;
 }
 
@@ -108,10 +163,11 @@ async function listInvites(email) {
                         from orders o join pass_types pt on pt.id = o.pass_id
                        where o.team_id = t.id and o.status in ${LIVE}), '') as passes,
             -- joining this team means paying for all of its passes (price per person)
+            -- (an individual pass such as the Workshop Pass is not shared: the person need not hold it)
             (select count(*)::int from pass_types pt
-              where pt.id in (select pass_id from orders o where o.team_id = t.id and o.status in ${LIVE})) as passes_due,
+              where pt.id in (select pass_id from orders o where o.team_id = t.id and o.status in ${LIVE} and o.${NOT_INDIVIDUAL})) as passes_due,
             (select coalesce(sum(pt.amount), 0)::text from pass_types pt
-              where pt.id in (select pass_id from orders o where o.team_id = t.id and o.status in ${LIVE})) as due_amount,
+              where pt.id in (select pass_id from orders o where o.team_id = t.id and o.status in ${LIVE} and o.${NOT_INDIVIDUAL})) as due_amount,
             tp.invited_at
        from team_people tp
        join teams t on t.id = tp.team_id
@@ -149,11 +205,17 @@ async function teamEventIds(teamId, c) {
   const { rows } = await run.query(
     `select distinct pe.event_id from orders o join pass_events pe on pe.pass_id = o.pass_id
       where o.team_id = $1 and o.status = 'paid'`, [teamId]);
-  return new Set(rows.map(r => r.event_id));
+  const out = new Set(rows.map(r => r.event_id));
+  // an individual pass a member holds (e.g. bought while playing alone) opens its events for them
+  const held = [...(await individualHolders(teamId, run)).keys()];
+  if (held.length) {
+    (await run.query('select event_id from pass_events where pass_id = any($1)', [held])).rows.forEach(r => out.add(r.event_id));
+  }
+  return out;
 }
 
 // What one person must pay to hold the same passes as the rest of the team:
-// every pass the team has (approved or under review). → { pass_ids, titles, count, per_person }
+// every pass the team has (approved or under review), except individual passes (the Workshop Pass). → { pass_ids, titles, count, per_person }
 function dueOf(rows) {
   return {
     pass_ids: rows.map(r => r.id),
@@ -169,7 +231,7 @@ async function passesDue(teamId, c) {
   const run = c || db;
   const { rows } = await run.query(
     `select pt.id, pt.title, pt.amount from pass_types pt
-      where pt.id in (select pass_id from orders where team_id = $1 and status in ${LIVE})
+      where pt.id in (select pass_id from orders where team_id = $1 and status in ${LIVE} and ${NOT_INDIVIDUAL})
       order by pt.sort_order, pt.id`, [teamId]);
   return dueOf(rows);
 }
@@ -180,7 +242,7 @@ async function passesDueMany(teamIds, c) {
   const { rows } = await run.query(
     `select o.team_id, pt.id, pt.title, pt.amount
        from pass_types pt
-       join (select distinct team_id, pass_id from orders where team_id = any($1) and status in ${LIVE}) o
+       join (select distinct team_id, pass_id from orders where team_id = any($1) and status in ${LIVE} and ${NOT_INDIVIDUAL}) o
          on o.pass_id = pt.id
       order by pt.sort_order, pt.id`, [teamIds]);
   const by = new Map();
@@ -258,7 +320,7 @@ function compareWith(due, raw, review, titles) {
   const missing = idx.map(i => due.titles[i]);
   const reviewing = idx.filter(i => inReview.has(due.pass_ids[i])).map(i => due.titles[i]);
   const missingAmount = idx.reduce((s, i) => s + due.amounts[i], 0);
-  const extraIds = [...new Set(raw.filter(id => !team.has(id)))];
+  const extraIds = [...new Set(raw.filter(id => !team.has(id) && !isIndividual(id)))];
   const order = titleCache ? titleCache.order : [];
   extraIds.sort((a, b) => order.indexOf(a) - order.indexOf(b));
   const extra = extraIds.map(id => titles.get(id) || id);
@@ -512,9 +574,8 @@ async function rename(teamId, user, name) {
 // Used by the captain's planner and by the event desk. Returns the new entry ids.
 async function writeEntries(c, teamId, ev, entries) {
   const eventId = ev.id;
-  const people = await c.query(
-    `select email from team_people where team_id = $1 and status = 'accepted' and paid`, [teamId]);
-  const allowed = new Set(people.rows.map(r => r.email));
+  const ind = await individualPassOf(eventId, c);
+  const allowed = new Set(await playersFor(c, teamId, eventId));
   const list = entries.map(e => [...new Set(e.map(x => String(x).trim().toLowerCase()))]).filter(e => e.length);
   if (list.length > ev.max_entries) {
     throw new HttpError(400, `${ev.title}: a team may send at most ${ev.max_entries} entr${ev.max_entries === 1 ? 'y' : 'ies'}`);
@@ -525,7 +586,7 @@ async function writeEntries(c, teamId, ev, entries) {
       throw new HttpError(400, `${ev.title}: each entry needs ${ev.min_size === ev.max_size ? ev.min_size : ev.min_size + ' to ' + ev.max_size} player${ev.max_size === 1 ? '' : 's'}`);
     }
     for (const email of e) {
-      if (!allowed.has(email)) throw new HttpError(400, `${email} is not a paid member of this team`);
+      if (!allowed.has(email)) throw new HttpError(400, ind ? `${email} does not hold the ${INDIVIDUAL_NAME[ind] || ind}` : `${email} is not a paid member of this team`);
       if (seen.has(email)) throw new HttpError(400, `${email} can play ${ev.title} only once`);
       seen.add(email);
     }
@@ -620,12 +681,12 @@ async function addEntry(teamId, user, eventId, members) {
     if (!(await teamEventIds(teamId, c)).has(eventId)) throw new HttpError(403, 'this event is not in an approved pass of your team (events open once the organisers approve your payment)');
     assertEventOpen(ev);
     const list = [...new Set((members || []).map(x => String(x).trim().toLowerCase()).filter(Boolean))];
-    const paid = new Set((await c.query(
-      `select email from team_people where team_id = $1 and status = 'accepted' and paid`, [teamId])).rows.map(r => r.email));
+    const ind = await individualPassOf(eventId, c);
+    const paid = new Set(await playersFor(c, teamId, eventId)); // individual pass: only its holders
     const already = new Set((await c.query(
       `select email from entry_members where team_id = $1 and event_id = $2`, [teamId, eventId])).rows.map(r => r.email));
     for (const e of list) {
-      if (!paid.has(e)) throw new HttpError(400, `${e} is not a paid member of your team`);
+      if (!paid.has(e)) throw new HttpError(400, ind ? `${e} does not hold the ${INDIVIDUAL_NAME[ind] || ind}` : `${e} is not a paid member of your team`);
       if (already.has(e)) throw new HttpError(400, `${e} is already registered for ${ev.title}`);
     }
     const left = [...paid].filter(e => !already.has(e)).length;
@@ -764,7 +825,7 @@ async function teamView(teamId, viewer) {
   const at = await lockAt();
   await applyDefaultsIfLocked(teamId, at);
   // independent reads run side by side, each on its own pooled connection
-  const [teamRes, peopleRes, passesRes, eventsRes, entriesRes, erRes, due] = await Promise.all([
+  const [teamRes, peopleRes, passesRes, eventsRes, entriesRes, erRes, due, holders] = await Promise.all([
     db.query(
     `select t.id, t.name, t.qr_code, t.captain_user_id, t.form_team_id, t.solo from teams t where t.id = $1`, [teamId]),
     db.query(
@@ -793,13 +854,41 @@ async function teamView(teamId, viewer) {
     db.query(
     `select er.entry_id, er.round_no, er.checked_in_at, er.result
        from entry_rounds er join entries e on e.id = er.entry_id where e.team_id = $1`, [teamId]),
-    passesDue(teamId)
+    passesDue(teamId),
+    individualHolders(teamId)
   ]);
   const team = teamRes.rows[0];
   if (!team) throw new HttpError(404, 'team not found');
   const people = peopleRes.rows;
   const passes = passesRes.rows.map(p => ({ id: p.id, title: p.title, status: p.approved ? 'paid' : 'review' }));
   const events = eventsRes.rows;
+  // Individual passes (the Workshop Pass): each belongs to the members who hold it. One a member
+  // holds that the team never bought (e.g. bought while playing alone) still shows, with its events.
+  const extraInd = [...holders.keys()].filter(id => !passes.some(p => p.id === id));
+  if (extraInd.length) {
+    const [pt, ev] = await Promise.all([
+      db.query('select id, title from pass_types where id = any($1) order by sort_order', [extraInd]),
+      db.query(
+        `select e.id, e.title, e.category, e.min_size, e.max_size, e.max_entries, e.capacity, e.sort_order, e.register_until,
+                true as approved
+           from pass_events pe join events e on e.id = pe.event_id
+          where pe.pass_id = any($1) and not (e.id = any($2::text[]))`, [extraInd, events.map(e => e.id)])
+    ]);
+    pt.rows.forEach(p => passes.push({ id: p.id, title: p.title, status: 'paid' }));
+    events.push(...ev.rows);
+    events.sort((a, b) => a.sort_order - b.sort_order);
+  }
+  const titleOf = id => (passes.find(p => p.id === id) || {}).title || id;
+  passes.forEach(p => {
+    p.individual = isIndividual(p.id);
+    if (p.individual) p.holders = [...(holders.get(p.id) || [])];
+  });
+  // event id → the individual pass it belongs to
+  const indEvent = new Map();
+  if (holders.size || passes.some(p => p.individual)) {
+    (await db.query('select event_id, pass_id from pass_events where pass_id = any($1)', [INDIVIDUAL])).rows
+      .forEach(r => indEvent.set(r.event_id, r.pass_id));
+  }
   const evIds = events.map(e => e.id);
   const entries = entriesRes.rows;
   const er = erRes.rows;
@@ -832,7 +921,10 @@ async function teamView(teamId, viewer) {
       }))
     }));
     const playing = new Set(myEntries.flatMap(e => e.members));
-    const free = paidEmails.filter(e => !playing.has(e));
+    const ind = indEvent.get(ev.id);
+    // an individual pass's event: only the members who hold that pass can play it
+    const players = ind ? people.filter(p => p.status === 'accepted' && (holders.get(ind) || new Set()).has(p.email)).map(p => p.email) : paidEmails;
+    const free = players.filter(e => !playing.has(e));
     const closed = !!ev.register_until && Date.now() >= new Date(ev.register_until).getTime();
     let can_register = !!ev.approved && !closed && myEntries.length < ev.max_entries && free.length >= ev.min_size;
     let note = null;
@@ -842,7 +934,9 @@ async function teamView(teamId, viewer) {
     else if (free.length < ev.min_size) {
       note = myEntries.length
         ? `${free.length === 0 ? 'No members are' : free.length + ' member' + (free.length === 1 ? ' is' : 's are')} left. ${ev.title} needs ${ev.min_size}: more members required`
-        : `${ev.title} needs at least ${ev.min_size} paid member${ev.min_size === 1 ? '' : 's'}: more members required`;
+        : ind
+          ? `Only members who hold the ${titleOf(ind)} can play ${ev.title}`
+          : `${ev.title} needs at least ${ev.min_size} paid member${ev.min_size === 1 ? '' : 's'}: more members required`;
     }
     return {
       id: ev.id, title: ev.title, category: ev.category,
@@ -878,10 +972,19 @@ async function teamView(teamId, viewer) {
   // ONE team QR, made once a payment is approved. Inside: the code the scanner looks up, plus the
   // team's details as plain text, so any phone camera also shows who the team is.
   const approvedPasses = passes.filter(p => p.status === 'paid');
-  const qr = approvedPasses.length ? await teamTicketQr(team.qr_code, [
+  const nameOfP = p => p.full_name || p.email;
+  // an individual pass names who holds it (in a team, only those members have it)
+  const passLine = p => (p.individual
+    ? p.title + ' (' + accepted.filter(x => p.holders.includes(x.email)).map(nameOfP).join(', ') + ')'
+    : p.title);
+  const shownPasses = approvedPasses.filter(p => !p.individual || p.holders.length);
+  const qr = shownPasses.length ? await teamTicketQr(team.qr_code, team.solo ? [
+    'PLAYER ' + accepted.map(nameOfP).join(', ') + ' · PLAYING ALONE · ' + team.id,
+    'PASSES ' + shownPasses.map(p => p.title).join(' + ')
+  ] : [
     'TEAM ' + (team.name || '(no name yet)') + ' · ' + team.id,
-    'PASSES ' + approvedPasses.map(p => p.title).join(' + '),
-    'PEOPLE ' + accepted.map(p => (p.full_name || p.email) + (p.role === 'captain' ? ' (captain)' : '')).join(', ')
+    'PASSES ' + shownPasses.map(passLine).join(' + '),
+    'PEOPLE ' + accepted.map(p => nameOfP(p) + (p.role === 'captain' ? ' (captain)' : '')).join(', ')
   ]) : null;
   return {
     team: {
@@ -892,28 +995,31 @@ async function teamView(teamId, viewer) {
       my_role: viewer.role,
       locked: !!at && Date.now() >= at.getTime(),
       lock_at: at,
-      approved: passes.some(p => p.status === 'paid'),
+      approved: shownPasses.length > 0,
       qr
     },
     // what a member who is not paid (or a waiting request) must pay to hold the team's passes
     // A waiting request counts only the passes that person does not hold yet (they may already hold them all).
     people: people.map(p => {
       let passesDueOut = null, holds = false;
-      if (passes.length && p.status === 'invited') {
+      if (due.count && p.status === 'invited') {
         const cmp = compareWith(due, invitedState.held.get(p.email) || [], invitedState.review.get(p.email) || [], titles);
         holds = !cmp.missing.length;
         if (!holds) {
           passesDueOut = { count: cmp.missing.length, titles: cmp.missing, amount: cmp.missingAmount,
                            in_review: cmp.reviewing.length === cmp.missing.length };
         }
-      } else if (passes.length && !p.paid && !(p.in_review && p.status === 'accepted')) {
+      } else if (due.count && !p.paid && !(p.in_review && p.status === 'accepted')) {
         passesDueOut = { count: due.count, titles: due.titles, amount: due.per_person };
       }
       return {
         email: p.email, role: p.role, status: p.status, paid: !!p.paid, in_review: !!p.in_review && !p.paid,
         name: p.full_name || null, college: p.college || null,
         holds_passes: holds, // a waiting request from someone who already holds every pass of the team
-        passes_due: passesDueOut
+        passes_due: passesDueOut,
+        // individual passes (the Workshop Pass) this member holds
+        individual_passes: p.status === 'accepted'
+          ? passes.filter(x => x.individual && x.holders.includes(p.email)).map(x => x.title) : []
       };
     }),
     due_per_person: due,
@@ -930,7 +1036,7 @@ async function teamView(teamId, viewer) {
 }
 
 module.exports = {
-  TEAM_MAX, lockAt, isLocked, assertOpen, lockAsCaptain, membership, requireMember, myTeams, listInvites,
+  TEAM_MAX, INDIVIDUAL, isIndividual, individualHolders, playersFor, lockAt, isLocked, assertOpen, lockAsCaptain, membership, requireMember, myTeams, listInvites,
   teamPassIds, teamEventIds, passesDue, personPasses, comparePasses, invite, accept, decline, leave, removePerson, rename, savePlan,
   createTeam, setSolo, cancelInvite, addEntry, removeEntry,
   applyDefaultsIfLocked, teamView, eventConfig, writeEntries, ensureDefaultEntries

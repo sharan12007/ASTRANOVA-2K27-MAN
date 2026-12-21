@@ -24,10 +24,11 @@ interface TeamView {
     form_team_id: string | null;
     name: string;
     my_role: string;
+    solo?: boolean;
     qr: string | null;
   };
   people: Person[];
-  passes: { id: string; title: string; status?: string }[];
+  passes: { id: string; title: string; status?: string; individual?: boolean; holders?: string[] }[];
 }
 
 async function call(path: string) {
@@ -44,9 +45,12 @@ export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
   const [list, setList] = useState<TeamView[] | null>(null);
   const [signedIn, setSignedIn] = useState(false);
   const [err, setErr] = useState('');
+  const [myEmail, setMyEmail] = useState('');
 
   const load = useCallback(async () => {
     try {
+      const s = (await getClient()?.auth.getSession())?.data.session;
+      setMyEmail(String(s?.user?.email || '').toLowerCase());
       const mine = await call('/api/me/teams');
       const views = await Promise.all(
         ((mine?.teams || []) as { id: string }[]).map((t) => call('/api/teams/' + encodeURIComponent(t.id))),
@@ -84,19 +88,26 @@ export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
           (payments are checked on 7 January).
         </p>
       )}
-      {list?.map((v) => (
+      {list?.map((v) => {
+        const solo = !!v.team.solo;
+        const nameOf = (e: string) => v.people.find((p) => p.email === e)?.name || e;
+        // the Workshop Pass is per person: in a team it names the members who hold it
+        const passLine = (p: TeamView['passes'][number]) =>
+          p.individual && !solo ? p.title + ' (' + (p.holders || []).map(nameOf).join(', ') + ')' : p.title;
+        return (
         <article className="tk" key={v.team.id}>
           <div className="tk-info">
             <span className="tk-ok">✓ PAYMENT APPROVED</span>
-            <h2>{v.team.name || 'TEAM WITHOUT A NAME'}</h2>
+            <h2>{solo ? 'PLAYING ALONE · ' + (v.team.name || '') : v.team.name || 'TEAM WITHOUT A NAME'}</h2>
             <p className="tk-id">
-              TEAM ID {v.team.form_team_id ? v.team.form_team_id + ' · ' : ''}
+              {solo ? 'INDIVIDUAL PASS · ' : 'TEAM ID '}
+              {v.team.form_team_id ? v.team.form_team_id + ' · ' : ''}
               {v.team.id}
             </p>
             <p className="tk-pass">
               {v.passes
-                .filter((p) => p.status === 'paid')
-                .map((p) => p.title)
+                .filter((p) => p.status === 'paid' && (!p.individual || (p.holders || []).length))
+                .map(passLine)
                 .join(' + ') || 'NO PASS'}
               {v.passes.some((p) => p.status !== 'paid') &&
                 ' · UNDER REVIEW: ' +
@@ -115,20 +126,26 @@ export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
                   </li>
                 ))}
             </ul>
-            <WhatsAppGroups passIds={v.passes.map((p) => p.id)} />
+            {/* the Workshop group only for members who hold the Workshop Pass */}
+            <WhatsAppGroups
+              passIds={v.passes.filter((p) => !p.individual || (p.holders || []).includes(myEmail)).map((p) => p.id)}
+            />
             <a className="pbtn mint" href={'/team?team_id=' + encodeURIComponent(v.team.id)}>
               ▶ OPEN TEAM PAGE
             </a>
           </div>
           <div className="tk-qr">
             {/* eslint-disable-next-line @next/next/no-img-element -- QR data URL from the API */}
-            <img src={v.team.qr as string} alt={'Team QR for ' + (v.team.name || v.team.id)} width={240} height={240} />
+            <img src={v.team.qr as string} alt={(solo ? 'Your QR' : 'Team QR for ') + (solo ? '' : v.team.name || v.team.id)} width={240} height={240} />
             <small>
-              One QR for your team and all its passes. Show it at the gate and at each event desk, with your college ID.
+              {solo
+                ? 'Your own QR, with your passes. Show it at the gate and at each event desk, with your college ID.'
+                : 'One QR for your team and all its passes. Show it at the gate and at each event desk, with your college ID.'}
             </small>
           </div>
         </article>
-      ))}
+        );
+      })}
     </section>
   );
 }
