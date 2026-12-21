@@ -34,7 +34,7 @@ Google Form ─▶ Google Sheet ─(Apps Script, FORM_SECRET)─▶ backend: PEN
    - adds everyone from the form (accepted, with their details);
    - adds a paid order for the pass, so its events unlock;
    - turns the form's line-up into entries where it fits the event's size rules (the rest is left for the captain on `team.html`).
-5. Every 10 minutes the sheet pulls decisions back (`GET /api/forms/decisions`): Payment status, Verified by/on.
+5. Seconds after a decision the backend calls the sheet's web app (`SHEET_WEBHOOK_URL`, `doPost` in `site-sync.gs`), which pulls decisions back (`GET /api/forms/decisions`): Payment status, Verified by/on. A 5-minute timer is the fallback.
 6. Players sign in on the site **with the Gmail they gave in the form** → `passes.html` shows *payment under review*,
    *rejected (reason)* or their team → **TEAM QR**. A second pass (same Team ID or captain email) joins the same team and QR.
 

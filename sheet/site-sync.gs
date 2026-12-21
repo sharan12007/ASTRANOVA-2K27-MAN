@@ -14,12 +14,19 @@
  *      It replaces the old Team ID trigger with onResponse (Team ID + send to site)
  *      and adds pullDecisions every 5 minutes.
  *   3. Run sendAllToSite() once to send the responses you already have.
+ *   4. INSTANT UPDATES: Deploy → New deployment → type "Web app" → Execute as: Me,
+ *      Who has access: Anyone → Deploy, and copy the Web app URL (ends in /exec).
+ *      Put that URL on the backend as SHEET_WEBHOOK_URL (Railway → Variables).
+ *      The backend then calls doPost a few seconds after any payment is approved
+ *      or rejected, so the sheet no longer waits for the 5-minute timer.
+ *      After editing this code later: Deploy → Manage deployments → edit (pencil) →
+ *      Version: New version → Deploy (the /exec URL stays the same).
  *
  *  What happens then:
  *   - every new or edited response gets its Team ID (as before) and is sent to the site
  *     as a PENDING registration; the "Site sync" column says SENT or the error;
  *   - an admin approves or rejects it on astranova2k27.com/admin.html;
- *   - every 5 minutes pullDecisions writes the decision back here:
+ *   - seconds after the decision (and every 5 minutes as a fallback) pullDecisions writes it back here:
  *     Payment status (Verified / Rejected), Verified by, Verified on, Site sync (site team id);
  *   - right after that, syncEventTabs rewrites one tab per event ("EV · PAPER PRESENTATION" …)
  *     with every team whose pass for that event is APPROVED (one row per team: who is
@@ -71,8 +78,30 @@ function setupSiteSync() {
     if (['handleFormSubmit', 'onResponse', 'pullDecisions'].indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('onResponse').forSpreadsheet(ss).onFormSubmit().create();
-  ScriptApp.newTrigger('pullDecisions').timeBased().everyMinutes(5).create();
-  Logger.log('Site sync is on. Now run sendAllToSite() once.');
+  ScriptApp.newTrigger('pullDecisions').timeBased().everyMinutes(SYNC_MINUTES).create();
+  Logger.log('Site sync is on. Now run sendAllToSite() once, then deploy this project as a Web app (step 4).');
+}
+
+// Fallback timer. The backend push (doPost) is what makes it fast; Google allows 1, 5, 10, 15 or 30.
+// Keep 5 on a free Gmail account: triggers there may run 90 minutes a day in total.
+const SYNC_MINUTES = 5;
+
+/* ---------------- instant updates: the backend calls this right after a change ---------------- */
+
+// Web app entry (Deploy → Web app). The body is {"secret": FORM_SECRET, "action": "sync"}.
+function doPost(e) {
+  let body = {};
+  try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { /* not JSON */ }
+  const out = function (o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); };
+  let secret = '';
+  try { secret = siteConfig_().secret; } catch (err) { return out({ ok: false, error: 'script not set up' }); }
+  if (!body.secret || body.secret !== secret) return out({ ok: false, error: 'wrong secret' });
+  try {
+    pullDecisions();
+    return out({ ok: true });
+  } catch (err) {
+    return out({ ok: false, error: String(err.message || err).slice(0, 200) });
+  }
 }
 
 /* ---------------- sending ---------------- */
@@ -164,8 +193,24 @@ function sendRow_(sh, row) {
 
 /* ---------------- decisions back from the site ---------------- */
 
-// Time trigger (every 5 minutes): writes approvals / rejections made on the website into the sheet.
+// Time trigger (every 5 minutes) and doPost (seconds after a change on the website).
+// One run at a time: a call that arrives during a run makes that run go once more at its end.
 function pullDecisions() {
+  const props = PropertiesService.getScriptProperties();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) { props.setProperty('SYNC_AGAIN', '1'); return; }
+  try {
+    for (let i = 0; i < 3; i++) {
+      props.deleteProperty('SYNC_AGAIN');
+      pullDecisionsNow_();
+      if (props.getProperty('SYNC_AGAIN') !== '1') break;
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function pullDecisionsNow_() {
   const cfg = siteConfig_();
   const res = UrlFetchApp.fetch(cfg.url + '/api/forms/decisions', {
     headers: { 'X-Form-Secret': cfg.secret }, muteHttpExceptions: true
@@ -233,7 +278,7 @@ function syncEventTabs() {
     }
     sh.setFrozenRows(1);
     sh.getRange(1, 1).setNote(l.title + ' · ' + rows.length + ' registered entr' + (rows.length === 1 ? 'y' : 'ies') + ' · ' + (l.pass_titles || []).join(' + ')
-      + '\nUpdated from the website ' + stamp + '. Rewritten every 5 minutes: do not type here.');
+      + '\nUpdated from the website ' + stamp + '. Rewritten after every change on the website: do not type here.');
     sh.setTabColor('#0b8043');
   });
 
@@ -347,6 +392,6 @@ function syncSitePayments() {
   }
   sh.setFrozenRows(1);
   sh.getRange(1, 1).setNote('Payments sent on the website team pages · ' + rows.length + ' · updated '
-    + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd-MMM HH:mm') + '. Rewritten every 5 minutes: do not type here. Approve or reject on the admin page.');
+    + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd-MMM HH:mm') + '. Rewritten after every change on the website: do not type here. Approve or reject on the admin page.');
   sh.setTabColor('#1155cc');
 }

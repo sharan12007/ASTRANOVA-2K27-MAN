@@ -25,6 +25,7 @@ const db = require('../db');
 const auth = require('./auth.service');
 const staffSvc = require('./staff.service');
 const cache = require('./cache');
+const sheetPush = require('./sheetpush.service');
 
 const CHANNEL = 'astra_live';
 const FLUSH_MS = 250;             // changes inside this window go out as one message
@@ -58,6 +59,7 @@ function start() {
       try { n = JSON.parse(msg.payload); } catch (e) { return; }
       queue.push(n);
       noteChanged(n && n.t);
+      sheetPush.noteChanged(n && n.t); // the Google Sheet updates within seconds
       if (!flushTimer) flushTimer = setTimeout(flush, FLUSH_MS);
     });
     const lost = err => {
