@@ -1359,9 +1359,10 @@ function Teams({ on, events }: { on: boolean; events: Data[] }) {
   }
 
   const s = q.trim().toLowerCase();
-  const list = TM.filter((t) => showMode === 'all' || t.status === showMode).filter(
-    (t) => !s || has(s, [t.name, t.id, t.form_team_id, t.captain, t.captain_phone, t.captain_email]),
-  );
+  const list = TM.filter((t) => showMode === 'all' || t.status === showMode)
+    // an event chosen: only the teams registered for it
+    .filter((t) => !csvEvent || ((t.registered_events as string[]) || []).includes(csvEvent))
+    .filter((t) => !s || has(s, [t.name, t.id, t.form_team_id, t.captain, t.captain_phone, t.captain_email]));
 
   return (
     <div className="box">
@@ -1399,14 +1400,15 @@ function Teams({ on, events }: { on: boolean; events: Data[] }) {
         <button className="pbtn" type="button" onClick={() => downloadCsv('')}>
           ⬇ ALL TEAM LISTS (CSV)
         </button>
-        <select style={{ flex: '1 1 220px' }} value={csvEvent || events[0]?.id || ''} onChange={(e) => setCsvEvent(e.target.value)}>
+        <select style={{ flex: '1 1 220px' }} aria-label="Event" value={csvEvent} onChange={(e) => setCsvEvent(e.target.value)}>
+          <option value="">ALL EVENTS</option>
           {events.map((e) => (
             <option key={e.id} value={e.id}>
               {e.title}
             </option>
           ))}
         </select>
-        <button className="pbtn" type="button" onClick={() => downloadCsv(csvEvent || events[0]?.id || '')}>
+        <button className="pbtn" type="button" onClick={() => downloadCsv(csvEvent)}>
           ⬇ THIS EVENT
         </button>
       </div>
@@ -1499,7 +1501,7 @@ function Teams({ on, events }: { on: boolean; events: Data[] }) {
             ) : (
               <tr>
                 <td colSpan={6} className="hint">
-                  NO TEAMS HERE.
+                  {csvEvent ? 'NO TEAM HAS REGISTERED FOR THIS EVENT YET.' : 'NO TEAMS HERE.'}
                 </td>
               </tr>
             )}

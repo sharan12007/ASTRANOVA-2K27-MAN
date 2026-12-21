@@ -90,7 +90,8 @@ const teamList = wrap(async (req, res) => {
               where o.team_id = t.id and o.status = 'paid') as events_total,
             (select count(distinct e.event_id)::int from entries e
               where e.team_id = t.id and e.event_id in (select pe.event_id from orders o join pass_events pe on pe.pass_id = o.pass_id
-                                                         where o.team_id = t.id and o.status = 'paid')) as events_planned
+                                                         where o.team_id = t.id and o.status = 'paid')) as events_planned,
+            coalesce((select json_agg(distinct e.event_id) from entries e where e.team_id = t.id), '[]') as registered_events
        from teams t
        join team_people cp on cp.team_id = t.id and cp.role = 'captain' and cp.status = 'accepted'
        left join participants p on p.user_id = cp.user_id
