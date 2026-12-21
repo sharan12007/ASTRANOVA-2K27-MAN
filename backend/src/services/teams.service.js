@@ -100,15 +100,12 @@ async function listInvites(email) {
        left join participants p on p.user_id = ctp.user_id
       where tp.email = $1 and tp.status = 'invited'
       order by tp.invited_at desc`, [email]);
-  // ACCEPT stays locked until the person holds every pass the team has (approved)
-  if (rows.length) {
-    const held = await personPasses(email);
-    for (const r of rows) {
-      const due = await passesDue(r.team_id);
-      const missing = due.titles.filter((t, i) => !held.has(due.pass_ids[i]));
-      r.missing_passes = missing.join(' + ');
-      r.can_accept = !missing.length;
-    }
+  // ACCEPT stays locked until both sides hold the same passes (the person's approved)
+  for (const r of rows) {
+    const { missing, extra } = await comparePasses(null, r.team_id, email);
+    r.missing_passes = listOf(missing);
+    r.extra_passes = listOf(extra);
+    r.can_accept = !missing.length && !extra.length;
   }
   return rows;
 }
@@ -146,31 +143,61 @@ async function passesDue(teamId, c) {
   };
 }
 
-// Passes a person already holds: those of a team where they are marked paid (approved).
-// The Tech + Non-Tech Pass also counts as the Tech Pass and the Non-Tech Pass.
-async function personPasses(email, c) {
+// Passes a person already holds: those of a team where they are marked paid (approved), as bought.
+async function personPassesRaw(email, c) {
   const run = c || db;
   const { rows } = await run.query(
     `select distinct o.pass_id from team_people tp
        join orders o on o.team_id = tp.team_id and o.status = 'paid'
       where tp.email = $1 and tp.paid`, [email]);
-  const held = new Set(rows.map(r => r.pass_id));
-  if (held.has('tech-non-tech')) { held.add('tech'); held.add('non-tech'); }
-  return held;
+  return rows.map(r => r.pass_id);
 }
 
-// A team that has bought passes takes a new person only if they already hold the same passes.
-// Returns '' (may join) or the decline message.
+// What a set of passes covers: the Tech + Non-Tech Pass also counts as the Tech Pass and the Non-Tech Pass.
+function covers(ids) {
+  const s = new Set(ids);
+  if (s.has('tech-non-tech')) { s.add('tech'); s.add('non-tech'); }
+  return s;
+}
+
+async function personPasses(email, c) {
+  return covers(await personPassesRaw(email, c));
+}
+
+// A team and a person who joins it must hold the same passes.
+// missing: the team's passes (approved or under review) the person does not hold (they pay for them first);
+// extra: passes the person holds that the team does not have (the team buys them first).
+async function comparePasses(c, teamId, email) {
+  const run = c || db;
+  const due = await passesDue(teamId, run);
+  const raw = await personPassesRaw(email, run);
+  const held = covers(raw), team = covers(due.pass_ids);
+  const missing = due.titles.filter((t, i) => !held.has(due.pass_ids[i]));
+  const extraIds = raw.filter(id => !team.has(id));
+  const extra = extraIds.length
+    ? (await run.query('select title from pass_types where id = any($1) order by sort_order, id', [extraIds])).rows.map(r => r.title)
+    : [];
+  return { missing, extra, due };
+}
+
+const listOf = a => a.join(' + ');
+const oneOrMore = (a, one, more) => (a.length === 1 ? one : more);
+
+// '' (may join) or the message. forCaptain: the captain sending the request (only extra passes stop it).
 async function joinBlock(c, teamId, email, forCaptain) {
-  const due = await passesDue(teamId, c);
-  if (!due.count) return '';
-  const held = await personPasses(email, c);
-  const missing = due.pass_ids.filter(id => !held.has(id));
-  if (!missing.length) return '';
-  const titles = due.titles.filter((t, i) => missing.includes(due.pass_ids[i])).join(' + ');
-  return forCaptain
-    ? `DECLINED: ${email} does not have your team's passes (${titles}). Your team has already bought its passes, so only someone who already holds the same passes can be added`
-    : `PAY FOR ${titles.toUpperCase()} FIRST: this team has ${titles}, so you can accept only once you hold the same ${missing.length === 1 ? 'pass' : 'passes'}. Choose PLAY ALONE on the passes page, pay for ${missing.length === 1 ? 'it' : 'them'}, and press ACCEPT once the organisers approve your payment`;
+  const { missing, extra } = await comparePasses(c, teamId, email);
+  if (forCaptain) {
+    return extra.length
+      ? `${email} already holds ${listOf(extra)}, which your team does not have. Both sides must hold the same passes: buy ${listOf(extra)} for your team first, then send the request`
+      : '';
+  }
+  if (extra.length) {
+    return `YOU HOLD ${listOf(extra).toUpperCase()}, WHICH THIS TEAM DOES NOT HAVE. Both sides must hold the same passes: ask the captain to buy ${oneOrMore(extra, 'it', 'them')} for the team, then press ACCEPT`;
+  }
+  if (missing.length) {
+    return `PAY FOR ${listOf(missing).toUpperCase()} FIRST: this team has ${listOf(missing)}, so you can accept only once you hold the same ${oneOrMore(missing, 'pass', 'passes')}. Choose PLAY ALONE on the passes page, pay for ${oneOrMore(missing, 'it', 'them')}, and press ACCEPT once the organisers approve your payment`;
+  }
+  return '';
 }
 
 /* ---------------- requests ---------------- */
@@ -202,8 +229,11 @@ async function invite(teamId, user, email) {
       `select t.name from team_people tp join teams t on t.id = tp.team_id
         where tp.email = $1 and tp.status = 'accepted' and tp.team_id <> $2 and not t.solo limit 1`, [email, teamId]);
     if (other.rows.length) throw new HttpError(409, 'this person is already in another team');
-    // The request is always sent. If the team has passes the person does not hold,
-    // they can ACCEPT only once they have paid for the same passes (see accept / joinBlock).
+    // Both sides must hold the same passes. A person holding a pass the team does not have: the team
+    // buys it first. A team pass the person does not hold: the request is sent, and they can
+    // ACCEPT only once they have paid for it (see accept / joinBlock).
+    const block = await joinBlock(c, teamId, email, true);
+    if (block) throw new HttpError(409, block);
     await c.query(
       `insert into team_people (team_id, email, role, status) values ($1, $2, 'member', 'invited')
        on conflict (team_id, email) do update set status = 'invited', role = 'member', user_id = null,
@@ -793,7 +823,7 @@ async function teamView(teamId, viewer) {
 
 module.exports = {
   TEAM_MAX, lockAt, isLocked, assertOpen, lockAsCaptain, membership, requireMember, myTeams, listInvites,
-  teamPassIds, teamEventIds, passesDue, personPasses, invite, accept, decline, leave, removePerson, rename, savePlan,
+  teamPassIds, teamEventIds, passesDue, personPasses, comparePasses, invite, accept, decline, leave, removePerson, rename, savePlan,
   createTeam, setSolo, cancelInvite, addEntry, removeEntry,
   applyDefaultsIfLocked, teamView, eventConfig, writeEntries, ensureDefaultEntries
 };

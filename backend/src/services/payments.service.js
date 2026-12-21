@@ -355,6 +355,15 @@ async function settleTeam(c, teamId) {
                          and p.status = 'approved')
         and not exists (select 1 from registrations r where r.team_id = tp.team_id and r.status = 'approved'
                          and r.people @> jsonb_build_array(jsonb_build_object('email', tp.email)))`, [teamId]);
+  // someone who joined holding the team's passes (paid for elsewhere, e.g. playing alone) stays paid
+  const unpaid = (await c.query(
+    `select email from team_people where team_id = $1 and status = 'accepted' and not paid`, [teamId])).rows;
+  for (const u of unpaid) {
+    const { missing, due } = await teams.comparePasses(c, teamId, u.email);
+    if (due.count && !missing.length) {
+      await c.query(`update team_people set paid = true where team_id = $1 and email = $2`, [teamId, u.email]);
+    }
+  }
   const events = await teams.teamEventIds(teamId, c);
   const removed = [];
   const gone = await c.query(

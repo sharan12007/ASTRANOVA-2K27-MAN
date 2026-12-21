@@ -48,6 +48,8 @@ interface Invite {
   due_amount?: string;
   /** passes of the team that this person does not hold yet: ACCEPT stays locked until they do */
   missing_passes?: string;
+  /** passes this person holds that the team does not have: the captain buys them first */
+  extra_passes?: string;
   can_accept?: boolean;
 }
 interface State {
@@ -219,7 +221,14 @@ export function MyStatus() {
                   ? ' · Accepting ends your play-alone entry and you join this team. Your other requests are cancelled.'
                   : ' · Accepting one request cancels your other requests.'}
             </small>
-            {i.can_accept === false && (
+            {i.can_accept === false && i.extra_passes && (
+              <p className="msg err">
+                YOU HOLD {i.extra_passes.toUpperCase()}, WHICH THIS TEAM DOES NOT HAVE. BOTH SIDES MUST HOLD THE SAME
+                PASSES: ASK THE CAPTAIN TO BUY {i.extra_passes.includes(' + ') ? 'THEM' : 'IT'} FOR THE TEAM, THEN
+                ACCEPT OPENS.
+              </p>
+            )}
+            {i.can_accept === false && i.missing_passes && (
               <p className="msg err">
                 PAY FOR {String(i.missing_passes || '').toUpperCase()} TO ACCEPT. THIS TEAM HAS{' '}
                 {i.missing_passes?.includes(' + ') ? 'THESE PASSES' : 'THIS PASS'}, SO{' '}
