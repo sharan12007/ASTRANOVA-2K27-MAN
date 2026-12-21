@@ -13,7 +13,7 @@ create table if not exists public.profiles (
   email       text not null,
   full_name   text not null check (char_length(full_name) between 1 and 60),
   college     text not null check (char_length(college) between 1 and 90),
-  phone       text not null check (phone ~ '^\+?[0-9]{10,13}$'),
+  phone       text not null constraint profiles_phone_10_digits check (phone ~ '^[0-9]{10}$'),
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );

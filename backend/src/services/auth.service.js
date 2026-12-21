@@ -99,7 +99,18 @@ async function getProfile(user) {
   const rows = await res.json().catch(() => []);
   const p = Array.isArray(rows) && rows[0];
   if (!p || !p.full_name || !p.college || !p.phone) return null;
-  return { full_name: String(p.full_name), college: String(p.college), phone: String(p.phone) };
+  const phone = tenDigitPhone(p.phone);
+  if (!phone) return null; // not 10 digits: the player must fix their profile first
+  return { full_name: String(p.full_name), college: String(p.college), phone };
 }
 
-module.exports = { requireUser, getProfile };
+// Phone numbers are exactly 10 digits. An older saved "+91 98765 43210" is read as "9876543210".
+// Anything else → '' (not valid).
+function tenDigitPhone(v) {
+  let d = String(v || '').replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return /^\d{10}$/.test(d) ? d : '';
+}
+
+module.exports = { requireUser, getProfile, tenDigitPhone };

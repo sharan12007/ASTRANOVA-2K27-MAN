@@ -19,7 +19,7 @@ Google Form ─▶ Google Sheet ─(Apps Script, FORM_SECRET)─▶ backend: PEN
 | `frontend/` | Website (Next.js static export; team, scanner, results and admin pages are React and update live), `npm run build && npm start` | Railway service 1 |
 | `backend/` | API (Node + Express + PostgreSQL), `npm start`, health `/api/health` | Railway service 2 (+ Postgres) |
 | `sheet/` | Apps Script: `astranova_forms.gs` (makes the 4 forms) + `site-sync.gs` (sends responses to the backend) | Google Apps Script |
-| `supabase/` | `01_profiles.sql` for Google sign-in profiles (already done if you use the same Supabase project) | Supabase SQL editor |
+| `supabase/` | `01_profiles.sql` for Google sign-in profiles (already done if you use the same Supabase project), then `02_phone_10_digits.sql` (10-digit phone rule) | Supabase SQL editor |
 
 ## How approval works
 

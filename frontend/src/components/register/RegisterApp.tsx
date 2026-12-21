@@ -9,6 +9,7 @@ import { andList, plain, type Msg, NO_MSG } from '@/lib/ui';
 import { EVENTS } from '@/content/events';
 import { StepBar, type StepKey } from './StepBar';
 import { track, trackThen } from '@/lib/analytics';
+import { typePhone, isPhone } from '@/lib/phone';
 
 type View = 'loading' | 'broken' | 'signin' | 'profile' | 'choose';
 
@@ -33,7 +34,6 @@ const wantQuery = (w: Want) => (w.go ? 'go=' + encodeURIComponent(w.go) : w.pass
 const teamPage = (id: string, w: Want, step: string) =>
   '/team?team_id=' + encodeURIComponent(id) + '&step=' + step + (wantQuery(w) ? '&' + wantQuery(w) : '');
 
-const cleanPhone = (v: string) => String(v || '').replace(/[^\d+]/g, '');
 const PROFILE_CACHE = 'astra_profile';
 
 interface PassInfo {
@@ -166,7 +166,7 @@ export function RegisterApp({ joinPage = false }: { joinPage?: boolean }) {
         setProf((d) => ({
           full_name: d.full_name || row.full_name || meta.full_name || meta.name || '',
           college: d.college || row.college || '',
-          phone: d.phone || row.phone || '',
+          phone: typePhone(d.phone || row.phone || ''),
         }));
         setStep('profile');
         return setView('profile');
@@ -198,10 +198,10 @@ export function RegisterApp({ joinPage = false }: { joinPage?: boolean }) {
     if (!user) return;
     const full_name = prof.full_name.trim();
     const college = prof.college.trim();
-    const phone = cleanPhone(prof.phone);
+    const phone = typePhone(prof.phone);
     if (!full_name) return (setMsg({ text: 'Please type your full name.', kind: 'err' }), nameRef.current?.focus());
     if (!college) return setMsg({ text: 'Please type your college name.', kind: 'err' });
-    if (!/^\+?\d{10,13}$/.test(phone)) return setMsg({ text: 'Please type a 10-digit phone number.', kind: 'err' });
+    if (!isPhone(phone)) return setMsg({ text: 'Phone number must be exactly 10 digits.', kind: 'err' });
     setBusy('profile');
     const { error } = await getClient()!.from('profiles').upsert({ id: user.id, email: user.email, full_name, college, phone });
     if (error) {
@@ -332,11 +332,12 @@ export function RegisterApp({ joinPage = false }: { joinPage?: boolean }) {
               PHONE (WHATSAPP)
               <input
                 type="tel"
-                inputMode="tel"
+                inputMode="numeric"
+                pattern="[0-9]{10}"
                 autoComplete="tel"
-                maxLength={16}
+                placeholder="9876543210"
                 value={prof.phone}
-                onChange={(e) => setProf({ phone: e.target.value })}
+                onChange={(e) => setProf({ phone: typePhone(e.target.value) })}
               />
             </label>
             <Line m={msg} />

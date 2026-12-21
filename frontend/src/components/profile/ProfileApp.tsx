@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { getClient, getUser, signIn, signOut, staffHome, staffInfo, takeNext } from '@/lib/auth';
+import { typePhone, isPhone } from '@/lib/phone';
 
 type View = 'loading' | 'signedOut' | 'profile' | 'broken';
 
@@ -22,7 +23,6 @@ interface ProfileRow {
 
 const NO_MSG: Msg = { text: '', kind: '' };
 const PROFILE_CACHE = 'astra_profile';
-const cleanPhone = (v: string) => String(v || '').replace(/[^\d+]/g, '');
 
 /** Google sends errors back in the URL (?error_description=… or #error_description=…). */
 function urlError() {
@@ -94,9 +94,9 @@ export function ProfileApp() {
       const f = {
         full_name: (row && row.full_name) || googleName,
         college: (row && row.college) || '',
-        phone: (row && row.phone) || '',
+        phone: typePhone((row && row.phone) || ''),
       };
-      const done = !!(row && row.full_name && row.college && row.phone);
+      const done = !!(row && row.full_name && row.college && isPhone(typePhone(row.phone || '')));
       setForm(f);
       setSaved(f);
       setComplete(done);
@@ -187,11 +187,11 @@ export function ProfileApp() {
     if (!user) return;
     const full_name = form.full_name.trim();
     const college = form.college.trim();
-    const phone = cleanPhone(form.phone);
+    const phone = typePhone(form.phone);
     if (!full_name) return (setMsg({ text: 'ENTER YOUR FULL NAME', kind: 'err' }), nameRef.current?.focus());
     if (!college) return (setMsg({ text: 'ENTER YOUR COLLEGE NAME', kind: 'err' }), collegeRef.current?.focus());
-    if (!/^\+?\d{10,13}$/.test(phone))
-      return (setMsg({ text: 'ENTER A VALID PHONE NUMBER', kind: 'err' }), phoneRef.current?.focus());
+    if (!isPhone(phone))
+      return (setMsg({ text: 'PHONE NUMBER MUST BE EXACTLY 10 DIGITS', kind: 'err' }), phoneRef.current?.focus());
 
     setSaving(true);
     const { error } = await getClient()!
@@ -328,16 +328,16 @@ export function ProfileApp() {
               id="fPhone"
               ref={phoneRef}
               type="tel"
-              inputMode="tel"
-              maxLength={16}
+              inputMode="numeric"
+              pattern="[0-9]{10}"
               autoComplete="tel"
-              placeholder="98765 43210"
+              placeholder="9876543210"
               required
               readOnly={!editing}
               value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              onChange={(e) => setForm({ ...form, phone: typePhone(e.target.value) })}
             />
-            <small className="hint">10-digit mobile number, or with country code.</small>
+            <small className="hint">10-digit mobile number, digits only.</small>
           </label>
           <label>
             GMAIL
