@@ -17,9 +17,10 @@ function EventCard({ e, n }: { e: AstraEvent; n: number }) {
       <h3>{e.t}</h3>
       <p>{e.d}</p>
       {e.prize && (
-        <div className="card-prize" aria-label={`Prizes: first ${rupees(e.prize[0])}, second ${rupees(e.prize[1])}`}>
+        <div className="card-prize" aria-label={`Prizes: first ${rupees(e.prize[0])}, second ${rupees(e.prize[1])}${e.prize[2] ? `, third ${rupees(e.prize[2])}` : ''}`}>
           <span className="p1">🏆 1ST {rupees(e.prize[0])}</span>
           <span className="p2">2ND {rupees(e.prize[1])}</span>
+          {e.prize[2] && <span className="p2">3RD {rupees(e.prize[2])}</span>}
         </div>
       )}
       <div className="card-foot">

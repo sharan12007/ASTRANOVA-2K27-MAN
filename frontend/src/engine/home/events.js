@@ -30,7 +30,7 @@ export function initEvents(ctx) {
       const lvl = card ? card.textContent : 'LV.' + String(EVENTS.indexOf(e) + 1).padStart(2, '0');
       const inr = n => '₹' + n.toLocaleString('en-IN');
       const meta = [['WHEN', e.when], ['TEAM', e.team], ['FORMAT', e.format], ['PLATFORM', e.platform],
-        ['PRIZES', e.prize && `1ST ${inr(e.prize[0])} | 2ND ${inr(e.prize[1])}`]].filter(r => r[1]);
+        ['PRIZES', e.prize && `1ST ${inr(e.prize[0])} | 2ND ${inr(e.prize[1])}` + (e.prize[2] ? ` | 3RD ${inr(e.prize[2])}` : '')]].filter(r => r[1]);
       return `
         <div class="evd-head${e.feat ? ' feat-' + e.feat : ''}">${iconSVG(e.i)}<div>
           <div class="card-top"><span class="lvl">${lvl}</span><span class="chip ${e.c}">${LABEL[e.c]}</span></div>

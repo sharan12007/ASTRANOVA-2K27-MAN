@@ -37,8 +37,8 @@ export interface AstraEvent {
   judge?: string;
   tests?: string;
   split?: string;
-  /** prize money in rupees: [1st, 2nd] (from the estimated budget) */
-  prize?: [number, number];
+  /** prize money in rupees: [1st, 2nd] or [1st, 2nd, 3rd] */
+  prize?: [number, number] | [number, number, number];
 }
 
 /** Total prize pool shown on the home page. */
@@ -48,7 +48,7 @@ export const rupees = (n: number) => '₹' + n.toLocaleString('en-IN');
 
 const FEWER = 'A team may play with fewer members on the day, but not with new ones.';
 export const EVENTS: AstraEvent[] = [
-  {id:'hackathon', c:'hack', feat:'hack', i:'bolt', t:'HACKATHON',
+  {id:'hackathon', prize:[15000, 10000, 5000], c:'hack', feat:'hack', i:'bolt', t:'HACKATHON',
    d:'Pick a sponsor problem statement and build a working prototype online. The top 10 teams battle it out on campus.',
    team:'TEAM OF 1–4', foot:'TEAM 1–4 · TOP 10 → FINAL', when:'R1: 03 JAN 2027 (ONLINE) · FINAL: 09 JAN 2027',
    about:['The ASTRANOVA 2K27 Hackathon runs in two rounds: an online opening round that teams join from anywhere, and an offline final on campus for the ten strongest teams.'],
@@ -59,7 +59,7 @@ export const EVENTS: AstraEvent[] = [
    rules:['Problem statements are contributed by our sponsors and the organising team.', 'Teams of 1 to 4 members (a captain and up to 3 members).', 'The top 10 teams from Round 1 qualify for the offline final.', 'A new problem statement is released on the day of the final.', 'Mentors guide the teams during the final round.'],
    judge:'Round 1: innovation, technical feasibility and real‑world impact. Final: judged by a jury on innovation, implementation and presentation.'},
 
-  {id:'flagship', c:'flag', feat:'flag', i:'crown', t:'PREDATOR’S PURSUIT',
+  {id:'flagship', prize:[8000, 6000], c:'flag', feat:'flag', i:'crown', t:'PREDATOR’S PURSUIT',
    d:'Survive The Oxygen Rush, then unmask the secret Imposter team in a 2-hour game of trust, strategy and betrayal.',
    team:'TEAM 3–4', foot:'TEAM 3–4 · TOP 6 → FINAL', when:'ROUND 1: DAY 1 · 08 JAN 2027 · 10:30 AM-12:20 PM | FINAL: DAY 2 · 09 JAN 2027 · 10:30 AM-12:30 PM', platform:'EVENT WEBSITE',
    about:['Predator’s Pursuit is the flagship of ASTRANOVA 2K27: a team-based strategy, survival and mystery game inspired by Among Us, played in two rounds.', 'Round 1, The Oxygen Rush, is a survival race for up to 20 teams. The 6 strongest survivors reach the final, where one team is secretly made the Imposter and the other five become Guardians.', 'The ultimate twist: Guardians must work together to catch the Imposter, but only one Guardian team can become the overall champion.'],
