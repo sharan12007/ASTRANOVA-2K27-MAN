@@ -12,6 +12,7 @@
 const db = require('../db');
 const checkin = require('./checkin.service');
 const { HttpError } = require('../utils/errors');
+const { cached } = require('./cache');
 
 const EVENT = 'hackathon';
 const PASS = 'hackathon';
@@ -82,4 +83,4 @@ async function act(staffCtx, action, value) {
   }
 }
 
-module.exports = { summary, act, SUBMIT_MODES, STATEMENT_MODES };
+module.exports = { summary: cached('hackathon_summary', summary), act, SUBMIT_MODES, STATEMENT_MODES };

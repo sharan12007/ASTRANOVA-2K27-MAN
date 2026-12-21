@@ -22,6 +22,7 @@ const db = require('../db');
 const ids = require('../utils/ids');
 const teams = require('./teams.service');
 const { HttpError } = require('../utils/errors');
+const { cached } = require('./cache');
 
 const SLOTS = ['Captain', 'Member 2', 'Member 3', 'Member 4'];
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
@@ -289,4 +290,9 @@ function checkSecret(req, secret) {
   if (!got || !crypto.timingSafeEqual(h(got), h(secret))) throw new HttpError(401, 'wrong form secret');
 }
 
-module.exports = { saveSubmission, adminList, mine, decisions, approve, reject, reopen, checkSecret, readSubmission };
+module.exports = {
+  saveSubmission,
+  adminList: cached('admin_registrations', adminList),
+  mine: cached('my_registrations', mine, u => [u.email]),
+  decisions: cached('form_decisions', decisions),
+  approve, reject, reopen, checkSecret, readSubmission };

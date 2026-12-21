@@ -23,6 +23,7 @@ const db = require('../db');
 const ids = require('../utils/ids');
 const teams = require('./teams.service');
 const { HttpError } = require('../utils/errors');
+const { cached } = require('./cache');
 
 const OPEN = `('awaiting', 'review')`;          // payments that still hold their unique amount
 
@@ -499,5 +500,6 @@ async function matchStatement(text) {
 
 module.exports = {
   upiSettings, saveUpiSettings, passOptions, blockReason, createPayment, cancelPayment, submitPayment,
-  sheetPayments, sheetScreenshot, sheetSaved, teamPayments, adminList, screenshot, approve, reject, reopen, matchStatement, parseStatement
+  sheetPayments: cached('sheet_payments', sheetPayments), sheetScreenshot, sheetSaved, teamPayments,
+  adminList: cached('admin_payments', adminList), screenshot, approve, reject, reopen, matchStatement, parseStatement
 };

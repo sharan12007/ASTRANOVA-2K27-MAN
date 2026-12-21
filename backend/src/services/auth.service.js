@@ -8,6 +8,7 @@
 const env = require('../config/env');
 const { HttpError } = require('../utils/errors');
 const { fetchWithTimeout } = require('../utils/http');
+const cache = require('./cache');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -24,7 +25,10 @@ async function supabaseGet(path, token) {
 
 // Tokens Supabase has confirmed are remembered for a short while, so a page that makes
 // several API calls asks Supabase once instead of on every call. Never past the token's own expiry.
+// In this server's memory for a minute, and in Redis (shared by every server) for 5 minutes,
+// stored under a hash of the token, never the token itself.
 const USER_CACHE_MS = 60 * 1000;
+const REDIS_USER_MS = 5 * 60 * 1000;
 const USER_CACHE_MAX = 5000;
 const userCache = new Map(); // token → { user, until }
 
@@ -63,6 +67,12 @@ async function requireUser(req) {
   const token = m[1];
   const known = cachedUser(token);
   if (known) return { ...known, token };
+  const tokenKey = 'tok:' + cache.hash(token);
+  const shared = await cache.getJson(tokenKey);
+  if (shared && UUID_RE.test(String(shared.id || '')) && shared.email && Date.now() < tokenExpiry(token)) {
+    rememberUser(token, shared);
+    return { id: shared.id, email: shared.email, token };
+  }
   const res = await supabaseGet('/auth/v1/user', token);
   if (res.status === 401 || res.status === 403) throw new HttpError(401, 'your sign-in has expired, please sign in again');
   if (!res.ok) {
@@ -73,6 +83,8 @@ async function requireUser(req) {
   if (!u || !UUID_RE.test(String(u.id || '')) || !u.email) throw new HttpError(401, 'please sign in first');
   const user = { id: String(u.id).toLowerCase(), email: String(u.email).trim().toLowerCase() };
   rememberUser(token, user);
+  const exp = tokenExpiry(token);
+  if (exp) await cache.setJson(tokenKey, user, Math.min(REDIS_USER_MS, exp - Date.now()));
   return { ...user, token };
 }
 

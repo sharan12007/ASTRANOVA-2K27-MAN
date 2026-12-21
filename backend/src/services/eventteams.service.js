@@ -17,6 +17,7 @@
    names as before, so the sheet's script needs no change).
    ================================================================== */
 const db = require('../db');
+const { cached } = require('./cache');
 
 const SKIP_PASSES = ['hackathon'];
 
@@ -115,4 +116,4 @@ async function lists() {
   return { updated_at: new Date().toISOString(), lists: out };
 }
 
-module.exports = { lists, SKIP_PASSES };
+module.exports = { lists: cached('event_teams', lists), SKIP_PASSES };

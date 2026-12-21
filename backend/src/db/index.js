@@ -8,6 +8,7 @@ const path = require('path');
 const env = require('../config/env');
 const { HttpError } = require('../utils/errors');
 const { runMigrations } = require('./migrations');
+const cache = require('../services/cache');
 
 const SCHEMA_LOCK_ID = 27270108; // any fixed number: stops two servers creating tables at once
 
@@ -62,6 +63,7 @@ function ensureSchema() {
         client.release();
       }
       console.log('[db] tables ready');
+      await cache.bump(['*']); // migrations may have changed data: drop every cached answer once
     })().catch(err => {
       schemaPromise = null; // try again on the next request
       console.error('[db] could not create tables:', err.message);
@@ -73,12 +75,16 @@ function ensureSchema() {
 
 async function query(text, params) {
   await ensureSchema();
+  const wrote = cache.noteQuery(text); // tables a write touches (and what a cached read reads)
+  let res;
   try {
-    return await getPool().query(text, params);
+    res = await getPool().query(text, params);
   } catch (err) {
     console.error('[db] query failed:', err.code || '', err.message);
     throw new HttpError(503, 'database unavailable, please try again');
   }
+  if (wrote.size) await cache.bump(wrote); // committed: cached answers that read these tables are now old
+  return res;
 }
 
 // Runs fn(client) inside BEGIN … COMMIT; rolls back on any error.
@@ -91,10 +97,19 @@ async function tx(fn) {
     console.error('[db] connect failed:', err.message);
     throw new HttpError(503, 'database unavailable, please try again');
   }
+  cache.noteTx(); // a read that opens a transaction is never cached
+  // every table the transaction writes; their cached answers are dropped once it commits
+  const wrote = new Set();
+  const query = client.query;
+  client.query = function (text, ...rest) {
+    cache.writesOf(text).forEach(t => wrote.add(t));
+    return query.call(this, text, ...rest);
+  };
   try {
     await client.query('BEGIN');
     const result = await fn(client);
     await client.query('COMMIT');
+    if (wrote.size) await cache.bump(wrote);
     return result;
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch (e) { /* ignore */ }
@@ -102,6 +117,7 @@ async function tx(fn) {
     console.error('[db] transaction failed:', err.code || '', err.message);
     throw new HttpError(503, 'database unavailable, please try again');
   } finally {
+    delete client.query; // back to the pool's own method
     client.release();
   }
 }

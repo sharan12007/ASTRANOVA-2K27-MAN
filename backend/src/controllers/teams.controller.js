@@ -25,6 +25,7 @@ const store = require('../services/store');
 const teams = require('../services/teams.service');
 const payments = require('../services/payments.service');
 const { HttpError } = require('../utils/errors');
+const { wrap: cachedRead } = require('../services/cache');
 const { TEAM_ID_RE, ENTRY_ID_RE, PAYMENT_ID_RE } = require('../utils/ids');
 
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
@@ -56,12 +57,15 @@ const myInvites = wrap(async (req, res) => {
 });
 
 // The team page: people, passes, events and entries, plus payments and the pass picker.
-async function fullView(id, m) {
-  const [out, pay, options] = await Promise.all([teams.teamView(id, m), payments.teamPayments(id), payments.passOptions(id)]);
-  out.payments = pay.payments;
-  out.upi = { id: pay.upi_id, name: pay.upi_name };
-  out.pass_options = options;
-  return out;
+// Kept in Redis until anything it read changes (one answer per team and viewer role).
+function fullView(id, m) {
+  return cachedRead('team_view', [id, m.role], async () => {
+    const [out, pay, options] = await Promise.all([teams.teamView(id, m), payments.teamPayments(id), payments.passOptions(id)]);
+    out.payments = pay.payments;
+    out.upi = { id: pay.upi_id, name: pay.upi_name };
+    out.pass_options = options;
+    return out;
+  });
 }
 
 const view = wrap(async (req, res) => {

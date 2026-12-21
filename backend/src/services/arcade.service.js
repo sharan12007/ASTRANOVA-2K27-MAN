@@ -6,12 +6,14 @@
 const db = require('../db');
 const auth = require('./auth.service');
 const { HttpError } = require('../utils/errors');
+const cache = require('./cache');
 
 const MAX_SCORE = 999999; // the game shows 4 digits; anything near this is not a real run
 const TOP = 10;
 
 // Is this signed-in person registered for any event?
-async function isRegistered(email) {
+const isRegistered = cache.cached('arcade_registered', isRegisteredDb);
+async function isRegisteredDb(email) {
   const { rows } = await db.query(
     `select exists (select 1 from team_people where email = $1 and status = 'accepted')
          or exists (select 1 from registrations where status = 'approved'
@@ -39,7 +41,8 @@ async function nameFor(user) {
   return shortName(full, user.email);
 }
 
-async function board(email) {
+const board = cache.cached('arcade_board', boardDb);
+async function boardDb(email) {
   const top = (await db.query(
     `select name, best from arcade_scores where best > 0 order by best desc, updated_at asc limit $1`, [TOP])).rows;
   const mine = (await db.query(
@@ -62,10 +65,15 @@ async function submit(req) {
   const user = await auth.requireUser(req);
   const score = Number(req.body && req.body.score);
   if (!Number.isInteger(score) || score < 0 || score > MAX_SCORE) throw new HttpError(400, 'score: invalid');
-  const now = Date.now();
-  if (now - (lastPost.get(user.email) || 0) < 3000) throw new HttpError(429, 'too many scores, wait a moment');
-  lastPost.set(user.email, now);
-  if (lastPost.size > 5000) lastPost.clear();
+  // one score per 3 seconds per player, shared by every server through Redis (this server's memory without it)
+  const fresh = await cache.once('arcade:' + user.email, 3000);
+  if (fresh === false) throw new HttpError(429, 'too many scores, wait a moment');
+  if (fresh === null) {
+    const now = Date.now();
+    if (now - (lastPost.get(user.email) || 0) < 3000) throw new HttpError(429, 'too many scores, wait a moment');
+    lastPost.set(user.email, now);
+    if (lastPost.size > 5000) lastPost.clear();
+  }
   if (!(await isRegistered(user.email))) throw new HttpError(403, 'register for an event to join the leaderboard');
   const name = await nameFor(user);
   await db.query(

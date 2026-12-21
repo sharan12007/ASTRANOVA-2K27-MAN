@@ -19,6 +19,7 @@ const staffSvc = require('../services/staff.service');
 const checkin = require('../services/checkin.service');
 const { HttpError } = require('../utils/errors');
 const { ENTRY_ID_RE } = require('../utils/ids');
+const { wrap: cachedRead } = require('../services/cache');
 
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 const roundNoOf = v => {
@@ -34,13 +35,13 @@ const eventIdOf = v => {
 
 const me = wrap(async (req, res) => {
   const { user, staff } = await staffSvc.requireStaff(req);
-  const { rows } = await db.query(
+  const rows = await cachedRead('staff_events', [], async () => (await db.query(
     `select e.id, e.title, e.sort_order,
             json_agg(json_build_object('round_no', r.round_no, 'name', r.name, 'online', r.online,
                      'starts_at', r.starts_at, 'max_qualifiers', r.max_qualifiers, 'published_at', r.published_at)
                      order by r.round_no) as rounds
        from events e join event_rounds r on r.event_id = e.id
-      group by e.id order by e.sort_order`);
+      group by e.id order by e.sort_order`)).rows);
   const events = rows.filter(e => staffSvc.canEvent(staff, e.id))
     .map(e => ({ id: e.id, title: e.title, rounds: e.rounds, can_judge: staffSvc.canJudge(staff, e.id) }));
   res.set('Cache-Control', 'no-store');

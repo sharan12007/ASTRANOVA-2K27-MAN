@@ -17,6 +17,7 @@ const staffSvc = require('../services/staff.service');
 const teams = require('../services/teams.service');
 const { HttpError } = require('../utils/errors');
 const hackathon = require('../services/hackathon.service');
+const { wrap: cachedRead } = require('../services/cache');
 const eventTeams = require('../services/eventteams.service');
 
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
@@ -25,7 +26,8 @@ const overview = wrap(async (req, res) => {
   await staffSvc.requireAdmin(req);
   const q = async sql => (await db.query(sql)).rows[0].n;
   res.set('Cache-Control', 'no-store');
-  res.json({
+  // kept in Redis until a team, order, check-in or entry changes
+  res.json(await cachedRead('admin_overview', [], async () => ({
     lock_at: await teams.lockAt(),
     locked: await teams.isLocked(),
     // a team still in use: it has a captain (a solo player who joined another team leaves an empty team behind)
@@ -42,7 +44,7 @@ const overview = wrap(async (req, res) => {
          from events e left join entries en on en.event_id = e.id
          left join entry_members em on em.entry_id = en.id
         group by e.id order by e.sort_order`)).rows
-  });
+  })));
 });
 
 const listStaff = wrap(async (req, res) => {
@@ -75,6 +77,11 @@ const deleteStaff = wrap(async (req, res) => {
 // events of the approved passes and how many of them the team has registered for.
 const teamList = wrap(async (req, res) => {
   await staffSvc.requireAdmin(req);
+  res.set('Cache-Control', 'no-store');
+  res.json(await cachedRead('admin_teams', [], teamListDb));
+});
+
+async function teamListDb() {
   const { rows } = await db.query(
     `select t.id, t.form_team_id, t.name, t.created_at,
             coalesce(cp.full_name, p.full_name) as captain, cp.email as captain_email,
@@ -107,9 +114,8 @@ const teamList = wrap(async (req, res) => {
   rows.sort((a, b) => order[a.status] - order[b.status]
     || String(a.name || '').localeCompare(String(b.name || '')) || a.id.localeCompare(b.id));
   const counts = rows.reduce((o, r) => ({ ...o, [r.status]: o[r.status] + 1 }), { approved: 0, review: 0, unpaid: 0 });
-  res.set('Cache-Control', 'no-store');
-  res.json({ counts, teams: rows });
-});
+  return { counts, teams: rows };
+}
 
 const csvCell = v => {
   const s = v == null ? '' : String(v);

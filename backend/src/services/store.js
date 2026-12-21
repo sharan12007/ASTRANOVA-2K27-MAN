@@ -5,6 +5,7 @@
    Amounts come back as strings with 2 decimals ("499.00").
    ================================================================== */
 const db = require('../db');
+const { cached } = require('./cache');
 
 /* ---------------- passes ---------------- */
 async function listPasses() {
@@ -53,4 +54,4 @@ async function getParticipant(userId) {
   return rows[0] || null;
 }
 
-module.exports = { listPasses, findPass, upsertParticipant, getParticipant, markSeen };
+module.exports = { listPasses: cached('passes', listPasses), findPass, upsertParticipant, getParticipant, markSeen };

@@ -24,6 +24,7 @@ const env = require('../config/env');
 const db = require('../db');
 const auth = require('./auth.service');
 const staffSvc = require('./staff.service');
+const cache = require('./cache');
 
 const CHANNEL = 'astra_live';
 const FLUSH_MS = 250;             // changes inside this window go out as one message
@@ -53,7 +54,10 @@ function start() {
     const c = new Client(db.connectionOptions());
     c.on('notification', msg => {
       if (msg.channel !== CHANNEL) return;
-      try { queue.push(JSON.parse(msg.payload)); } catch (e) { return; }
+      let n;
+      try { n = JSON.parse(msg.payload); } catch (e) { return; }
+      queue.push(n);
+      noteChanged(n && n.t);
       if (!flushTimer) flushTimer = setTimeout(flush, FLUSH_MS);
     });
     const lost = err => {
@@ -61,8 +65,9 @@ function start() {
       listener = null;
       console.warn('[live] database listener lost:', (err && err.message) || 'closed', '· reconnecting');
       try { c.end(); } catch (e) { /* already closed */ }
-      // pages missed changes while it was down: tell them all to load again
+      // pages missed changes while it was down: tell them all to load again (and drop cached answers)
       broadcastAll();
+      cache.bump(['*']);
       setTimeout(start, retryMs);
       retryMs = Math.min(retryMs * 2, 30000);
     };
@@ -82,6 +87,16 @@ function start() {
       retryMs = Math.min(retryMs * 2, 30000);
     }
   })().finally(() => { starting = null; });
+}
+
+/* ---------------- Redis: a change saved anywhere drops the cached answers that read it ---------------- */
+// (writes through this API already did this before answering; this also catches the hackathon site
+// and any other program writing to the same database)
+let changed = new Set();
+function noteChanged(t) {
+  if (typeof t !== 'string') return;
+  if (!changed.size) setImmediate(() => { const s = changed; changed = new Set(); cache.bump(s); });
+  changed.add(t);
 }
 
 /* ---------------- sending ---------------- */
@@ -128,8 +143,8 @@ async function flush() {
 
 async function refreshTeams(cl) {
   try {
-    const { rows } = await db.query(
-      'select distinct team_id from team_people where email = $1 or user_id = $2::uuid', [cl.email, cl.uid]);
+    const rows = await cache.wrap('live_teams', [cl.email, cl.uid], async () => (await db.query(
+      'select distinct team_id from team_people where email = $1 or user_id = $2::uuid', [cl.email, cl.uid])).rows);
     cl.teams = new Set(rows.map(r => r.team_id));
   } catch (e) { /* keep the old list */ }
 }

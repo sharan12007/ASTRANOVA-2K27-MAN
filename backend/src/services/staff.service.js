@@ -9,8 +9,11 @@ const db = require('../db');
 const env = require('../config/env');
 const auth = require('./auth.service');
 const { HttpError } = require('../utils/errors');
+const { cached } = require('./cache');
 
-async function staffOf(email) {
+// read from Redis while the staff table is unchanged
+const staffOf = cached('staff_of', staffOfDb);
+async function staffOfDb(email) {
   if (env.adminEmails().includes(email)) return { email, role: 'admin', events: [] };
   const { rows } = await db.query('select email, role, events from staff where email = $1', [email]);
   return rows[0] || null;
@@ -57,4 +60,4 @@ async function deleteStaff(actor, email) {
   await audit(actor, 'staff.delete', { email });
 }
 
-module.exports = { staffOf, requireStaff, requireAdmin, canGate, canEvent, canJudge, audit, listStaff, saveStaff, deleteStaff };
+module.exports = { staffOf, requireStaff, requireAdmin, canGate, canEvent, canJudge, audit, listStaff: cached('staff_list', listStaff), saveStaff, deleteStaff };

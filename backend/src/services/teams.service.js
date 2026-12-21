@@ -11,6 +11,7 @@ const db = require('../db');
 const ids = require('../utils/ids');
 const { HttpError } = require('../utils/errors');
 const { teamTicketQr } = require('./qr.service');
+const { cached } = require('./cache');
 
 const TEAM_MAX = 4;
 const LABELS = 'ABCDEFGH';
@@ -100,7 +101,9 @@ async function insertEntryRows(c, teamId, eventId, groups) {
 }
 
 /* ---------------- settings / lock ---------------- */
-async function lockAt() {
+// read from Redis while app_settings is unchanged (Dates come back as Dates)
+const lockAt = cached('lock_at', lockAtDb);
+async function lockAtDb() {
   const { rows } = await db.query(`select value from app_settings where key = 'planner_lock_at'`);
   const d = rows[0] ? new Date(rows[0].value) : null;
   return d && !isNaN(d) ? d : null;
@@ -125,7 +128,7 @@ async function membership(teamId, user, c) {
 }
 
 async function requireMember(teamId, user) {
-  const m = await membership(teamId, user);
+  const m = await cached('member', membership, (t, u) => [t, u.email, u.id])(teamId, user);
   if (!m) throw new HttpError(404, 'team not found');
   return m;
 }
@@ -1054,7 +1057,9 @@ async function teamView(teamId, viewer) {
 }
 
 module.exports = {
-  TEAM_MAX, INDIVIDUAL, isIndividual, individualHolders, individualCanBuy, playersFor, lockAt, isLocked, assertOpen, lockAsCaptain, membership, requireMember, myTeams, listInvites,
+  TEAM_MAX, INDIVIDUAL, isIndividual, individualHolders, individualCanBuy, playersFor, lockAt, isLocked, assertOpen, lockAsCaptain, membership, requireMember,
+  myTeams: cached('my_teams', myTeams, u => [u.email, u.id]),
+  listInvites: cached('invites', listInvites),
   teamPassIds, teamEventIds, passesDue, personPasses, comparePasses, invite, accept, decline, leave, removePerson, rename, savePlan,
   createTeam, setSolo, cancelInvite, addEntry, removeEntry,
   applyDefaultsIfLocked, teamView, eventConfig, writeEntries, ensureDefaultEntries

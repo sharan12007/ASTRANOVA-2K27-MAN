@@ -4,6 +4,9 @@ const cors = require('cors');
 const env = require('./config/env');
 const routes = require('./routes');
 const { HttpError } = require('./utils/errors');
+const cache = require('./services/cache');
+
+cache.start(); // Redis, when REDIS_URL is set (the site works the same without it, straight from Postgres)
 
 const app = express();
 app.disable('x-powered-by');

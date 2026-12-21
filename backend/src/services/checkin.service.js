@@ -14,6 +14,7 @@ const { codeFromScan } = require('./qr.service');
 const { HttpError } = require('../utils/errors');
 const ids = require('../utils/ids');
 const { QR_CODE_RE, TEAM_ID_RE } = require('../utils/ids');
+const { cached } = require('./cache');
 
 const DAYS = { day1: '2027-01-08', day2: '2027-01-09' };
 const istDay = ts => (ts ? new Date(new Date(ts).getTime() + 5.5 * 3600e3).toISOString().slice(0, 10) : null);
@@ -466,5 +467,6 @@ async function searchTeams(q) {
 
 module.exports = {
   DAYS, findTeam, lookup, gateCheckIn, eventCheckIn, createEntryAndCheckIn, undoEventCheckIn, undoGate, entryEvent,
-  resultsList, setResult, publish, searchTeams
+  resultsList: cached('results', resultsList, (e, r) => [e, Number(r)]), setResult, publish,
+  searchTeams: cached('team_search', searchTeams, q => [String(q || '').trim().toLowerCase()])
 };
