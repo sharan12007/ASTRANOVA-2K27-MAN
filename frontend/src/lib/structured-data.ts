@@ -34,7 +34,8 @@ export function homeStructuredData() {
       name: SITE.name,
       alternateName: 'Astranova',
       url: abs('/'),
-      logo: abs(SITE.logo),
+      logo: { '@type': 'ImageObject', url: abs(SITE.logo), width: 600, height: 600 },
+      image: abs(SITE.logo),
     },
     {
       '@context': 'https://schema.org',
