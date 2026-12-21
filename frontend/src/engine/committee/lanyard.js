@@ -339,21 +339,40 @@ const stepSimulation = (sim, dt, ph, time) => {
   sim.calm = energy < 2e-4 ? sim.calm + dt : 0;
 };
 
+// One WebGL context draws every card. Each card used to own a renderer, so every card that scrolled in
+// built its own context, environment map and shaders (a long freeze each time, worst on phones).
+// Now shaders, the environment and the grain/weave maps are made once; each card renders into the
+// shared context and the frame is handed to the card's own canvas (a zero-copy bitmap where supported).
+let shared;
+const getShared = () => {
+  if (shared !== undefined) return shared;
+  shared = null;
+  try {
+    const offscreen = typeof OffscreenCanvas !== 'undefined' && typeof ImageBitmapRenderingContext !== 'undefined';
+    const glCanvas = offscreen ? new OffscreenCanvas(1, 1) : document.createElement('canvas');
+    const renderer = new THREE.WebGLRenderer({canvas:glCanvas, antialias:true, alpha:true, powerPreference:'high-performance'});
+    renderer.setPixelRatio(1); renderer.setClearColor(0x000000, 0);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
+    shared = {renderer, glCanvas, bitmap:offscreen, w:0, h:0, environment:buildEnvironment(renderer), grain:buildGrainTexture(), weave:buildWeaveTexture(),
+      anisotropy:Math.min(8, renderer.capabilities.getMaxAnisotropy())};
+  } catch { shared = null; }
+  return shared;
+};
+
 export function createLanyard(container, opts = {}){
   const s = Object.assign({imageFit:'cover', cardColor:'#ffffff', orientation:'portrait', finish:'glossy', cornerRadius:.3, size:.6, anchor:'center', strapLength:.5,
     strapColor:'#111111', strapWidth:.65, metal:'silver', gravity:1, damping:.5, elasticity:.5, breeze:.5, interactive:true, intro:true}, opts);
-  let renderer;
-  try { renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, powerPreference:'high-performance'}); }
-  catch { return null; }
-  renderer.setClearColor(0x000000, 0);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
-  const canvas = renderer.domElement; canvas.className = 'lanyard-canvas'; canvas.setAttribute('aria-hidden', 'true');
+  const S = getShared(); if (!S) return null;
+  const {renderer, anisotropy, grain, weave} = S;
+  const canvas = document.createElement('canvas'); canvas.className = 'lanyard-canvas'; canvas.setAttribute('aria-hidden', 'true');
+  const out = S.bitmap ? canvas.getContext('bitmaprenderer') : canvas.getContext('2d');
+  if (!out) return null;
   container.appendChild(canvas);
+  let ratio = 1;
 
-  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const scene = new THREE.Scene(), environment = buildEnvironment(renderer);
-  scene.environment = environment.texture;
+  const scene = new THREE.Scene();
+  scene.environment = S.environment.texture;
   const camera = new THREE.PerspectiveCamera(FOV, 1, .1, 200);
   const keyLight = new THREE.DirectionalLight(0xffffff, 1.6); keyLight.position.set(-2.5, 4, 6);
   const fillLight = new THREE.DirectionalLight(0xffffff, .35); fillLight.position.set(3, -1, 4);
@@ -364,7 +383,6 @@ export function createLanyard(container, opts = {}){
   const frontCanvas = document.createElement('canvas'), backCanvas = document.createElement('canvas'), strapCanvas = document.createElement('canvas');
   const frontTexture = makeCanvasTexture(frontCanvas, anisotropy), backTexture = makeCanvasTexture(backCanvas, anisotropy), strapTexture = makeCanvasTexture(strapCanvas, anisotropy);
   strapTexture.wrapS = THREE.ClampToEdgeWrapping; strapTexture.wrapT = THREE.RepeatWrapping;
-  const grain = buildGrainTexture(), weave = buildWeaveTexture();
   const foilUniforms = {foilStrength:{value:0}, foilAspect:{value:1.4}, foilKey:{value:new THREE.Vector3()}, foilFill:{value:new THREE.Vector3()}, foilTop:{value:new THREE.Vector3()}};
   const injectFoil = sh => {
     Object.assign(sh.uniforms, foilUniforms);
@@ -502,7 +520,13 @@ export function createLanyard(container, opts = {}){
     work.basis.makeBasis(across, axis, facing);
     clampGroup.quaternion.setFromRotationMatrix(work.basis); clampGroup.position.copy(hang);
   };
-  const render = () => { cardGroup.position.copy(sim.body.position); cardGroup.quaternion.copy(sim.body.quaternion); updateBand(); renderer.render(scene, camera); };
+  const render = () => { cardGroup.position.copy(sim.body.position); cardGroup.quaternion.copy(sim.body.quaternion); updateBand();
+    const w = Math.max(1, Math.round(view.width * ratio)), h = Math.max(1, Math.round(view.height * ratio));
+    if (S.w !== w || S.h !== h){ renderer.setSize(w, h, false); S.w = w; S.h = h; }
+    renderer.render(scene, camera);
+    if (S.bitmap) out.transferFromImageBitmap(S.glCanvas.transferToImageBitmap());
+    else { if (canvas.width !== w || canvas.height !== h){ canvas.width = w; canvas.height = h; } else out.clearRect(0, 0, w, h); out.drawImage(S.glCanvas, 0, 0); }
+  };
   const physics = () => {
     const gravity = 40 * clamp(s.gravity, 0, 3), weight = Math.max(gravity, 20), springy = clamp(s.elasticity, 0, 1), settle = clamp(s.damping, 0, 1);
     return {gravity, hold:weight * mix(2.2, 5.5, springy), stiffness:weight * 10 * JOINTS, spring:weight * mix(.1, .4, springy) * JOINTS, bandDamping:weight * mix(.3, .08, springy) * JOINTS,
@@ -561,7 +585,7 @@ export function createLanyard(container, opts = {}){
 
   const resize = () => {
     view.width = Math.max(1, container.clientWidth); view.height = Math.max(1, container.clientHeight);
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(view.width, view.height, false);
+    ratio = Math.min(devicePixelRatio || 1, 2);
     apply(); render();
   };
   const ro = new ResizeObserver(resize); ro.observe(container);
@@ -576,8 +600,7 @@ export function createLanyard(container, opts = {}){
       alive = false; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', onVis);
       [bodyMesh, frontMesh, backMesh, ring, clampMesh, eyelet, band].forEach(m => m.geometry?.dispose());
       [frontMaterial, backMaterial, edgeMaterial, metalMaterial, bandMaterial].forEach(m => m.dispose());
-      [frontTexture, backTexture, strapTexture, grain, weave].forEach(t => t.dispose());
-      environment.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      [frontTexture, backTexture, strapTexture].forEach(t => t.dispose()); // the shared context, environment, grain and weave stay for the next card
       canvas.remove();
     }
   };

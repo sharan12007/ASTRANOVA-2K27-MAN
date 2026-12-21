@@ -66,14 +66,25 @@ async function initCrew(){
       box.addEventListener('click', () => { const f = box.querySelector('canvas'); f.replaceWith(f === faces[i].front ? faces[i].back : faces[i].front); (f === faces[i].front ? faces[i].back : faces[i].front).className = 'lan-fallback'; });
     }
   };
-  // only the cards near the screen hold a WebGL canvas, so 13 cards never exhaust the browser's limit
-  const io = new IntersectionObserver(es => es.forEach(e => {
-    const box = e.target, i = boxes.indexOf(box);
-    if (e.isIntersecting && box._lan === undefined) mount(box, i);
-    else if (!e.isIntersecting && box._lan){ box._lan.destroy(); box._lan = undefined; }
+  // Cards near the screen are built one per frame (never several in one scroll frame), and a card is only
+  // taken down once it is far away, so scrolling back and forth does not rebuild it again and again.
+  const queue = []; let pumping = 0;
+  const pump = () => {
+    pumping = 0;
+    const box = queue.shift(); if (!box) return;
+    if (box._near && box._lan === undefined) mount(box, boxes.indexOf(box));
+    if (queue.length) pumping = requestAnimationFrame(pump);
+  };
+  const near = new IntersectionObserver(es => es.forEach(e => {
+    const box = e.target; box._near = e.isIntersecting;
+    if (e.isIntersecting && box._lan === undefined && !queue.includes(box)){ queue.push(box); if (!pumping) pumping = requestAnimationFrame(pump); }
   }), {rootMargin:'600px 0px'}); // ready before it scrolls into view
+  const far = new IntersectionObserver(es => es.forEach(e => {
+    const box = e.target;
+    if (!e.isIntersecting && box._lan){ box._lan.destroy(); box._lan = undefined; }
+  }), {rootMargin:'1000px 0px'});
   boxes.forEach(b => {
-    io.observe(b);
+    near.observe(b); far.observe(b);
     b.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && b._lan){ e.preventDefault(); b._lan.flip(); } });
   });
 }
