@@ -210,8 +210,29 @@ function pullDecisions() {
   }
 }
 
+// Reads the three lists at once; if they are exactly as at the last run, nothing in the sheet would
+// change, so the run stops here (about a second). This keeps a 1-minute timer inside Google's daily limit.
+function siteUnchanged_(cfg) {
+  const opt = { headers: { 'X-Form-Secret': cfg.secret }, muteHttpExceptions: true };
+  const res = UrlFetchApp.fetchAll(['/api/forms/decisions', '/api/forms/event-teams', '/api/forms/site-payments']
+    .map(function (path) { return Object.assign({ url: cfg.url + path }, opt); }));
+  if (res.some(function (r) { return r.getResponseCode() !== 200; })) return { same: false, hash: '' };
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
+    res.map(function (r) { return r.getContentText().replace(/"updated_at":"[^"]*"/, ''); }).join('\n')); // the time it was read is not a change
+  const hash = Utilities.base64Encode(bytes);
+  return { same: hash === PropertiesService.getScriptProperties().getProperty('LAST_SYNC_HASH'), hash: hash };
+}
+
+// Run this by hand to rewrite every tab even if nothing changed.
+function forceSync() {
+  PropertiesService.getScriptProperties().deleteProperty('LAST_SYNC_HASH');
+  pullDecisions();
+}
+
 function pullDecisionsNow_() {
   const cfg = siteConfig_();
+  const check = siteUnchanged_(cfg);
+  if (check.same) return;
   const res = UrlFetchApp.fetch(cfg.url + '/api/forms/decisions', {
     headers: { 'X-Form-Secret': cfg.secret }, muteHttpExceptions: true
   });
@@ -238,6 +259,8 @@ function pullDecisionsNow_() {
   });
   syncEventTabs();
   syncSitePayments();
+  // a run that saved new screenshot links changed the payments list: compare against it next time
+  if (check.hash) PropertiesService.getScriptProperties().setProperty('LAST_SYNC_HASH', siteUnchanged_(cfg).hash);
 }
 
 /* ---------------- per-event tabs (teams with an approved pass for the event) ---------------- */
