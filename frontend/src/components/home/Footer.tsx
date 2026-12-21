@@ -1,5 +1,6 @@
 import { Emblem } from '../shared/SymbolDefs';
 import { FooterBackground } from './FooterBackground';
+import { FooterMap } from './FooterMap';
 import { mailAnchor } from '@/lib/mail';
 import { COORDINATORS, QUERIES_EMAIL, telHref } from '@/content/contact';
 
@@ -49,6 +50,7 @@ export function Footer() {
             </a>
           </div>
         </div>
+        <FooterMap />
         <div className="copy">
           <span>© 2027 ASTRANOVA. ALL RIGHTS RESERVED.</span>
           <span className="copy-mail">

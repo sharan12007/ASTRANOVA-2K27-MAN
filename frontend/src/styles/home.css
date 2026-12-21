@@ -469,6 +469,25 @@ footer{isolation:isolate}
 .foot-grid a,.foot-grid p{display:block;color:var(--muted);padding:3px 0;font-size:15px}
 .foot-grid a:hover{color:var(--mint)}
 .copy{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:56px;font-family:var(--vt);font-size:19px;color:var(--silver3)}
+.foot-map{margin-top:48px}
+.fm-card{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);border:3px solid var(--line);background:rgba(4,7,10,.82);color:inherit;transition:border-color .15s steps(2),box-shadow .15s steps(2)}
+.fm-card:hover,.fm-card:focus-visible{border-color:var(--mint3);box-shadow:6px 6px 0 var(--mint4)}
+.fm-frame{position:relative;min-height:230px;border-right:3px solid var(--line);overflow:hidden;background:var(--panel)}
+.fm-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;filter:grayscale(1) invert(.92) hue-rotate(180deg) contrast(.9) brightness(.85)}
+.fm-frame::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(78,240,180,.08),rgba(78,240,180,.08)),repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,.18) 3px 4px);pointer-events:none}
+.fm-pin{position:absolute;left:12px;top:12px;z-index:1;font-family:var(--px);font-size:8px;letter-spacing:.12em;color:var(--bg);background:var(--mint);padding:6px 8px}
+.fm-info{padding:22px 22px 24px;display:flex;flex-direction:column;justify-content:center}
+.fm-info h5{font-family:var(--px);font-size:10px;color:var(--mint);letter-spacing:.14em;margin-bottom:14px;font-weight:400}
+.fm-info p{color:var(--muted);font-size:15px;padding:2px 0}
+.fm-info .fm-name{color:var(--silver);font-weight:600}
+.fm-btn{align-self:flex-start;margin-top:16px;font-family:var(--px);font-size:9px;letter-spacing:.1em;color:var(--mint);border:2px solid var(--mint3);padding:10px 12px;transition:background .1s,color .1s}
+.fm-card:hover .fm-btn,.fm-card:focus-visible .fm-btn{background:var(--mint);color:var(--bg)}
+@media (max-width:700px){
+  .fm-card{grid-template-columns:1fr}
+  .fm-frame{min-height:190px;border-right:0;border-bottom:3px solid var(--line)}
+  .fm-info{padding:18px 16px 20px}
+  .fm-btn{align-self:stretch;text-align:center}
+}
 
 /* ============================================================
    COSMO — the pixel cat that follows you + its activity log
