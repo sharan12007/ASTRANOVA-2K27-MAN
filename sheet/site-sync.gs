@@ -26,7 +26,7 @@
  *   - every new or edited response gets its Team ID (as before) and is sent to the site
  *     as a PENDING registration; the "Site sync" column says SENT or the error;
  *   - an admin approves or rejects it on astranova2k27.com/admin.html;
- *   - seconds after the decision (and every 5 minutes as a fallback) pullDecisions writes it back here:
+ *   - seconds after the decision (and every minute) pullDecisions writes it back here:
  *     Payment status (Verified / Rejected), Verified by, Verified on, Site sync (site team id);
  *   - right after that, syncEventTabs rewrites one tab per event ("EV · PAPER PRESENTATION" …)
  *     with every team whose pass for that event is APPROVED (one row per team: who is
@@ -83,8 +83,8 @@ function setupSiteSync() {
 }
 
 // Fallback timer. The backend push (doPost) is what makes it fast; Google allows 1, 5, 10, 15 or 30.
-// Keep 5 on a free Gmail account: triggers there may run 90 minutes a day in total.
-const SYNC_MINUTES = 5;
+// 1 = every minute. On a free Gmail account triggers may run 90 minutes a day in total.
+const SYNC_MINUTES = 1;
 
 /* ---------------- instant updates: the backend calls this right after a change ---------------- */
 
