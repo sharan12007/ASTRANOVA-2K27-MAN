@@ -526,6 +526,14 @@ const MIGRATIONS = [
                          when (old.* is distinct from new.*) execute function astra_live_notify()`);
       }
     }
+  },
+  {
+    version: 15,
+    name: 'the captain can buy an individual pass (the Workshop Pass) for members who do not hold it',
+    async run(c) {
+      await c.query(`alter table payments drop constraint if exists payments_kind_check`);
+      await c.query(`alter table payments add constraint payments_kind_check check (kind in ('passes', 'members', 'individual'))`);
+    }
   }
 
 ];

@@ -383,7 +383,7 @@ function SitePayments({ on }: { on: boolean }) {
                 </h3>
                 <p style={{ margin: '0 0 8px' }}>
                   <b>
-                    {p.kind === 'members' ? 'NEW MEMBERS · ' : ''}
+                    {p.kind === 'members' ? 'NEW MEMBERS · ' : p.kind === 'individual' ? 'FOR SOME MEMBERS · ' : ''}
                     {p.passes || ''}
                   </b>{' '}
                   · {rupees(p.per_person)} × {p.emails.length} {p.emails.length === 1 ? 'person' : 'people'}

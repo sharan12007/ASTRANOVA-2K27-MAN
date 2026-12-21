@@ -92,17 +92,22 @@ async function passCatalog(c) {
 
 // For the team page: every pass with its price and whether it can be added now.
 async function passOptions(teamId) {
-  const [held, all, membersRes] = await Promise.all([
+  const [held, all, membersRes, holders] = await Promise.all([
     teams.teamPassIds(teamId),
     passCatalog(),
-    db.query(`select count(*)::int as n from team_people where team_id = $1 and status = 'accepted'`, [teamId])
+    db.query(`select count(*)::int as n from team_people where team_id = $1 and status = 'accepted'`, [teamId]),
+    teams.individualHolders(teamId)
   ]);
   const members = membersRes.rows[0].n;
-  return all.map(p => ({
-    id: p.id, title: p.title, price: Number(p.amount), sale_until: p.sale_until, solo_ok: p.solo_ok,
-    held: held.includes(p.id),
-    blocked: blockReason(p.id, held, [], p, members) || null
-  }));
+  return all.map(p => {
+    // an individual pass some members already hold: the captain buys it only for the others
+    const someHold = teams.isIndividual(p.id) && !!(holders.get(p.id) || new Set()).size;
+    return {
+      id: p.id, title: p.title, price: Number(p.amount), sale_until: p.sale_until, solo_ok: p.solo_ok,
+      held: held.includes(p.id) || someHold,
+      blocked: blockReason(p.id, held, [], p, members) || (someHold ? 'some members already hold it' : null)
+    };
+  });
 }
 
 /* ---------------- creating a payment ---------------- */
@@ -129,6 +134,8 @@ async function lockTeamForPay(c, teamId, user) {
 
 // body: { passes: [ids] }  → a new payment for every member (the team buys these passes)
 //       { members: true }  → the team's passes for the members who have not paid yet
+//       { individual: 'workshop', emails: [..] } → an individual pass the team already has, for the
+//         members ticked who do not hold it (e.g. they joined after the team bought it)
 async function createPayment(teamId, user, body) {
   const upi = await upiSettings();
   if (!upi.upi_id) throw new HttpError(503, 'payments open soon: the organisers are still setting up UPI');
@@ -139,7 +146,24 @@ async function createPayment(teamId, user, body) {
     const priceOf = id => Number((catalog.find(p => p.id === id) || {}).amount || 0);
 
     let kind, passIds, emails;
-    if (body && body.members) {
+    if (body && body.individual) {
+      kind = 'individual';
+      const passId = String(body.individual).trim();
+      const pass = catalog.find(p => p.id === passId);
+      if (!pass || !teams.isIndividual(passId)) throw new HttpError(400, 'individual: not a per-person pass');
+      if (pass.sale_until && Date.now() >= new Date(pass.sale_until).getTime()) throw new HttpError(409, `${pass.title} registration is closed`);
+      const holdersNow = (await teams.individualHolders(teamId, c)).get(passId);
+      if (!held.includes(passId) && !(holdersNow && holdersNow.size)) {
+        throw new HttpError(409, `your team does not have the ${pass.title} yet: choose it in the pass list`);
+      }
+      const can = new Set(await teams.individualCanBuy(teamId, passId, c));
+      emails = [...new Set((Array.isArray(body.emails) ? body.emails : []).map(x => String(x).trim().toLowerCase()))];
+      if (!emails.length) throw new HttpError(400, 'emails: tick at least one member');
+      const bad = emails.find(e => !can.has(e));
+      if (bad) throw new HttpError(409, `${bad} already holds the ${pass.title} (or a payment for it is under review), or is not in your team`);
+      emails = people.map(p => p.email).filter(e => emails.includes(e)); // in team order
+      passIds = [passId];
+    } else if (body && body.members) {
       kind = 'members';
       // an individual pass (the Workshop Pass) is per person: members who join later need not buy it
       passIds = held.filter(id => !teams.isIndividual(id));
@@ -155,6 +179,9 @@ async function createPayment(teamId, user, body) {
         if (!pass) throw new HttpError(400, `passes: unknown pass "${id}"`);
         const why = blockReason(id, held, want.filter(x => x !== id), pass, people.length);
         if (why) throw new HttpError(409, `${pass.title}: ${why}`);
+        if (teams.isIndividual(id) && ((await teams.individualHolders(teamId, c)).get(id) || new Set()).size) {
+          throw new HttpError(409, `${pass.title}: some members already hold it. Buy it only for the others (WORKSHOP PASS FOR MEMBERS on your team page)`);
+        }
       }
       const unpaid = people.filter(p => !p.covered);
       if (held.some(id => !teams.isIndividual(id)) && unpaid.length) {
@@ -231,7 +258,7 @@ async function submitPayment(teamId, user, paymentId, body) {
       `update payments set status = 'review', utr = $2, screenshot = $3, screenshot_type = $4, screenshot_hash = $5,
               submitted_at = now()
         where id = $1`, [paymentId, utr, buf, m[1], hash]);
-    if (p.kind === 'passes') {
+    if (p.kind === 'passes' || p.kind === 'individual') {
       const catalog = await passCatalog(c);
       for (const passId of p.pass_ids) {
         const price = Number(catalog.find(x => x.id === passId).amount);
@@ -343,7 +370,10 @@ async function approve(actor, id) {
     await c.query(`update payments set status = 'approved', decided_by = $2, decided_at = now(), reason = null where id = $1`, [id, actor]);
     await c.query(`update orders set status = 'paid', paid_at = now() where payment_id = $1 and status = 'review'`, [id]);
     // the members this payment covers can now play, and the team QR appears
-    await c.query(`update team_people set paid = true where team_id = $1 and email = any($2) and status = 'accepted'`, [p.team_id, p.emails]);
+    // (an individual pass, e.g. the Workshop Pass for some members: only they hold it; it pays for no team pass)
+    if (p.kind !== 'individual') {
+      await c.query(`update team_people set paid = true where team_id = $1 and email = any($2) and status = 'accepted'`, [p.team_id, p.emails]);
+    }
     await c.query(`insert into audit_log (actor, action, details) values ($1, 'payment approved', $2)`, [actor, JSON.stringify({ id, team_id: p.team_id })]);
     return { id, status: 'approved' };
   });
@@ -423,6 +453,10 @@ async function reopen(actor, id) {
   return db.tx(async c => {
     const p = (await c.query('select * from payments where id = $1 for update', [id])).rows[0];
     if (!p || p.status !== 'rejected') throw new HttpError(409, 'only a rejected payment can be reopened');
+    if (p.kind === 'individual') {
+      const holders = (await teams.individualHolders(p.team_id, c)).get(p.pass_ids[0]) || new Set();
+      if (p.emails.some(e => holders.has(e))) throw new HttpError(409, 'one of these members holds this pass again since; leave this one rejected');
+    }
     if (p.kind === 'passes') {
       const held = await teams.teamPassIds(p.team_id, c);
       if (p.pass_ids.some(x => held.includes(x))) throw new HttpError(409, 'the team has bought one of these passes again since; leave this one rejected');

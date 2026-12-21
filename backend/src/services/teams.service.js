@@ -46,6 +46,20 @@ async function individualHolders(teamId, c) {
   return out;
 }
 
+// Accepted members who could still get this individual pass from their team's captain:
+// they do not hold it and no payment for it is under review for them.
+async function individualCanBuy(teamId, passId, c) {
+  const run = c || db;
+  const holders = (await individualHolders(teamId, run)).get(passId) || new Set();
+  const { rows } = await run.query(
+    `select tp.email from team_people tp
+      where tp.team_id = $1 and tp.status = 'accepted'
+        and not exists (select 1 from payments p where p.team_id = tp.team_id and p.status = 'review'
+                         and $2 = any(p.pass_ids) and tp.email = any(p.emails))
+      order by (tp.role = 'captain') desc, tp.invited_at`, [teamId, passId]);
+  return rows.map(r => r.email).filter(e => !holders.has(e));
+}
+
 // The individual pass an event belongs to (its players must hold it), or null.
 async function individualPassOf(eventId, c) {
   const { rows } = await (c || db).query(
@@ -879,10 +893,14 @@ async function teamView(teamId, viewer) {
     events.sort((a, b) => a.sort_order - b.sort_order);
   }
   const titleOf = id => (passes.find(p => p.id === id) || {}).title || id;
-  passes.forEach(p => {
+  for (const p of passes) {
     p.individual = isIndividual(p.id);
-    if (p.individual) p.holders = [...(holders.get(p.id) || [])];
-  });
+    if (p.individual) {
+      p.holders = [...(holders.get(p.id) || [])];
+      // members the captain can still buy it for (only once the team itself has bought it)
+      p.can_buy_for = await individualCanBuy(teamId, p.id);
+    }
+  }
   // event id → the individual pass it belongs to
   const indEvent = new Map();
   if (holders.size || passes.some(p => p.individual)) {
@@ -1036,7 +1054,7 @@ async function teamView(teamId, viewer) {
 }
 
 module.exports = {
-  TEAM_MAX, INDIVIDUAL, isIndividual, individualHolders, playersFor, lockAt, isLocked, assertOpen, lockAsCaptain, membership, requireMember, myTeams, listInvites,
+  TEAM_MAX, INDIVIDUAL, isIndividual, individualHolders, individualCanBuy, playersFor, lockAt, isLocked, assertOpen, lockAsCaptain, membership, requireMember, myTeams, listInvites,
   teamPassIds, teamEventIds, passesDue, personPasses, comparePasses, invite, accept, decline, leave, removePerson, rename, savePlan,
   createTeam, setSolo, cancelInvite, addEntry, removeEntry,
   applyDefaultsIfLocked, teamView, eventConfig, writeEntries, ensureDefaultEntries

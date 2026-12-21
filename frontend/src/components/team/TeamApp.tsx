@@ -66,6 +66,8 @@ function shrink(file: File): Promise<string> {
 export function TeamApp() {
   const [view, setView] = useState<View>('loading');
   const [broken, setBroken] = useState('Please try again later.');
+  // the Workshop Pass for members who joined without it (ticked by the captain)
+  const [indPick, setIndPick] = useState<Set<string>>(new Set());
   const [signInHref, setSignInHref] = useState('/profile?next=passes.html');
   const [T, setT] = useState<Data | null>(null);
   const [myEmail, setMyEmail] = useState('');
@@ -728,6 +730,57 @@ export function TeamApp() {
                 </button>
               </div>
             )}
+            {canEdit() &&
+              !t.solo &&
+              !aw &&
+              !t.locked &&
+              (v.passes as Data[])
+                .filter((p) => p.individual && (p.can_buy_for as string[] | undefined)?.length)
+                .map((p) => {
+                  const price = (v.pass_options as Data[]).find((o) => o.id === p.id)?.price || 0;
+                  const forWho = p.can_buy_for as string[];
+                  const ticked = forWho.filter((e) => indPick.has(e));
+                  return (
+                    <div className="no-print indbuy" key={p.id}>
+                      <p className="warnbar" style={{ margin: '14px 0 10px' }}>
+                        {p.title} FOR MEMBERS: it is per person, and {forWho.map(nameOf).join(', ')}{' '}
+                        {forWho.length === 1 ? 'does' : 'do'} not hold it yet. Tick who should get it: {rupees(price)} each.
+                      </p>
+                      <div className="passpick">
+                        {forWho.map((e) => (
+                          <label className={indPick.has(e) ? 'on' : ''} key={e}>
+                            <span>
+                              <input
+                                type="checkbox"
+                                checked={indPick.has(e)}
+                                onChange={(ev) =>
+                                  setIndPick((s) => {
+                                    const nx = new Set(s);
+                                    if (ev.target.checked) nx.add(e);
+                                    else nx.delete(e);
+                                    return nx;
+                                  })
+                                }
+                              />
+                              {nameOf(e)}
+                            </span>
+                            <small>{rupees(price)}</small>
+                          </label>
+                        ))}
+                      </div>
+                      <button
+                        className="pbtn mint"
+                        type="button"
+                        disabled={!ticked.length || busy === 'payInd'}
+                        onClick={() => startPayment({ individual: p.id, emails: ticked }, 'payInd')}
+                      >
+                        {ticked.length
+                          ? 'PAY ' + p.title + ' FOR ' + ticked.length + ' MEMBER' + (ticked.length === 1 ? '' : 'S') + ' · ' + rupees(price * ticked.length)
+                          : 'TICK WHO GETS THE ' + p.title}
+                      </button>
+                    </div>
+                  );
+                })}
             {canEdit() && (toTeam || toSolo) && (
               <div className="leaverow no-print">
                 <button className="small-btn" type="button" disabled={busy === 'mode'} onClick={switchMode}>
@@ -812,6 +865,8 @@ export function TeamApp() {
                       <b>{rupees(p.amount)}</b> ·{' '}
                       {p.kind === 'members'
                         ? 'Passes for ' + (p.emails as string[]).map(nameOf).join(', ')
+                        : p.kind === 'individual'
+                        ? (p.pass_ids as string[]).map(passTitle).join(' + ') + ' for ' + (p.emails as string[]).map(nameOf).join(', ')
                         : (p.pass_ids as string[]).map(passTitle).join(' + ') + ' · ' + p.emails.length + ' member' + (p.emails.length === 1 ? '' : 's')}{' '}
                       · UTR {p.utr || ''} · sent {dateTime(p.submitted_at)}
                       {p.status === 'rejected' && p.reason && (
@@ -923,6 +978,8 @@ export function TeamApp() {
     const what =
       p.kind === 'members'
         ? 'passes for ' + (p.emails as string[]).map(nameOf).join(', ')
+        : p.kind === 'individual'
+        ? (p.pass_ids as string[]).map(passTitle).join(' + ') + ' for ' + (p.emails as string[]).map(nameOf).join(', ')
         : (p.pass_ids as string[]).map(passTitle).join(' + ') + ' for ' + p.emails.length + ' member' + (p.emails.length === 1 ? '' : 's');
     return (
       <div className="paybox" ref={payboxRef}>
