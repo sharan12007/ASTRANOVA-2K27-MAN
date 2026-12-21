@@ -355,7 +355,17 @@ const getShared = () => {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
     shared = {renderer, glCanvas, bitmap:offscreen, w:0, h:0, environment:buildEnvironment(renderer), grain:buildGrainTexture(), weave:buildWeaveTexture(),
-      anisotropy:Math.min(8, renderer.capabilities.getMaxAnisotropy())};
+      anisotropy:Math.min(8, renderer.capabilities.getMaxAnisotropy()), ticks:new Set(), raf:0, prev:0, slow:0, scale:1};
+    // One animation loop drives every moving card. If frames keep coming slowly (a weak GPU), the cards
+    // render at a slightly lower resolution, never below 1 pixel per CSS pixel.
+    shared.loop = now => {
+      const S = shared; S.raf = 0;
+      const gap = now - S.prev; S.prev = now;
+      if (gap > 24 && gap < 250) S.slow++; else if (gap <= 20 && S.slow > 0) S.slow--;
+      if (S.slow > 40 && S.scale > .6){ S.scale -= .2; S.slow = 0; }
+      S.ticks.forEach(t => t(now));
+      if (S.ticks.size) S.raf = requestAnimationFrame(S.loop);
+    };
   } catch { shared = null; }
   return shared;
 };
@@ -409,13 +419,16 @@ export function createLanyard(container, opts = {}){
   const curve = new THREE.CatmullRomCurve3(controls, false, 'centripetal');
   const view = {width:1, height:1};
   let layout = cardLayout('portrait', .3), applied = {}, strapScale = STRAP_WIDTH, tileRatio = 2;
-  let raf = 0, last = performance.now(), time = 0, visible = true, alive = true, placed = false, hovering = false, press = null;
+  let running = false, last = performance.now(), time = 0, visible = true, alive = true, placed = false, hovering = false, press = null;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const paintFaces = () => {
     const color = parseColor(s.cardColor, [1, 1, 1]), w = FACE_WIDTH, h = Math.round(FACE_WIDTH * layout.height / layout.width);
     if (frontCanvas.width !== w || frontCanvas.height !== h){ frontCanvas.width = backCanvas.width = w; frontCanvas.height = backCanvas.height = h; frontTexture.dispose(); backTexture.dispose(); }
-    paintFace(frontCanvas, images.front, color, s.imageFit); paintFace(backCanvas, images.back || images.front, color, s.imageFit);
+    const ready = im => im instanceof HTMLCanvasElement && im.width === w && im.height === h; // the crew faces are drawn at exactly this size
+    if (ready(images.front)) frontTexture.image = images.front; else { frontTexture.image = frontCanvas; paintFace(frontCanvas, images.front, color, s.imageFit); }
+    const bk = images.back || images.front;
+    if (ready(bk)) backTexture.image = bk; else { backTexture.image = backCanvas; paintFace(backCanvas, bk, color, s.imageFit); }
     frontTexture.needsUpdate = backTexture.needsUpdate = true; start();
   };
   const repaintStrap = () => {
@@ -521,7 +534,8 @@ export function createLanyard(container, opts = {}){
     clampGroup.quaternion.setFromRotationMatrix(work.basis); clampGroup.position.copy(hang);
   };
   const render = () => { cardGroup.position.copy(sim.body.position); cardGroup.quaternion.copy(sim.body.quaternion); updateBand();
-    const w = Math.max(1, Math.round(view.width * ratio)), h = Math.max(1, Math.round(view.height * ratio));
+    const r = Math.max(Math.min(ratio, 1), ratio * S.scale);
+    const w = Math.max(1, Math.round(view.width * r)), h = Math.max(1, Math.round(view.height * r));
     if (S.w !== w || S.h !== h){ renderer.setSize(w, h, false); S.w = w; S.h = h; }
     renderer.render(scene, camera);
     if (S.bitmap) out.transferFromImageBitmap(S.glCanvas.transferToImageBitmap());
@@ -534,16 +548,20 @@ export function createLanyard(container, opts = {}){
       twist:30, twistDamping:3, grip:40, gripDamping:6, breeze:reducedMotion ? 0 : clamp(s.breeze, 0, 1)};
   };
   const tick = now => {
-    raf = 0; if (!alive) return;
+    if (!alive){ S.ticks.delete(tick); running = false; return; }
     const dt = Math.min(1 / 12, Math.max(1 / 240, (now - last) / 1000)); last = now; time += dt;
     const ph = physics(); stepSimulation(sim, dt, ph, time);
     const b = sim.body;
     if (!Number.isFinite(b.position.x + b.position.y + b.position.z + b.quaternion.w)){ sim.grab = null; placeHanging(sim, layout, false); }
     render();
     const resting = sim.calm > 1.2 && !sim.grab && ph.breeze === 0;
-    if (visible && !resting) raf = requestAnimationFrame(tick);
+    if (!visible || resting){ S.ticks.delete(tick); running = false; }
   };
-  function start(){ if (raf || !visible || !alive) return; sim.calm = 0; last = performance.now(); raf = requestAnimationFrame(tick); }
+  function start(){
+    if (running || !visible || !alive) return;
+    running = true; sim.calm = 0; last = performance.now(); S.ticks.add(tick);
+    if (!S.raf){ S.prev = last; S.raf = requestAnimationFrame(S.loop); }
+  }
 
   const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
   const toPointer = e => { const r = canvas.getBoundingClientRect(); pointer.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); raycaster.setFromCamera(pointer, camera); };
@@ -597,7 +615,7 @@ export function createLanyard(container, opts = {}){
   return {
     flip(){ flip(sim.body.position.clone().add(new THREE.Vector3(.3, 0, 0))); start(); },
     destroy(){
-      alive = false; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', onVis);
+      alive = false; S.ticks.delete(tick); running = false; ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', onVis);
       [bodyMesh, frontMesh, backMesh, ring, clampMesh, eyelet, band].forEach(m => m.geometry?.dispose());
       [frontMaterial, backMaterial, edgeMaterial, metalMaterial, bandMaterial].forEach(m => m.dispose());
       [frontTexture, backTexture, strapTexture].forEach(t => t.dispose()); // the shared context, environment, grain and weave stay for the next card
