@@ -63,7 +63,7 @@ export function Events() {
         </div>
         <div className="prize-pool" data-fx="pop">
           <span className="pp-k">TOTAL PRIZE POOL</span>
-          <b className="pp-v">{rupees(PRIZE_POOL)}</b>
+          <b className="pp-v">{rupees(PRIZE_POOL)}+</b>
           <span className="pp-s">CASH PRIZES ACROSS ALL EVENTS</span>
         </div>
         <div className="grid" id="evGrid">

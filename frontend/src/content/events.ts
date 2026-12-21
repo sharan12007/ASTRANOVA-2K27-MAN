@@ -78,6 +78,12 @@ export const EVENTS: AstraEvent[] = [
    judge:'Round 1: the 6 teams with the most oxygen left at 12:20 PM reach the final. Final: the Imposter wins by surviving the tribunal; otherwise the Guardian team with the highest score is champion.',
    split:FEWER},
 
+  {id:'workshop', c:'ws', feat:'ws', i:'bulb', t:'WORKSHOP',
+   d:'A hands‑on session with an industry or academic expert on a current technology.',
+   foot:'HANDS-ON', when:'DAY 2 · 09 JAN 2027 · 2:30-4:00 PM',
+   about:['A hands‑on technical session led by an industry or academic expert, designed to give students practical exposure to a current technology.'],
+   rules:['The workshop topic and resource person will be announced in due course.']},
+
   {id:'paper-presentation', prize:[1500, 500], c:'tech', feat:'paper', i:'doc', t:'PAPER PRESENTATION',
    d:'Present original research and technical ideas to a panel of evaluators, then take their questions.',
    team:'TEAM 1–4', when:'DAY 1 · 08 JAN 2027 · FROM 10:00 AM',
@@ -136,12 +142,6 @@ export const EVENTS: AstraEvent[] = [
    rules:['Solve together and hand your answer slip to the marshal.', 'Theory question: the option number is the wire. Aptitude question: the last digit of the answer is the wire.', 'Wrong answer: 30 seconds lost.', 'Cut all 6 wires before time runs out. The faster you finish, the more points you get.'],
    judge:'Defused: 100 + 10 per second left. Exploded: 10 per wire cut.',
    split:FEWER},
-
-  {id:'workshop', c:'ws', feat:'ws', i:'bulb', t:'WORKSHOP',
-   d:'A hands‑on session with an industry or academic expert on a current technology.',
-   foot:'HANDS-ON', when:'DAY 2 · 09 JAN 2027 · 2:30-4:00 PM',
-   about:['A hands‑on technical session led by an industry or academic expert, designed to give students practical exposure to a current technology.'],
-   rules:['The workshop topic and resource person will be announced in due course.']},
 
   {id:'capture-the-flag', prize:[2500, 1000], c:'tech', i:'flag', t:'CAPTURE THE FLAG',
    d:'Solve security puzzles in reverse engineering, forensics and binary exploitation to uncover hidden flags.',
