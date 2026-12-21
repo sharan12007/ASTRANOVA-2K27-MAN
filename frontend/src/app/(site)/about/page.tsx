@@ -128,10 +128,10 @@ export default function AboutPage() {
             </div>
             <div className="track t-flag">
               <h3>FLAGSHIP</h3>
-              <p>The headline mission of Astranova 2K27.</p>
+              <p>Predator’s Pursuit: survive, then unmask the Imposter.</p>
               <ul>
                 <li>Its own Flagship Pass</li>
-                <li>Full details announced soon</li>
+                <li>Round 1 The Oxygen Rush, Day 1; final for the top 6, Day 2</li>
               </ul>
             </div>
           </div>

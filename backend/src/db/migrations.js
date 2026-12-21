@@ -534,6 +534,24 @@ const MIGRATIONS = [
       await c.query(`alter table payments drop constraint if exists payments_kind_check`);
       await c.query(`alter table payments add constraint payments_kind_check check (kind in ('passes', 'members', 'individual'))`);
     }
+  },
+  {
+    version: 16,
+    name: 'the Flagship event is Predator’s Pursuit: Round 1 The Oxygen Rush (Day 1), final for the top 6 (Day 2)',
+    async run(c) {
+      await c.query(`update events set title = 'PREDATOR’S PURSUIT' where id = 'flagship'`);
+      for (const [no, name, start, end, maxQ] of [
+        [1, 'THE OXYGEN RUSH', T('08', '10:30'), T('08', '12:20'), 6],
+        [2, 'FINAL', T('09', '10:30'), T('09', '12:30'), null]
+      ]) {
+        await c.query(
+          `insert into event_rounds (event_id, round_no, name, starts_at, ends_at, max_qualifiers, online)
+           values ('flagship', $1, $2, $3, $4, $5, false)
+           on conflict (event_id, round_no) do update set name = excluded.name, starts_at = excluded.starts_at,
+             ends_at = excluded.ends_at, max_qualifiers = excluded.max_qualifiers`,
+          [no, name, start, end, maxQ]);
+      }
+    }
   }
 
 ];
