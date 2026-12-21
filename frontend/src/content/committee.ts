@@ -13,7 +13,7 @@ export interface CrewMember {
 }
 
 export const COMMITTEE: CrewMember[] = [
-  { role: 'PRESIDENT', name: 'PRASANNA ADITHYAA', year: 'III YEAR', phone: '+91 96008 34588', photo: '/img/crew-prasanna.jpg' },
+  { role: 'PRESIDENT', name: 'MOHAMED SHAHEETH', year: 'III YEAR', phone: '+91 74189 93206', photo: '/img/president-shaheeth.jpg' },
   { role: 'VICE PRESIDENT', name: 'KAVIYA', year: 'III YEAR', phone: '+91 63851 43537', photo: '/img/crew-kaviya.jpg' },
   { role: 'TECH LEAD', name: 'SABARI', year: 'III YEAR', phone: '+91 90950 60359', photo: '/img/crew-sabari.jpg' },
   { role: 'TECH LEAD', name: 'AMUTHA', year: 'III YEAR', phone: '+91 93616 81281', photo: '/img/crew-amutha.jpg' },
@@ -28,7 +28,7 @@ export const COMMITTEE: CrewMember[] = [
   { role: 'SOCIAL MEDIA', name: 'KAVIN', year: 'III YEAR', phone: '+91 63800 76200', photo: '/img/crew-kavin.jpg' },
   { role: 'SOCIAL MEDIA', name: 'NIRANJAN BALAJI', year: 'III YEAR', phone: '+91 98439 07675', photo: '/img/crew-niranjan.jpg' },
   { role: 'SOCIAL MEDIA', name: 'RAGU S', year: 'III YEAR', phone: '+91 72001 28138', photo: '/img/crew-ragu.jpg' },
-  { role: 'TREASURER', name: 'MOHAMED SHAHEETH', year: 'III YEAR', phone: '+91 74189 93206', photo: '/img/president-shaheeth.jpg' },
+  { role: 'TREASURER', name: 'PRASANNA ADITHYAA', year: 'III YEAR', phone: '+91 96008 34588', photo: '/img/crew-prasanna.jpg' },
   { role: 'TREASURER', name: 'PRAANESH', year: 'III YEAR', phone: '+91 90037 00333', photo: '/img/crew-praanesh.jpg' },
   { role: 'TREASURER', name: 'SWETHA', year: 'III YEAR', phone: '+91 73973 79773', photo: '/img/crew-swetha.jpg' },
 ];
