@@ -552,6 +552,13 @@ const MIGRATIONS = [
           [no, name, start, end, maxQ]);
       }
     }
+  },
+  {
+    version: 17,
+    name: 'launch: the arcade leaderboard starts empty (every score so far was a test run)',
+    async run(c) {
+      await c.query(`delete from arcade_scores`);
+    }
   }
 
 ];
