@@ -46,6 +46,9 @@ interface Invite {
   /** passes the team already has: joining means these are left to pay (price per person) */
   passes_due?: number;
   due_amount?: string;
+  /** passes of the team that this person does not hold yet: ACCEPT stays locked until they do */
+  missing_passes?: string;
+  can_accept?: boolean;
 }
 interface State {
   regs: Reg[];
@@ -210,19 +213,27 @@ export function MyStatus() {
             <small>
               {i.captain_name ? 'Captain ' + i.captain_name + (i.captain_college ? ', ' + i.captain_college : '') : ''}
               {i.passes ? ' · ' + i.passes : ''}
-              {i.passes_due
-                ? ' · This team has already bought its passes: you can join only if you already hold the same passes, otherwise ACCEPT is declined.'
-                : ''}
-              {team
+              {team && !team.solo
                 ? ' · You are already in a team: leave it first to join this one.'
-                : ' · Accepting one request cancels your other requests.'}
+                : team?.solo
+                  ? ' · Accepting ends your play-alone entry and you join this team. Your other requests are cancelled.'
+                  : ' · Accepting one request cancels your other requests.'}
             </small>
+            {i.can_accept === false && (
+              <p className="msg err">
+                PAY FOR {String(i.missing_passes || '').toUpperCase()} TO ACCEPT. THIS TEAM HAS{' '}
+                {i.missing_passes?.includes(' + ') ? 'THESE PASSES' : 'THIS PASS'}, SO{' '}
+                {team?.solo ? 'OPEN YOUR PAGE' : 'CHOOSE PLAY ALONE BELOW'}, PAY FOR{' '}
+                {i.missing_passes?.includes(' + ') ? 'THEM' : 'IT'} YOURSELF, AND ACCEPT OPENS ONCE THE ORGANISERS
+                APPROVE YOUR PAYMENT.
+              </p>
+            )}
           </div>
           <div className="acts">
             <button
               className="pbtn mint"
               type="button"
-              disabled={busy === i.team_id || !!team}
+              disabled={busy === i.team_id || (!!team && !team.solo) || i.can_accept === false}
               onClick={() => answer(i.team_id, 'accept')}
             >
               ACCEPT
@@ -251,7 +262,7 @@ export function MyStatus() {
                   : 'NO PASSES YET'}
             </span>
             <strong>
-              {team.name} {team.solo ? '· PLAYING ALONE' : team.role === 'captain' ? '★ CAPTAIN' : ''}
+              {team.solo ? 'PLAYING ALONE · ' + team.name : team.name + (team.role === 'captain' ? ' ★ CAPTAIN' : '')}
             </strong>
             <small>
               {team.passes ||

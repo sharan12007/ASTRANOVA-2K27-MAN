@@ -256,9 +256,10 @@
   function render(v) {
     T = v;
     const t = v.team;
-    $('tId').textContent = (t.solo ? 'PLAYING ALONE · ' : '') + (t.form_team_id ? t.form_team_id + ' · ' + t.id : t.id);
-    $('tName').textContent = t.name || 'TEAM WITHOUT A NAME';
-    $('renameRow').hidden = !canEdit();
+    $('tId').textContent = t.form_team_id ? t.form_team_id + ' · ' + t.id : t.id;
+    // a solo player is not a team: no team name, just their own name
+    $('tName').textContent = t.solo ? 'PLAYING ALONE · ' + (t.name || '') : (t.name || 'TEAM WITHOUT A NAME');
+    $('renameRow').hidden = !canEdit() || !!t.solo;
     $('renameInput').value = t.name || '';
     $('renameInput').placeholder = 'team name (needed before you register for events)';
     $('renameBtn').textContent = t.name ? 'RENAME' : 'SAVE NAME';

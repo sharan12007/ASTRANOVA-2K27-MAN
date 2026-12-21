@@ -100,6 +100,16 @@ async function listInvites(email) {
        left join participants p on p.user_id = ctp.user_id
       where tp.email = $1 and tp.status = 'invited'
       order by tp.invited_at desc`, [email]);
+  // ACCEPT stays locked until the person holds every pass the team has (approved)
+  if (rows.length) {
+    const held = await personPasses(email);
+    for (const r of rows) {
+      const due = await passesDue(r.team_id);
+      const missing = due.titles.filter((t, i) => !held.has(due.pass_ids[i]));
+      r.missing_passes = missing.join(' + ');
+      r.can_accept = !missing.length;
+    }
+  }
   return rows;
 }
 
@@ -160,7 +170,7 @@ async function joinBlock(c, teamId, email, forCaptain) {
   const titles = due.titles.filter((t, i) => missing.includes(due.pass_ids[i])).join(' + ');
   return forCaptain
     ? `DECLINED: ${email} does not have your team's passes (${titles}). Your team has already bought its passes, so only someone who already holds the same passes can be added`
-    : `DECLINED: this team has already bought ${titles} and you do not have ${missing.length === 1 ? 'this pass' : 'these passes'}, so you cannot join it. Make your own team or join a team that has not paid yet`;
+    : `PAY FOR ${titles.toUpperCase()} FIRST: this team has ${titles}, so you can accept only once you hold the same ${missing.length === 1 ? 'pass' : 'passes'}. Choose PLAY ALONE on the passes page, pay for ${missing.length === 1 ? 'it' : 'them'}, and press ACCEPT once the organisers approve your payment`;
 }
 
 /* ---------------- requests ---------------- */
@@ -187,19 +197,55 @@ async function invite(teamId, user, email) {
     if (!known.rows.length) {
       throw new HttpError(409, 'this person has not signed in on the website yet. Ask them to sign in on astranova2k27.com with this Google email, then send the request again');
     }
+    // a solo player (PLAY ALONE) is not in a team: the request reaches them
     const other = await c.query(
       `select t.name from team_people tp join teams t on t.id = tp.team_id
-        where tp.email = $1 and tp.status = 'accepted' and tp.team_id <> $2 limit 1`, [email, teamId]);
+        where tp.email = $1 and tp.status = 'accepted' and tp.team_id <> $2 and not t.solo limit 1`, [email, teamId]);
     if (other.rows.length) throw new HttpError(409, 'this person is already in another team');
-    const block = await joinBlock(c, teamId, email, true);
-    if (block) throw new HttpError(409, block);
+    // The request is always sent. If the team has passes the person does not hold,
+    // they can ACCEPT only once they have paid for the same passes (see accept / joinBlock).
     await c.query(
       `insert into team_people (team_id, email, role, status) values ($1, $2, 'member', 'invited')
        on conflict (team_id, email) do update set status = 'invited', role = 'member', user_id = null,
          invited_at = now(), responded_at = null, paid = false`,
       [teamId, email]);
-    return null; // nothing left to pay: the team has no passes yet, or the person already holds them
+    return null;
   });
+}
+
+/* ---------------- solo players (PLAY ALONE) ---------------- */
+// A solo player is not a team: they can get requests and, by accepting one, join that team.
+// Returns the id of their solo entry (or null), or throws while it cannot be closed yet.
+async function soloBlockOrId(c, email, exceptTeamId) {
+  const s = (await c.query(
+    `select tp.team_id,
+            exists (select 1 from payments p where p.team_id = tp.team_id and p.status = 'review') as in_review,
+            exists (select 1 from entry_members em join entry_rounds er on er.entry_id = em.entry_id
+                     where em.team_id = tp.team_id and er.checked_in_at is not null) as played
+       from team_people tp join teams t on t.id = tp.team_id
+      where tp.email = $1 and tp.status = 'accepted' and t.solo and tp.team_id <> $2
+      limit 1 for update of t`, [email, exceptTeamId])).rows[0];
+  if (!s) return null;
+  if (s.in_review) throw new HttpError(409, 'your payment is still under review. You can accept once the organisers approve it');
+  if (s.played) throw new HttpError(409, 'you have already played an event alone, so you cannot join a team now');
+  return s.team_id;
+}
+
+// Closes a solo entry when its player joins a team. Their approved passes stay theirs
+// (personPasses still counts them), so they count as paid in the new team.
+async function closeSolo(c, soloId, email, newTeamId) {
+  await c.query(`update payments set status = 'cancelled' where team_id = $1 and status = 'awaiting'`, [soloId]);
+  await c.query(`update team_people set status = 'removed', role = 'member', responded_at = now() where team_id = $1`, [soloId]);
+  await c.query('delete from entry_members where team_id = $1', [soloId]);
+  await c.query(
+    `delete from entries e where e.team_id = $1
+        and not exists (select 1 from entry_rounds er where er.entry_id = e.id and er.checked_in_at is not null)`, [soloId]);
+  const records = await c.query(
+    `select 1 from orders where team_id = $1 union all select 1 from registrations where team_id = $1 limit 1`, [soloId]);
+  if (records.rows.length) await c.query('update teams set captain_user_id = null where id = $1', [soloId]);
+  else await c.query('delete from teams where id = $1', [soloId]);
+  await c.query(`insert into audit_log (actor, action, details) values ($1, 'team.solo_joined', $2)`,
+    [email, JSON.stringify({ solo_id: soloId, team_id: newTeamId })]);
 }
 
 async function accept(teamId, user) {
@@ -209,8 +255,10 @@ async function accept(teamId, user) {
     // one team per person: every team this person is in is locked first, so two accepts cannot both pass
     await c.query(`select team_id from team_people where email = $1 for update`, [user.email]);
     const other = await c.query(
-      `select 1 from team_people where email = $1 and status = 'accepted' and team_id <> $2 limit 1`, [user.email, teamId]);
+      `select 1 from team_people tp join teams t on t.id = tp.team_id
+        where tp.email = $1 and tp.status = 'accepted' and tp.team_id <> $2 and not t.solo limit 1`, [user.email, teamId]);
     if (other.rows.length) throw new HttpError(409, 'you are already in a team. Leave it first (ask its captain to remove you)');
+    const soloId = await soloBlockOrId(c, user.email, teamId);
     const n = (await c.query(
       `select count(*)::int as n from team_people where team_id = $1 and status = 'accepted'`, [teamId])).rows[0].n;
     if (n >= TEAM_MAX) throw new HttpError(409, `this team is already full (${TEAM_MAX} people)`);
@@ -218,6 +266,8 @@ async function accept(teamId, user) {
     if (block) throw new HttpError(409, block);
     // joining a team with passes is only possible holding them: then this person counts as paid
     const holds = (await passesDue(teamId, c)).count > 0;
+    // the play-alone entry closes first (one accepted place per person); a missing request rolls it back
+    if (soloId) await closeSolo(c, soloId, user.email, teamId);
     const r = await c.query(
       `update team_people set status = 'accepted', user_id = $3::uuid, responded_at = now(), paid = $4
         where team_id = $1 and email = $2 and status = 'invited'`, [teamId, user.email, user.id, holds]);
@@ -393,10 +443,12 @@ async function createTeam(user, name, solo) {
     await c.query(
       `insert into team_people (team_id, email, user_id, role, status, responded_at)
        values ($1, $2, $3::uuid, 'captain', 'accepted', now())`, [id, user.email, user.id]);
-    // the captain's own waiting requests are cancelled
-    await c.query(
-      `update team_people set status = 'declined', responded_at = now()
-        where email = $1 and status = 'invited' and team_id <> $2`, [user.email, id]);
+    // the captain's own waiting requests are cancelled (a solo player keeps them: they may still join a team)
+    if (!solo) {
+      await c.query(
+        `update team_people set status = 'declined', responded_at = now()
+          where email = $1 and status = 'invited' and team_id <> $2`, [user.email, id]);
+    }
     return id;
   });
 }
