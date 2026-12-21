@@ -8,6 +8,7 @@ import { useDraft, clearDraft } from '@/lib/draft';
 import { andList, plain, type Msg, NO_MSG } from '@/lib/ui';
 import { EVENTS } from '@/content/events';
 import { StepBar, type StepKey } from './StepBar';
+import { track, trackThen } from '@/lib/analytics';
 
 type View = 'loading' | 'broken' | 'signin' | 'profile' | 'choose';
 
@@ -52,6 +53,11 @@ interface PassInfo {
  */
 export function RegisterApp({ joinPage = false }: { joinPage?: boolean }) {
   const [view, setView] = useState<View>('loading');
+  // Analytics: which registration screen people reach (sign in → profile → alone or with a team).
+  useEffect(() => {
+    if (view === 'signin' || view === 'profile') track('register_step_view', { step: view, step_number: 1 });
+    else if (view === 'choose') track('register_step_view', { step: 'team_choice', step_number: 2 });
+  }, [view]);
   const [broken, setBroken] = useState('Please try again later.');
   const [user, setUser] = useState<User | null>(null);
   const [want, setWant] = useState<Want>({ go: '', pass: '', team: '', code: '' });
@@ -96,7 +102,7 @@ export function RegisterApp({ joinPage = false }: { joinPage?: boolean }) {
       setBusy('join');
       const r = await call('/api/join', { method: 'POST', body: { team_id: w.team, code: w.code } });
       setBusy('');
-      if (r.ok) return location.replace(teamPage(w.team, w, 'team'));
+      if (r.ok) return trackThen('team_joined', { via: 'invite_link' }, () => location.replace(teamPage(w.team!, w, 'team')));
       setJoinMsg({
         text: r.data.invited
           ? plain(r.data.error) + ' Your request from this team is waiting in your inbox on the passes page.'
@@ -176,6 +182,7 @@ export function RegisterApp({ joinPage = false }: { joinPage?: boolean }) {
   /* ---------- actions ---------- */
   async function onSignIn() {
     setBusy('signin');
+    track('login_start', { method: 'Google' });
     const page = joinPage ? 'join.html' : 'register.html';
     const q = want.team && want.code ? 'team=' + want.team + '&code=' + want.code : wantQuery(want);
     try {
@@ -207,6 +214,7 @@ export function RegisterApp({ joinPage = false }: { joinPage?: boolean }) {
       /* private mode */
     }
     clearProf();
+    track('sign_up', { method: 'Google' });
     await call('/api/me/hello', { method: 'POST' });
     setMsg(NO_MSG);
     setBusy('');
@@ -224,7 +232,7 @@ export function RegisterApp({ joinPage = false }: { joinPage?: boolean }) {
     }
     clearTeamName();
     clearDraft('register-mode');
-    window.location.assign(teamPage(r.data.team_id, want, solo ? 'pass' : 'team'));
+    trackThen('team_created', { mode: solo ? 'solo' : 'team' }, () => window.location.assign(teamPage(r.data.team_id, want, solo ? 'pass' : 'team')));
   }
 
   async function accept(teamId: string) {
@@ -234,7 +242,7 @@ export function RegisterApp({ joinPage = false }: { joinPage?: boolean }) {
       setBusy('');
       return setMsg({ text: plain(r.data.error), kind: 'err' });
     }
-    window.location.assign(teamPage(teamId, want, 'team'));
+    trackThen('team_joined', { via: 'invite' }, () => window.location.assign(teamPage(teamId, want, 'team')));
   }
 
   /* ---------- views ---------- */

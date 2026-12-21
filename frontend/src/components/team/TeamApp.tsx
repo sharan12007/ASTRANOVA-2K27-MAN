@@ -9,6 +9,7 @@ import { clearDraft, readDraft, writeDraft } from '@/lib/draft';
 import { andList, dateTime, day, firstName, NO_MSG, plain, rupees, time, type Msg } from '@/lib/ui';
 import { roomOf } from '@/content/rooms';
 import { StepBar, type StepKey, type StepState } from '@/components/register/StepBar';
+import { track } from '@/lib/analytics';
 
 type View = 'loading' | 'signedOut' | 'team' | 'broken';
 type Step = Exclude<StepKey, 'profile'>;
@@ -122,6 +123,7 @@ export function TeamApp() {
   // A step opens at the top of the page; the address keeps it, so a refresh comes back here.
   const setStep = useCallback((s: Step, scroll = true) => {
     setStepState(s);
+    track('register_step_view', { step: s, step_number: STEP_KEYS.indexOf(s) + 2 });
     if (typeof history !== 'undefined' && teamId.current) {
       history.replaceState(null, '', location.pathname + '?team_id=' + encodeURIComponent(teamId.current) + '&step=' + s);
     }
@@ -446,6 +448,8 @@ export function TeamApp() {
     setGo(null);
     render(r.data);
     setPayMsg(NO_MSG);
+    const aw = awaiting(r.data);
+    track('begin_checkout', { currency: 'INR', value: Number(aw?.amount) || undefined, pay_for: key });
     setStep('pay');
   }
 
@@ -489,6 +493,7 @@ export function TeamApp() {
     setShot(null);
     setUtr('');
     render(r.data);
+    track('payment_submitted', { currency: 'INR', value: Number(p.amount) || undefined });
     setPayMsg({ text: '✓ Payment sent. It is under review: once the organisers approve it, your events open and your QR appears.', kind: 'ok' });
   }
 
@@ -518,6 +523,7 @@ export function TeamApp() {
     render(r.data);
     setGo(null);
     setJustReg(ev.id);
+    track('event_registered', { event_title: String(ev.title), players: members.length });
     setPlanMsg({ text: '✓ Registered for ' + ev.title + '. It is on your schedule below your QR.', kind: 'ok' });
     // straight to the QR ticket and "My schedule"
     setTimeout(() => ticketRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
@@ -1005,7 +1011,7 @@ export function TeamApp() {
     if (aw && isCaptain()) {
       main = payBox(aw);
       cta = (
-        <button className="pbtn mint wide big" type="submit" form="payform" disabled={busy === 'sendPay'}>
+        <button className="pbtn mint wide big" type="submit" form="payform" disabled={busy === 'sendPay'} data-track="payment_send_click" data-track-label="SEND UTR AND SCREENSHOT">
           {busy === 'sendPay' ? 'SENDING…' : '▶ SEND UTR AND SCREENSHOT'}
         </button>
       );
@@ -1074,7 +1080,7 @@ export function TeamApp() {
         </div>
       );
       cta = (
-        <button className="pbtn mint wide big" type="button" disabled={busy === 'pay'} onClick={() => startPayment({ passes: pickedNow }, 'pay')}>
+        <button className="pbtn mint wide big" type="button" disabled={busy === 'pay'} onClick={() => startPayment({ passes: pickedNow }, 'pay')} data-track="pay_click" data-track-label="PAY FOR PASSES">
           {busy === 'pay' ? 'PREPARING…' : '▶ PAY ' + rupees(total)}
         </button>
       );
@@ -1116,7 +1122,7 @@ export function TeamApp() {
                 {andList(u.map((x) => firstName(x.name, x.email)))} {u.length === 1 ? 'has' : 'have'} not paid yet. Every member holds the same
                 passes: {rupees(perPerson)} each for {shared.map((p) => p.title).join(' + ')}.
               </p>
-              <button className="pbtn mint" type="button" disabled={busy === 'payMembers'} onClick={() => startPayment({ members: true }, 'payMembers')}>
+              <button className="pbtn mint" type="button" disabled={busy === 'payMembers'} onClick={() => startPayment({ members: true }, 'payMembers')} data-track="pay_click" data-track-label="PAY FOR MEMBERS">
                 PAY FOR {u.length === 1 ? first(u[0].email).toUpperCase() : 'THESE MEMBERS'} · {rupees(perPerson * u.length)}
               </button>
             </div>
@@ -1158,6 +1164,8 @@ export function TeamApp() {
                     type="button"
                     disabled={!ticked.length || busy === 'payInd'}
                     onClick={() => startPayment({ individual: p.id, emails: ticked }, 'payInd')}
+                    data-track="pay_click"
+                    data-track-label="PAY FOR INDIVIDUAL PASS"
                   >
                     {ticked.length ? 'PAY ' + p.title + ' FOR ' + pl(ticked.length, 'MEMBER', 'MEMBERS') + ' · ' + rupees(price * ticked.length) : 'TICK WHO GETS THE ' + p.title}
                   </button>
@@ -1448,7 +1456,7 @@ export function TeamApp() {
                 );
               })}
             </div>
-            <button className="pbtn mint wide" type="button" disabled={!st.ok || st.done || busy === 'reg' + ev.id} onClick={() => register(ev)}>
+            <button className="pbtn mint wide" type="button" disabled={!st.ok || st.done || busy === 'reg' + ev.id} onClick={() => register(ev)} data-track="event_entry_click" data-track-label={'REGISTER ' + String(ev.title)}>
               {busy === 'reg' + ev.id ? 'REGISTERING…' : 'REGISTER' + (ev.entries.length ? ' ANOTHER ENTRY' : '')}
             </button>
           </div>

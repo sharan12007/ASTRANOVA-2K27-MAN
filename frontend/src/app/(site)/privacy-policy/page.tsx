@@ -3,6 +3,7 @@ import { SimpleHeader } from '@/components/shared/SimpleHeader';
 import { PageFx } from '@/components/shared/PageFx';
 import { mailAnchor } from '@/lib/mail';
 import { COORDINATORS, QUERIES_EMAIL, telHref } from '@/content/contact';
+import { GA_ON } from '@/lib/analytics';
 import '@/styles/privacy.css';
 
 export const metadata = pageMetadata({
@@ -167,7 +168,9 @@ export default function PrivacyPolicyPage() {
           <b>06</b> Cookies and browser storage
         </h2>
         <p>
-          We do not use advertising or tracking cookies, and we do not run third‑party analytics. The site stores a few
+          {GA_ON
+            ? 'We do not use advertising cookies. We use Google Analytics to count visits and see which pages and buttons are used, so we can improve the site; it sets its own cookies and Google processes this data under its privacy policy (policies.google.com/privacy). We do not send your name, email, phone number or team details to it, and you can block it with any ad or tracker blocker. The site also stores a few'
+            : 'We do not use advertising or tracking cookies, and we do not run third‑party analytics. The site stores a few'}{' '}
           things in your own browser to work properly: your sign‑in session, your recent registrations so you can view
           your pass, and your best score in the arcade game (saved only on your device unless you are a registered player
           and signed in). You can clear these at any time from your browser settings.

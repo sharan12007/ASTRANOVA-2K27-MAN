@@ -7,6 +7,7 @@
  *   NEXT_PUBLIC_SUPABASE_KEY    Supabase PUBLISHABLE key (safe in the browser; Row Level Security protects the data)
  *   NEXT_PUBLIC_API_BASE        the backend (registrations, teams, QR, staff)
  *   NEXT_PUBLIC_SITE_URL        this website's one address, e.g. https://astranova2k27.com
+ *   NEXT_PUBLIC_GA_ID           Google Analytics 4 measurement ID (G-XXXXXXXXXX); unset = no analytics (src/lib/analytics.ts)
  * Never put the sb_secret_… key here.
  */
 const DEFAULT_SUPABASE_URL = 'https://nasvvqpfdhkjzovettlv.supabase.co';

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Fonts } from '@/components/shared/Fonts';
+import { Analytics } from '@/components/shared/Analytics';
 import '@/styles/home.css';
 import { SKIP_LOADER } from '@/lib/visit';
 
@@ -16,6 +17,7 @@ export default function HomeLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <Fonts />
+        <Analytics />
         <script dangerouslySetInnerHTML={{ __html: SKIP_LOADER }} />
       </head>
       <body className="locked">{children}</body>

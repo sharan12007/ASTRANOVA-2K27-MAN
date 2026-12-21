@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Fonts } from '@/components/shared/Fonts';
+import { Analytics } from '@/components/shared/Analytics';
 import '@/styles/app.css';
 
 export { viewport } from '@/lib/seo';
@@ -13,6 +14,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <Fonts />
+        <Analytics />
       </head>
       <body>{children}</body>
     </html>

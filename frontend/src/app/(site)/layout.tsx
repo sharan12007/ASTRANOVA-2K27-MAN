@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Fonts } from '@/components/shared/Fonts';
+import { Analytics } from '@/components/shared/Analytics';
 import { MARK_VISIT } from '@/lib/visit';
 
 export { viewport } from '@/lib/seo';
@@ -11,6 +12,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: MARK_VISIT }} />
         <Fonts />
+        <Analytics />
       </head>
       <body>{children}</body>
     </html>
