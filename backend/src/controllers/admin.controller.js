@@ -28,15 +28,19 @@ const overview = wrap(async (req, res) => {
   res.json({
     lock_at: await teams.lockAt(),
     locked: await teams.isLocked(),
-    teams: await q('select count(*)::int as n from teams'),
+    // a team still in use: it has a captain (a solo player who joined another team leaves an empty team behind)
+    teams: await q(`select count(*)::int as n from teams t
+                     where exists (select 1 from team_people cp where cp.team_id = t.id and cp.role = 'captain' and cp.status = 'accepted')`),
     people: await q(`select count(distinct email)::int as n from team_people where status = 'accepted'`),
     paid_orders: await q(`select count(*)::int as n from orders where status = 'paid'`),
     collected: (await db.query(`select coalesce(sum(amount), 0)::text as v from orders where status = 'paid'`)).rows[0].v,
     gate_day1: await q(`select count(*)::int as n from gate_checkins where day = 'day1'`),
     gate_day2: await q(`select count(*)::int as n from gate_checkins where day = 'day2'`),
     events: (await db.query(
-      `select e.id, e.title, count(distinct en.team_id)::int as teams, e.capacity
+      `select e.id, e.title, count(distinct en.team_id)::int as teams, e.capacity,
+              count(distinct em.email)::int as players
          from events e left join entries en on en.event_id = e.id
+         left join entry_members em on em.entry_id = en.id
         group by e.id order by e.sort_order`)).rows
   });
 });

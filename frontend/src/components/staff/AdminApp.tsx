@@ -143,7 +143,11 @@ export function AdminApp() {
         </p>
         <div className="stats">
           {(ov?.events || []).map((e: Data) => (
-            <Stat key={e.id || e.title} v={e.teams + (e.capacity ? '/' + e.capacity : '')} l={e.title} />
+            <Stat
+              key={e.id || e.title}
+              v={e.teams + (e.capacity ? '/' + e.capacity : '')}
+              l={e.title + ' · ' + (e.players || 0) + ' PLAYER' + (e.players === 1 ? '' : 'S')}
+            />
           ))}
         </div>
       </div>
