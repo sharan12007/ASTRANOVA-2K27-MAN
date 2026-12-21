@@ -1,0 +1,16 @@
+/* Simple header (About, Passes, Contact, Privacy): a burger menu on phones instead of links wrapping. */
+.sh-burger{display:none}
+@media (max-width:760px){
+  .top.sh{flex-wrap:nowrap;position:relative;z-index:40}
+  .sh-burger{display:grid;gap:5px;align-content:center;justify-items:center;width:48px;height:48px;flex:none;padding:0;
+    background:rgba(12,22,25,.94);border:3px solid var(--line,#1b2d32);cursor:pointer}
+  .sh-burger i{display:block;width:22px;height:3px;background:var(--mint,#4ef0b4);transition:transform .15s,opacity .15s}
+  .top.sh.open .sh-burger i:nth-child(1){transform:translateY(8px) rotate(45deg)}
+  .top.sh.open .sh-burger i:nth-child(2){opacity:0}
+  .top.sh.open .sh-burger i:nth-child(3){transform:translateY(-8px) rotate(-45deg)}
+  .top.sh nav{display:none;position:absolute;left:12px;right:12px;top:100%;flex-direction:column;gap:0;
+    background:rgba(8,14,16,.98);border:3px solid var(--mint3,#0e5e46);box-shadow:8px 8px 0 var(--mint4,#07291f)}
+  .top.sh.open nav{display:flex}
+  .top.sh nav > *{display:flex;align-items:center;min-height:52px;padding:0 18px;border-bottom:2px dashed var(--line,#1b2d32);font-size:11px}
+  .top.sh nav > *:last-child{border-bottom:0}
+}

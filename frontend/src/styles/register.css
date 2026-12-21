@@ -102,8 +102,6 @@ button.avchip:hover{border-color:var(--mint3)}
 .stline.ok{color:var(--mint);border-color:var(--mint);background:#07291f88}
 .stline.bad{color:#ffb4b4;border-color:var(--red);background:#2a101466}
 .evcard.okc{border-color:var(--mint3)}
-.evcard.clash{opacity:.5;filter:grayscale(.8)}
-.evcard.clash .stline{opacity:1}
 .pickhead{margin:0;font:9px/1.8 var(--px);letter-spacing:.08em;color:var(--muted)}
 .pickhead b{color:var(--mint);font-weight:400}
 .picker .pbtn{min-height:50px}
@@ -113,6 +111,9 @@ button.avchip:hover{border-color:var(--mint3)}
 .ticketgrid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:start}
 .ticketgrid figure{margin:0;text-align:center}
 .ticketgrid .qr{margin:0 auto 8px}
+.ticketgrid figcaption{display:flex;flex-direction:column;align-items:center;gap:6px;font:12px/1.5 var(--px);color:var(--mint)}
+.ticketgrid .qr-pass{display:block;padding:4px 8px;border:2px solid var(--mint3);overflow-wrap:anywhere}
+.ticketgrid .qr-pass small{display:block;font:16px/1.2 var(--vt);color:var(--ink);margin-top:2px}
 .sched ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .sched li{display:grid;gap:2px;padding:10px 12px;border:2px solid var(--line);background:var(--panel2)}
 .sched li.new{border-color:var(--mint);box-shadow:0 0 0 3px var(--mint3);animation:schedIn .6s steps(6)}

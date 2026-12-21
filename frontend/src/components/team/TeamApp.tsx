@@ -22,7 +22,6 @@ const omit = <V,>(o: Record<string, V>, k: string) => {
 };
 
 const TEAM_RE = /^AN27TM-[A-Z2-9]{8}$/;
-const TWO_HOURS = 2 * 3600 * 1000; // a round with no end time counts as two hours (for clashes)
 
 function Line({ m, className = '' }: { m: Msg; className?: string }) {
   if (!m.text) return null;
@@ -43,15 +42,6 @@ function whenText(ts: string | null | undefined, online?: boolean) {
   const dn = /^8 Jan/.test(d) ? 'DAY 1 · ' : /^9 Jan/.test(d) ? 'DAY 2 · ' : '';
   return (dn + d + ' · ' + time(ts)).toUpperCase() + (online ? ' · ONLINE' : '');
 }
-/** A round's time span (for clashes), or null when it has no start time. */
-function span(starts?: string | null, ends?: string | null): [number, number] | null {
-  if (!starts) return null;
-  const a = new Date(starts).getTime();
-  const b = ends ? new Date(ends).getTime() : a + TWO_HOURS;
-  return [a, b > a ? b : a + TWO_HOURS];
-}
-const overlaps = (x: [number, number] | null, y: [number, number] | null) => !!x && !!y && x[0] < y[1] && y[0] < x[1];
-
 /** The screenshot is made smaller in the browser (at most 1600 px, JPEG) so it uploads fast. */
 function shrink(file: File): Promise<string> {
   return new Promise((ok, bad) => {
@@ -670,19 +660,7 @@ export function TeamApp() {
     if (e.held && mineHeld.length) return mineHeld.slice(0, 1);
     return allPasses.filter((p) => p.on_sale !== false && (p.events || []).some((x: Data) => x.id === e.id)).map((p) => p.id);
   };
-  const evSpan = (e: Data) => {
-    const r1 = (e.rounds as Data[] | undefined)?.find((r) => r.round_no === 1);
-    return r1 ? span(r1.starts_at, r1.ends_at) : span(e.starts_at, e.ends_at);
-  };
   const evStart = (e: Data): string | null => (e.rounds as Data[] | undefined)?.find((r) => r.round_no === 1)?.starts_at || e.starts_at || null;
-  // who already plays which event (for clashes)
-  const playsIn = new Map<string, Data[]>();
-  (v.events as Data[]).forEach((e) => (e.entries as Data[]).forEach((en) => (en.members as string[]).forEach((m) => playsIn.set(m, [...(playsIn.get(m) || []), e]))));
-  const clashFor = (email: string, e: Data): Data | null => {
-    const sp = evSpan(e);
-    return (playsIn.get(email) || []).find((o) => o.id !== e.id && overlaps(sp, evSpan(o))) || null;
-  };
-
   return (
     <>
       {header}
@@ -1370,7 +1348,7 @@ export function TeamApp() {
   }
 
   /** Live status of an event card: ok (green tick) or the one reason it cannot be registered now. */
-  function cardStatus(ev: Data, chosen: string[], freeOk: string[], clashWith: Data | null): { ok: boolean; text: string; done?: boolean } {
+  function cardStatus(ev: Data, chosen: string[]): { ok: boolean; text: string; done?: boolean } {
     const passIds = passesFor(ev);
     if (!ev.held) {
       const titles = passIds.map(passTitle);
@@ -1391,8 +1369,6 @@ export function TeamApp() {
       const short = ev.min_size - free.length;
       return { ok: false, text: wait ? wait + ' ' + ev.title + ' needs ' + pl(ev.min_size) + '.' : ev.note ? plain(ev.note) : 'Needs ' + pl(short, 'more paid member', 'more paid members') + '.' };
     }
-    if (clashWith && freeOk.length < ev.min_size)
-      return { ok: false, text: 'Clashes with ' + clashWith.title + ' (' + whenText(evStart(clashWith)) + '), which you already picked.' };
     const n = chosen.length;
     if (n === 0) return { ok: false, text: 'Pick ' + sizeText(ev) + ' player' + (ev.max_size === 1 ? '' : 's') + ' below.' };
     if (n < ev.min_size) return { ok: false, text: 'Pick ' + (ev.min_size - n) + ' more.' };
@@ -1402,17 +1378,7 @@ export function TeamApp() {
   function eventCard(ev: Data) {
     const chosen = ticks[ev.id] || [];
     const free = (ev.free_members as string[]) || [];
-    // players already in an event at the same time are greyed out, with the reason
-    const busyBy = new Map<string, Data>();
-    accepted().forEach((m) => {
-      const c = clashFor(m.email, ev);
-      if (c) busyBy.set(m.email, c);
-    });
-    const freeOk = free.filter((e) => !busyBy.has(e));
-    const allClash = ev.held ? free.length >= ev.min_size && freeOk.length < ev.min_size && [...busyBy.keys()].some((e) => free.includes(e)) : accepted().length > 0 && accepted().every((m) => busyBy.has(m.email));
-    const clashWith = allClash ? [...busyBy.values()][0] : null;
-    const st = cardStatus(ev, chosen, freeOk, clashWith);
-    const grey = (!ev.held && !!clashWith) || (ev.held && !!clashWith && !ev.entries.length && freeOk.length < ev.min_size);
+    const st = cardStatus(ev, chosen);
     const editable = canEdit() && ev.held && ev.status === 'paid' && !ev.closed && ev.can_register && (t.name || t.solo) && !(ev.capacity && ev.taken >= ev.capacity);
     const pn = pickNote[ev.id];
     const passIds = passesFor(ev);
@@ -1420,7 +1386,7 @@ export function TeamApp() {
     const started = (ev.rounds as Data[])[0];
     const seats = ev.capacity ? Math.max(0, ev.capacity - (ev.taken || 0)) : null;
     return (
-      <section className={'ev evcard' + (goHere ? ' go' : '') + (grey ? ' clash' : '') + (st.ok ? ' okc' : '')} data-ev={ev.id} key={ev.id}>
+      <section className={'ev evcard' + (goHere ? ' go' : '') + (st.ok ? ' okc' : '')} data-ev={ev.id} key={ev.id}>
         <h3>
           <span className={'stmark ' + (st.ok ? 'ok' : 'bad')} aria-hidden="true">
             {st.ok ? '✓' : '✕'}
@@ -1460,28 +1426,24 @@ export function TeamApp() {
               </Fragment>
             );
           })}
-        {editable && !grey && (
+        {editable && (
           <div className="picker no-print">
             <p className="pickhead">
               PICK {sizeText(ev).toUpperCase()} · <b>{chosen.length} of {ev.max_size}</b>
             </p>
             <div className="avs pickrow">
               {free.map((email) => {
-                const b = busyBy.get(email);
                 const on = chosen.includes(email);
                 return (
                   <button
                     type="button"
                     key={email}
-                    className={'avchip' + (on ? ' on' : '') + (b ? ' off' : '')}
+                    className={'avchip' + (on ? ' on' : '')}
                     aria-pressed={on}
-                    disabled={!!b}
-                    title={b ? first(email) + ' plays ' + b.title + ' at that time' : ''}
                     onClick={() => tick(ev, email, !on)}
                   >
                     <Avatar name={nameOf(email)} />
                     {first(email)}
-                    {b && <small> · AT {b.title}</small>}
                   </button>
                 );
               })}
@@ -1491,7 +1453,7 @@ export function TeamApp() {
             </button>
           </div>
         )}
-        {!ev.held && isCaptain() && !t.locked && !grey && (
+        {!ev.held && isCaptain() && !t.locked && (
           <div className="no-print">
             <button
               className="pbtn wide"
