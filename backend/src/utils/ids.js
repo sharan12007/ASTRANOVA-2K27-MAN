@@ -16,6 +16,7 @@ module.exports = {
   newEntryId: () => 'AN27E-' + randomCode(10),
   newRegistrationId: () => 'AN27R-' + randomCode(10), // one Google Form response
   newPaymentId: () => 'AN27P-' + randomCode(8),    // one UPI payment made on the site (also the UPI note)
+  newInviteCode: () => crypto.randomBytes(12).toString('base64url'),  // 16-char secret in a team's invite link
   newQrCode: () => crypto.randomBytes(18).toString('base64url'),  // 24-char secret inside the team QR
   ORDER_ID_RE: /^AN27-[A-Z2-9]{10}$/,
   TEAM_ID_RE: /^AN27TM-[A-Z2-9]{8}$/,

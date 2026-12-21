@@ -41,6 +41,12 @@ export default function PassesPage() {
           Make your team here, then the captain chooses passes for everyone, pays once by UPI and registers for each event.
           Hackathon registration closes on 2 January, 6 PM.
         </p>
+        <p className="reg-cta">
+          <a className="pbtn mint" href="/register">
+            ▶ REGISTER STEP BY STEP
+          </a>
+          <span>Profile · Team · Pass · Pay · Events, in one guided flow.</span>
+        </p>
 
         <MyTickets />
         <MyStatus />

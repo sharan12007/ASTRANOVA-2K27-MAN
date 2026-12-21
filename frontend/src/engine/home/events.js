@@ -66,6 +66,7 @@ export function initEvents(ctx) {
       lastFocus && lastFocus.focus && lastFocus.focus({preventScroll:true});
     }
     document.addEventListener('click', e => {
+      if (!m.contains(e.target) && e.target.closest('[data-reg]')) return; // a card's own REGISTER: not the briefing
       const t = e.target.closest('[data-evd]');
       if (t){ e.preventDefault(); open(t.dataset.evd); return; }
       if (!m.contains(e.target)) return;
@@ -73,6 +74,7 @@ export function initEvents(ctx) {
     });
     document.addEventListener('keydown', e => {
       const t = e.target.closest && e.target.closest('[data-evd]');
+      if (t && e.target.closest('[data-reg]')) return; // Enter on a card's REGISTER presses it
       if (t && t.tagName !== 'A' && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); open(t.dataset.evd); }
     });
     m.addEventListener('keydown', e => {

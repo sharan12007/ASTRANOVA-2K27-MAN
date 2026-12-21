@@ -28,6 +28,10 @@ function EventCard({ e, n }: { e: AstraEvent; n: number }) {
           ENTER ▶
         </a>
       </div>
+      {/* event-first: works out what is missing (pass, members) and opens that step */}
+      <button type="button" className="card-reg" data-reg={e.t} data-ev={e.id} aria-label={`Register for ${e.t}`}>
+        ▶ REGISTER
+      </button>
     </article>
   );
 }

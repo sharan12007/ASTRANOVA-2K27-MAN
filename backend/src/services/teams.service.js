@@ -382,40 +382,92 @@ async function invite(teamId, user, email) {
   return db.tx(async c => {
     const t = await lockAsCaptain(c, teamId, user);
     if (email === String(t.captain_email).toLowerCase()) throw new HttpError(400, 'you are already the captain of this team');
-    if ((await c.query('select solo from teams where id = $1', [teamId])).rows[0].solo) {
-      throw new HttpError(409, 'you chose to play alone. Press PLAY WITH A TEAM INSTEAD on your team page to add members');
-    }
-    const cur = await c.query('select status from team_people where team_id = $1 and email = $2', [teamId, email]);
-    const st = cur.rows[0] && cur.rows[0].status;
-    if (st === 'invited') throw new HttpError(409, 'a request is already waiting for this email');
-    if (st === 'accepted') throw new HttpError(409, 'this person is already in your team');
-    const n = (await c.query(
-      `select count(*)::int as n from team_people where team_id = $1 and role = 'member' and status in ('invited', 'accepted')`,
-      [teamId])).rows[0].n;
-    if (1 + n >= TEAM_MAX) throw new HttpError(409, `the team is full (${TEAM_MAX} including the captain)`);
-    // Requests go only to people who have signed in on the website with this Google email.
-    const known = await c.query(
-      `select 1 from site_users where email = $1 union all select 1 from participants where lower(email) = $1 limit 1`, [email]);
-    if (!known.rows.length) {
-      throw new HttpError(409, 'this person has not signed in on the website yet. Ask them to sign in on astranova2k27.com with this Google email, then send the request again');
-    }
-    // a solo player (PLAY ALONE) is not in a team: the request reaches them
-    const other = await c.query(
-      `select t.name from team_people tp join teams t on t.id = tp.team_id
-        where tp.email = $1 and tp.status = 'accepted' and tp.team_id <> $2 and not t.solo limit 1`, [email, teamId]);
-    if (other.rows.length) throw new HttpError(409, 'this person is already in another team');
-    // Both sides must hold the same passes. A person holding a pass the team does not have: the team
-    // buys it first. A team pass the person does not hold: the request is sent, and they can
-    // ACCEPT only once they have paid for it (see accept / joinBlock).
-    const block = await joinBlock(c, teamId, email, true);
-    if (block) throw new HttpError(409, block);
-    await c.query(
-      `insert into team_people (team_id, email, role, status) values ($1, $2, 'member', 'invited')
-       on conflict (team_id, email) do update set status = 'invited', role = 'member', user_id = null,
-         invited_at = now(), responded_at = null, paid = false`,
-      [teamId, email]);
+    await inviteChecked(c, teamId, email, false);
     return null;
   });
+}
+
+// The checks and the request row, shared by SEND REQUEST (captain) and an invite link (byLink: the
+// person opening the link). The team row is already locked.
+async function inviteChecked(c, teamId, email, byLink) {
+  if ((await c.query('select solo from teams where id = $1', [teamId])).rows[0].solo) {
+    throw new HttpError(409, byLink
+      ? 'this player is playing alone now, so their invite link does not work. Ask them to choose PLAY WITH A TEAM'
+      : 'you chose to play alone. Press PLAY WITH A TEAM INSTEAD on your team page to add members');
+  }
+  const cur = await c.query('select status from team_people where team_id = $1 and email = $2', [teamId, email]);
+  const st = cur.rows[0] && cur.rows[0].status;
+  if (st === 'invited') {
+    if (byLink) return; // already asked: the link goes on to ACCEPT
+    throw new HttpError(409, 'a request is already waiting for this email');
+  }
+  if (st === 'accepted') throw new HttpError(409, byLink ? 'you are already in this team' : 'this person is already in your team');
+  const n = (await c.query(
+    `select count(*)::int as n from team_people where team_id = $1 and role = 'member' and status in ('invited', 'accepted')`,
+    [teamId])).rows[0].n;
+  if (1 + n >= TEAM_MAX) throw new HttpError(409, `the team is full (${TEAM_MAX} including the captain)`);
+  // Requests go only to people who have signed in on the website with this Google email.
+  const known = await c.query(
+    `select 1 from site_users where email = $1 union all select 1 from participants where lower(email) = $1 limit 1`, [email]);
+  if (!known.rows.length) {
+    throw new HttpError(409, 'this person has not signed in on the website yet. Ask them to sign in on astranova2k27.com with this Google email, then send the request again');
+  }
+  // a solo player (PLAY ALONE) is not in a team: the request reaches them
+  const other = await c.query(
+    `select t.name from team_people tp join teams t on t.id = tp.team_id
+      where tp.email = $1 and tp.status = 'accepted' and tp.team_id <> $2 and not t.solo limit 1`, [email, teamId]);
+  if (other.rows.length) {
+    throw new HttpError(409, byLink ? 'you are already in another team. Leave it first, then open the link again' : 'this person is already in another team');
+  }
+  // Both sides must hold the same passes. A person holding a pass the team does not have: the team
+  // buys it first. A team pass the person does not hold: the request is sent, and they can
+  // ACCEPT only once they have paid for it (see accept / joinBlock).
+  // From a link the request is still made: it waits in the person's INBOX, which says what is missing.
+  if (!byLink) {
+    const block = await joinBlock(c, teamId, email, true);
+    if (block) throw new HttpError(409, block);
+  }
+  await c.query(
+    `insert into team_people (team_id, email, role, status) values ($1, $2, 'member', 'invited')
+     on conflict (team_id, email) do update set status = 'invited', role = 'member', user_id = null,
+       invited_at = now(), responded_at = null, paid = false`,
+    [teamId, email]);
+}
+
+/* ---------------- invite link (WhatsApp / QR) ----------------
+   The captain shares /join?team=<id>&code=<secret>. Whoever opens it (signed in) gets the team's
+   request and accepts it at once, with every rule of SEND REQUEST and ACCEPT. A new link stops the old one. */
+async function inviteCode(teamId, user, reset) {
+  await assertOpen();
+  return db.tx(async c => {
+    await lockAsCaptain(c, teamId, user);
+    const t = (await c.query('select invite_code, solo from teams where id = $1', [teamId])).rows[0];
+    if (t.solo) throw new HttpError(409, 'you chose to play alone. Press PLAY WITH A TEAM INSTEAD to invite friends');
+    if (t.invite_code && !reset) return t.invite_code;
+    const code = ids.newInviteCode();
+    await c.query('update teams set invite_code = $2 where id = $1', [teamId, code]);
+    return code;
+  });
+}
+
+// { joined: true } or throws (a request that could be made stays in the INBOX: error.invited = true)
+async function joinByLink(teamId, user, code) {
+  await assertOpen();
+  if (await membership(teamId, user)) return { joined: true, already: true };
+  await db.tx(async c => {
+    const t = (await c.query('select invite_code from teams where id = $1 for update', [teamId])).rows[0];
+    if (!t || !t.invite_code || t.invite_code !== code) {
+      throw new HttpError(404, 'this invite link no longer works. Ask your captain to send you the new link');
+    }
+    await inviteChecked(c, teamId, user.email, true);
+  });
+  try {
+    await accept(teamId, user);
+  } catch (err) {
+    if (err instanceof HttpError) err.extra = { ...(err.extra || {}), invited: true }; // the request waits in their INBOX
+    throw err;
+  }
+  return { joined: true };
 }
 
 /* ---------------- solo players (PLAY ALONE) ---------------- */
@@ -846,8 +898,14 @@ async function teamView(teamId, viewer) {
     db.query(
     `select t.id, t.name, t.qr_code, t.captain_user_id, t.form_team_id, t.solo from teams t where t.id = $1`, [teamId]),
     db.query(
-    `select tp.email, tp.role, tp.status, tp.paid, coalesce(tp.full_name, p.full_name) as full_name,
-            coalesce(tp.college, p.college) as college,
+    `select tp.email, tp.role, tp.status, tp.paid,
+            -- a waiting request has no user id yet: their profile is found by email (for "Ragu hasn't accepted…")
+            coalesce(tp.full_name, p.full_name,
+                     case when tp.user_id is null then (select x.full_name from participants x where lower(x.email) = tp.email
+                                                         order by x.updated_at desc limit 1) end) as full_name,
+            coalesce(tp.college, p.college,
+                     case when tp.user_id is null then (select x.college from participants x where lower(x.email) = tp.email
+                                                         order by x.updated_at desc limit 1) end) as college,
             exists (select 1 from payments py where py.team_id = tp.team_id and py.status = 'review'
                      and tp.email = any(py.emails)) as in_review
        from team_people tp left join participants p on p.user_id = tp.user_id
@@ -916,14 +974,23 @@ async function teamView(teamId, viewer) {
 
   // waiting requests: what each invited person really holds (paid elsewhere, or bought and under review)
   const invitedEmails = passes.length ? people.filter(p => p.status === 'invited').map(p => p.email) : [];
-  const [roundsRes, invitedState, titles] = await Promise.all([
+  const [roundsRes, invitedState, titles, takenRes, passOfRes] = await Promise.all([
     evIds.length ? db.query(
       `select event_id, round_no, name, starts_at, ends_at, max_qualifiers, online, published_at
          from event_rounds where event_id = any($1) order by event_id, round_no`, [evIds]) : { rows: [] },
     heldAndReviewMany(invitedEmails),
-    invitedEmails.length ? passTitles() : null
+    invitedEmails.length ? passTitles() : null,
+    // seats: entries every team has registered, per event (shown as "seats left" on the event cards)
+    evIds.length ? db.query(
+      `select event_id, count(*)::int as n from entries where event_id = any($1) group by event_id`, [evIds]) : { rows: [] },
+    evIds.length ? db.query(
+      `select pe.event_id, pe.pass_id from pass_events pe join pass_types pt on pt.id = pe.pass_id
+        where pe.event_id = any($1) and pt.active order by pt.sort_order`, [evIds]) : { rows: [] }
   ]);
   const rounds = roundsRes.rows;
+  const takenBy = new Map(takenRes.rows.map(r => [r.event_id, r.n]));
+  const passesOf = new Map();
+  passOfRes.rows.forEach(r => { (passesOf.get(r.event_id) || passesOf.set(r.event_id, []).get(r.event_id)).push(r.pass_id); });
 
   const paidEmails = people.filter(p => p.status === 'accepted' && p.paid).map(p => p.email);
   const roundsBy = {};
@@ -962,6 +1029,7 @@ async function teamView(teamId, viewer) {
     return {
       id: ev.id, title: ev.title, category: ev.category,
       min_size: ev.min_size, max_size: ev.max_size, max_entries: ev.max_entries, capacity: ev.capacity,
+      taken: takenBy.get(ev.id) || 0, pass_ids: passesOf.get(ev.id) || [],
       register_until: ev.register_until, closed, status: ev.approved ? 'paid' : 'review',
       free_members: free, can_register, note,
       rounds: (roundsBy[ev.id] || []).map(r => ({
@@ -1061,6 +1129,6 @@ module.exports = {
   myTeams: cached('my_teams', myTeams, u => [u.email, u.id]),
   listInvites: cached('invites', listInvites),
   teamPassIds, teamEventIds, passesDue, personPasses, comparePasses, invite, accept, decline, leave, removePerson, rename, savePlan,
-  createTeam, setSolo, cancelInvite, addEntry, removeEntry,
+  createTeam, setSolo, cancelInvite, addEntry, removeEntry, inviteCode, joinByLink,
   applyDefaultsIfLocked, teamView, eventConfig, writeEntries, ensureDefaultEntries
 };

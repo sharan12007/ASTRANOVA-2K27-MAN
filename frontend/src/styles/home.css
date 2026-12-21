@@ -309,6 +309,8 @@ h1.decode span:hover{transform:translateY(-.14em);color:var(--mint)}
 .card-foot{display:flex;justify-content:space-between;align-items:center;margin-top:20px;padding-top:14px;border-top:2px dashed var(--line);font-family:var(--vt);font-size:19px;color:var(--silver2)}
 .card-foot a{color:var(--mint);font-family:var(--px);font-size:9px;letter-spacing:.1em;padding:6px 8px;margin:-6px -8px;transition:background .1s,color .1s}
 .card-foot a:hover{background:var(--mint);color:var(--bg)}
+.card-reg{display:block;width:100%;min-height:46px;margin-top:14px;font:9.5px var(--px);letter-spacing:.1em;color:var(--mint);background:transparent;border:2px solid var(--mint3);cursor:pointer;transform:translateZ(28px);transition:background .1s,color .1s,border-color .1s}
+.card-reg:hover,.card-reg:focus-visible{background:var(--mint);color:var(--bg);border-color:var(--mint)}
 
 /* ============================================================
    ARCADE
@@ -669,6 +671,8 @@ footer{isolation:isolate}
 .card.feat .aura{background:radial-gradient(circle at var(--mx) var(--my),color-mix(in srgb,var(--g) 40%,transparent),transparent 55%)}
 .card.feat h3,.card.feat .lvl,.card.feat .card-foot a{color:var(--g)}
 .card.feat .card-foot a:hover{background:var(--g);color:var(--bg)}
+.card.feat .card-reg{color:var(--g);border-color:color-mix(in srgb,var(--g) 45%,transparent)}
+.card.feat .card-reg:hover,.card.feat .card-reg:focus-visible{background:var(--g);color:var(--bg);border-color:var(--g)}
 .card.feat .icon{filter:drop-shadow(0 0 10px color-mix(in srgb,var(--g) 70%,transparent))}
 .card.feat::after{content:"FEATURED";position:absolute;top:-12px;left:18px;font-family:var(--px);font-size:7.5px;letter-spacing:.12em;
   padding:5px 7px;background:var(--g);color:var(--bg);transform:translateZ(40px)}

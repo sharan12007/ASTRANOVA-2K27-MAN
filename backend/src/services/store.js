@@ -13,7 +13,12 @@ async function listPasses() {
     select p.id, p.title, p.amount::text as amount, p.sale_until,
            (p.sale_until is null or p.sale_until > now()) as on_sale,
            coalesce(bool_or(e.min_size <= 1), false) as solo_ok, -- has an event one person can play
-           coalesce(json_agg(json_build_object('id', e.id, 'title', e.title, 'category', e.category)
+           coalesce(json_agg(json_build_object('id', e.id, 'title', e.title, 'category', e.category,
+                      'min_size', e.min_size, 'max_size', e.max_size, 'capacity', e.capacity,
+                      -- seats taken (entries of every team) and the first round's time, for the event picker
+                      'taken', (select count(*)::int from entries x where x.event_id = e.id),
+                      'starts_at', (select r.starts_at from event_rounds r where r.event_id = e.id and r.round_no = 1),
+                      'ends_at', (select r.ends_at from event_rounds r where r.event_id = e.id and r.round_no = 1))
                     order by e.category, e.title) filter (where e.id is not null), '[]') as events
       from pass_types p
       left join pass_events pe on pe.pass_id = p.id

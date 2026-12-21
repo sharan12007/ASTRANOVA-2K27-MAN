@@ -1,0 +1,150 @@
+/* Guided registration: the step bar, one step at a time, big tap targets, a sticky bottom button on phones. */
+
+/* ---------- step bar: 1 PROFILE · 2 TEAM · 3 PASS · 4 PAY · 5 EVENTS ---------- */
+.stepbar{position:sticky;top:0;z-index:20;margin:0 -4px;padding:8px 4px;background:linear-gradient(var(--bg) 70%,transparent)}
+.stepbar ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;counter-reset:none}
+.stepbar li{position:relative;min-width:0}
+.stepbar li + li::before{content:"";position:absolute;left:-6px;top:50%;width:6px;height:3px;background:var(--line)}
+.stepbar li.done + li::before,.stepbar li.skip + li::before{background:var(--mint3)}
+.stepbar button,.stepbar .b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;min-height:58px;padding:8px 4px;
+  background:rgba(12,22,25,.94);border:3px solid var(--line);color:var(--silver2);font:8px/1.3 var(--px);letter-spacing:.06em;text-align:center}
+.stepbar button{cursor:pointer}
+.stepbar button:hover{border-color:var(--mint3);color:var(--ink)}
+.stepbar i{font-style:normal;display:grid;place-items:center;width:24px;height:24px;border:2px solid currentColor;font:9px var(--px)}
+.stepbar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.stepbar .done button,.stepbar .done .b{color:var(--mint);border-color:var(--mint3)}
+.stepbar .done i{background:var(--mint3);border-color:var(--mint3);color:var(--ink)}
+.stepbar .skip button,.stepbar .skip .b{color:var(--silver3);border-style:dashed}
+.stepbar .now .b,.stepbar .now button{color:var(--bg);background:var(--mint);border-color:var(--mint);box-shadow:0 0 0 3px var(--mint3),0 0 26px #4ef0b455}
+.stepbar .now i{border-color:var(--bg);background:var(--bg);color:var(--mint)}
+
+/* what the visitor came for, and what is missing */
+.needbar{font:19px/1.35 var(--vt);color:var(--ink);border:3px solid var(--mint);background:var(--panel2);padding:12px 14px;margin:0}
+.reg .okbar,.reg .warnbar{margin:0}
+
+/* the step's one main button: inline on wide screens, stuck to the bottom on phones */
+.cta-bar{margin-top:18px}
+.pbtn.big{min-height:56px;font-size:11px}
+.reg .box > .cta-bar:last-child{margin-bottom:0}
+
+/* ---------- step 1 / 2 on /register ---------- */
+.reg form.box{display:grid;gap:16px}
+.reg form.box label{font-size:9px}
+.reg input{min-height:52px}
+.choose{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:6px 0 16px}
+.choose .opt{display:grid;gap:10px;align-content:start;text-align:left;padding:18px;min-height:120px;cursor:pointer;
+  background:var(--panel2);border:3px solid var(--line);color:var(--silver2);font:18px/1.3 var(--vt)}
+.choose .opt b{font:11px/1.5 var(--px);color:var(--silver);letter-spacing:.06em;font-weight:400}
+.choose .opt:hover{border-color:var(--mint3)}
+.choose .opt.on{border-color:var(--mint);box-shadow:0 0 0 3px var(--mint3),0 0 26px #4ef0b444}
+.choose .opt.on b{color:var(--mint)}
+.choose .opt.off{opacity:.5;cursor:not-allowed}
+.tname{margin:0 0 6px}
+.inv .why{display:block;font:17px var(--vt);color:#ffd27a;margin-top:4px}
+
+/* ---------- step 2 · team: members with their state ---------- */
+.members{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
+.members li{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border:2px solid var(--line);background:var(--panel2)}
+.members .who2{flex:1 1 200px;min-width:0;display:grid;gap:2px}
+.members .who2 b{font:19px/1.2 var(--vt);font-weight:400;color:var(--ink);overflow-wrap:anywhere}
+.members .who2 small{font:15px var(--vt);color:var(--muted);overflow-wrap:anywhere}
+.members .due{font:16px/1.25 var(--vt)}
+.members .mstate .tag{font-size:8px;padding:7px 8px}
+.av{font-style:normal;flex:none;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--mint4);border:2px solid var(--mint3);color:var(--mint);font:11px var(--px)}
+.linkbox{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:start;padding:14px;border:3px solid var(--mint3);background:var(--panel2)}
+.linkbox img{width:150px;height:150px;background:#fff;padding:4px;image-rendering:pixelated}
+.linkbox input{font-size:16px;min-height:46px;color:var(--silver2)}
+.linkbox .row{margin:10px 0}
+.linkbox .row .pbtn{flex:1 1 150px;min-height:48px;padding:12px 14px;font-size:9.5px}
+.pbtn.wa{--c:#25d366}
+.linkish{background:none;border:0;padding:0;color:var(--mint);font:inherit;text-decoration:underline;cursor:pointer}
+.linkish[disabled]{opacity:.5}
+
+/* ---------- step 3 · pass ---------- */
+.passpick.big label{padding:14px;gap:6px;min-height:64px}
+.passpick.big .pp{font:12px var(--px);color:var(--mint);font-weight:400}
+.passpick small.x{color:#ffd27a}
+
+/* ---------- step 4 · pay: one summary ---------- */
+.summary{border:3px solid var(--mint3);background:var(--panel2);padding:16px}
+.summary dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px 16px;margin:0 0 14px}
+.summary dt{font:9px/2 var(--px);letter-spacing:.08em;color:var(--muted)}
+.summary dd{margin:0;font:19px/1.35 var(--vt);color:var(--ink);display:grid;gap:6px}
+.summary .sline em{font-style:normal;color:var(--silver2);margin-left:6px}
+.summary .evlist{color:var(--silver2)}
+.summary .tot{font:12px/1.8 var(--px);color:var(--silver2)}
+.summary .tot b{font:18px var(--px);color:var(--mint);font-weight:400;text-shadow:0 0 18px #4ef0b455}
+
+/* avatar chips (members, the event picker) */
+.avs{display:flex;flex-wrap:wrap;gap:8px}
+.avchip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px 4px 4px;border:2px solid var(--line);border-radius:26px;background:var(--bg);color:var(--silver2);font:19px var(--vt)}
+button.avchip{cursor:pointer}
+button.avchip:hover{border-color:var(--mint3)}
+.avchip.on{border-color:var(--mint);color:var(--ink);background:var(--mint4)}
+.avchip.on .av{background:var(--mint);color:var(--bg);border-color:var(--mint)}
+.avchip.off{opacity:.45;cursor:not-allowed;text-decoration:line-through}
+.avchip small{font:15px var(--vt);color:#ffd27a;text-decoration:none}
+.avchip .av{width:32px;height:32px;font-size:10px}
+.pickrow{margin:4px 0 12px}
+
+/* ---------- step 5 · events ---------- */
+.evgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-top:14px}
+.evcard{align-content:start;gap:10px;position:relative}
+.ev.evcard + .ev.evcard{margin-top:0}
+.evcard h3{font-size:10.5px;flex-wrap:nowrap;align-items:flex-start}
+.stmark{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;font:11px var(--px);border:2px solid}
+.stmark.ok{color:var(--bg);background:var(--mint);border-color:var(--mint)}
+.stmark.bad{color:var(--red);border-color:var(--red)}
+.evcard .meta{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.evcard .meta li{font:15px/1.2 var(--vt);color:var(--silver2);border:2px solid var(--line);padding:4px 7px}
+.evcard .meta li.x{color:var(--red);border-color:var(--red)}
+.stline{margin:0;font:18px/1.3 var(--vt);padding:8px 10px;border-left:4px solid}
+.stline.ok{color:var(--mint);border-color:var(--mint);background:#07291f88}
+.stline.bad{color:#ffb4b4;border-color:var(--red);background:#2a101466}
+.evcard.okc{border-color:var(--mint3)}
+.evcard.clash{opacity:.5;filter:grayscale(.8)}
+.evcard.clash .stline{opacity:1}
+.pickhead{margin:0;font:9px/1.8 var(--px);letter-spacing:.08em;color:var(--muted)}
+.pickhead b{color:var(--mint);font-weight:400}
+.picker .pbtn{min-height:50px}
+
+/* the QR ticket and My schedule */
+.ticket2{text-align:left}
+.ticketgrid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:start}
+.ticketgrid figure{margin:0;text-align:center}
+.ticketgrid .qr{margin:0 auto 8px}
+.sched ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.sched li{display:grid;gap:2px;padding:10px 12px;border:2px solid var(--line);background:var(--panel2)}
+.sched li.new{border-color:var(--mint);box-shadow:0 0 0 3px var(--mint3);animation:schedIn .6s steps(6)}
+.sched li b{font:9px/1.8 var(--px);color:var(--mint);font-weight:400;letter-spacing:.06em}
+.sched li .st{font:20px/1.2 var(--vt);color:var(--ink)}
+.sched li small{font:16px var(--vt);color:var(--silver2)}
+@keyframes schedIn{from{transform:translateX(-14px);opacity:0}}
+
+/* ---------- phones first ---------- */
+@media (max-width:720px){
+  main.reg{padding-bottom:120px}
+  .cta-bar{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+    background:rgba(4,7,10,.96);border-top:3px solid var(--mint3);box-shadow:0 -10px 30px #000a}
+  .cta-bar .pbtn{width:100%;box-shadow:4px 4px 0 var(--silver3)}
+  .choose{grid-template-columns:1fr}
+  .linkbox{grid-template-columns:1fr;justify-items:center}
+  .linkbox > div{width:100%}
+  .summary dl{grid-template-columns:1fr;gap:4px}
+  .summary dd{margin-bottom:10px}
+  .ticketgrid{grid-template-columns:1fr}
+  .evgrid{grid-template-columns:1fr}
+  .reg .inline-form .pbtn,.reg .inline-form input{flex:1 1 100%;min-height:52px}
+  .reg .small-btn{min-height:44px;padding:10px 12px}
+  .reg .box{padding:20px 16px}
+}
+@media (max-width:400px){
+  .stepbar ol{gap:4px}
+  .stepbar li + li::before{display:none}
+  .stepbar button,.stepbar .b{font-size:6.5px;min-height:54px;padding:6px 2px;border-width:2px}
+  .stepbar i{width:22px;height:22px;font-size:8px}
+}
+@media print{
+  .stepbar,.cta-bar,.needbar,.reg > .okbar,.reg > .warnbar{display:none !important}
+  .sched li{border-color:#000;background:#fff;color:#000}
+}

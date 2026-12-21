@@ -1,9 +1,9 @@
 /**
  * REGISTER buttons. There are no Google Forms on the site.
- * An event's REGISTER opens the player's TEAM PAGE with that event's pass ticked, ready to pay
- * (or, when the team already has the pass approved, right at that event's REGISTER spot).
- * Signed out: sign in first; no team yet: make one on the pass desk, then the team page opens the same way.
- * Every other REGISTER button opens the pass desk (/passes).
+ * An event's REGISTER (on its card or in its briefing) opens the guided registration (/register?go=<event>):
+ * it says what is missing ("you need the Tech Pass and 1 more member") and opens that step, with the
+ * pass ticked (or, when the team already has the pass approved, right at that event's card).
+ * Every other REGISTER button opens the guided registration from the start.
  */
 import { passForEvent } from '@/content/passes';
 
@@ -18,7 +18,7 @@ export function initRegistration(ctx) {
     const pass = passForEvent(ev || t.dataset.reg || '');
     if (pass && /^[a-z0-9-]{2,60}$/.test(ev)) {
       Cat.log(`OFF TO YOUR TEAM · ${pass.title}`, {type:'nav', bubble:'TO YOUR TEAM!'});
-      location.href = '/team?go=' + encodeURIComponent(ev);
+      location.href = '/register?go=' + encodeURIComponent(ev);
       return;
     }
     if (pass) {
@@ -26,7 +26,7 @@ export function initRegistration(ctx) {
       location.href = '/passes#pass-' + pass.id;
       return;
     }
-    Cat.log('OFF TO THE PASS DESK', {type:'nav', bubble:'PICK A PASS!'});
-    location.href = '/passes';
+    Cat.log('OFF TO REGISTRATION', {type:'nav', bubble:'LET\'S GO!'});
+    location.href = '/register';
   });
 }

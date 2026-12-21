@@ -52,3 +52,20 @@ export const storeSet = (k: string, v: string) => {
 };
 
 export const isHttp = (u: unknown) => /^https?:\/\//i.test(String(u || ''));
+
+/** A server message as a plain sentence: "Ragu hasn't accepted your invite yet." */
+export const plain = (s: unknown) => {
+  const t = String(s || 'Something went wrong. Please try again').trim();
+  const c = t.charAt(0).toUpperCase() + t.slice(1);
+  return /[.!?]$/.test(c) ? c : c + '.';
+};
+
+/** First name, for plain messages ("Ragu hasn't accepted…"). */
+export const firstName = (name: string | null | undefined, email = '') => {
+  const n = String(name || '').trim();
+  const f = n ? n.split(/\s+/)[0] : String(email).split('@')[0];
+  return f.charAt(0).toUpperCase() + f.slice(1);
+};
+
+/** "a, b and c" */
+export const andList = (xs: string[]) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);

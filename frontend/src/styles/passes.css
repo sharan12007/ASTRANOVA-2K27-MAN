@@ -141,3 +141,7 @@ p.lead{font-size:clamp(17px,2.2vw,20px);color:var(--silver2);max-width:720px;mar
 /* who can buy a pass: alone or team-only */
 .t-who{font:9px/1.6 var(--px);letter-spacing:.06em;color:#ffd27a;margin:0 0 10px}
 .t-who.ok{color:var(--mint)}
+/* the guided registration, above the inbox */
+.reg-cta{display:flex;gap:14px 18px;align-items:center;flex-wrap:wrap;margin:-14px 0 30px;animation:wipe .8s steps(14) .7s backwards}
+.reg-cta span{font:19px var(--vt);color:var(--silver2)}
+@media (max-width:560px){.reg-cta .pbtn{width:100%;min-height:52px}}

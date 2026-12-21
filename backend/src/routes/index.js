@@ -50,6 +50,9 @@ router.delete('/teams/:team_id/entries/:entry_id', teams.removeEntry);
 router.post('/teams/:team_id/payments', teams.createPayment);
 router.delete('/teams/:team_id/payments/:payment_id', teams.cancelPayment);
 router.post('/teams/:team_id/payments/:payment_id/submit', teams.submitPayment); // { utr, screenshot }
+router.get('/teams/:team_id/invite-link', teams.inviteLink);   // captain: link + QR for WhatsApp
+router.post('/teams/:team_id/invite-link', teams.inviteLink);  // { reset: true }: a new link, the old one stops
+router.post('/join', teams.join);                               // { team_id, code } from an invite link
 
 // Event-day staff: scanner and results
 router.get('/staff/me', staff.me);

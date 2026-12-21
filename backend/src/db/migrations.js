@@ -559,6 +559,14 @@ const MIGRATIONS = [
     async run(c) {
       await c.query(`delete from arcade_scores`);
     }
+  },
+  {
+    version: 18,
+    name: 'invite links: a secret per team that lets a friend join from WhatsApp or a QR',
+    async run(c) {
+      await c.query(`alter table teams add column if not exists invite_code text`);
+      await c.query(`create unique index if not exists teams_invite_code_idx on teams (invite_code) where invite_code is not null`);
+    }
   }
 
 ];

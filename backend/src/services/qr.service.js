@@ -25,6 +25,12 @@ async function teamTicketQr(code, lines) {
   return QRCode.toDataURL(text, { errorCorrectionLevel: 'M', margin: 2, width: 420 });
 }
 
+// A QR of a web link (the team's invite link), for a friend's phone camera.
+async function linkQr(url) {
+  await ticketQr('x'); // loads the library (or throws the helpful error)
+  return QRCode.toDataURL(String(url), { errorCorrectionLevel: 'M', margin: 2, width: 320 });
+}
+
 // Accepts what a scanner reads: "ASTRANOVA27:<code>" (with or without detail lines after it) or just "<code>".
 function codeFromScan(text) {
   const s = String(text || '').trim();
@@ -33,4 +39,4 @@ function codeFromScan(text) {
   return s.startsWith(PREFIX) ? s.slice(PREFIX.length) : s;
 }
 
-module.exports = { ticketQr, teamTicketQr, codeFromScan, PREFIX };
+module.exports = { ticketQr, teamTicketQr, linkQr, codeFromScan, PREFIX };

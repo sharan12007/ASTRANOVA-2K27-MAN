@@ -33,7 +33,7 @@ export function SiteNav({ page }: { page: 'home' | 'committee' }) {
           <a href="/contact">CONTACT</a>
           <a href="/passes">PASSES</a>
           <AuthLink />
-          <a className="pbtn mint" href="/passes" style={{ padding: '12px 14px', fontSize: '9.5px' }}>
+          <a className="pbtn mint" href="/register" style={{ padding: '12px 14px', fontSize: '9.5px' }}>
             REGISTER
           </a>
         </nav>

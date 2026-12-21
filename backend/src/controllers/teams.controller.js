@@ -19,6 +19,8 @@
    POST  /api/teams/:team_id/payments  { passes:[id,…] } | { members:true }  captain: amount + UPI QR
    DELETE /api/teams/:team_id/payments/:payment_id         captain: drop an unsent payment
    POST  /api/teams/:team_id/payments/:payment_id/submit  { utr, screenshot }  captain: payment sent
+   GET   /api/teams/:team_id/invite-link   captain: { url, qr } to share on WhatsApp (POST { reset:true }: a new link)
+   POST  /api/join                     { team_id, code }   opened an invite link: request made and accepted
    ================================================================== */
 const auth = require('../services/auth.service');
 const store = require('../services/store');
@@ -27,6 +29,8 @@ const payments = require('../services/payments.service');
 const { HttpError } = require('../utils/errors');
 const { wrap: cachedRead } = require('../services/cache');
 const { TEAM_ID_RE, ENTRY_ID_RE, PAYMENT_ID_RE } = require('../utils/ids');
+const env = require('../config/env');
+const { linkQr } = require('../services/qr.service');
 
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 
@@ -235,7 +239,37 @@ const plan = wrap(async (req, res) => {
   res.json(await fullView(id, m));
 });
 
+// Captain: the team's invite link and its QR, to share on WhatsApp. { reset: true } makes a new one (the old stops working).
+const inviteLink = wrap(async (req, res) => {
+  const user = await auth.requireUser(req);
+  const id = teamIdOf(req);
+  const code = await teams.inviteCode(id, user, req.method === 'POST' && !!(req.body && req.body.reset));
+  // the link points at the site the captain is on (an allowed origin), else the real site
+  const origin = String(req.get('origin') || '').replace(/\/+$/, '');
+  const site = env.allowedOrigins().includes(origin) ? origin : 'https://astranova2k27.com';
+  const url = site + '/join?team=' + encodeURIComponent(id) + '&code=' + encodeURIComponent(code);
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, url, qr: await linkQr(url) });
+});
+
+// Someone opened an invite link: the request is made and accepted at once (or waits in their INBOX).
+const join = wrap(async (req, res) => {
+  const user = await auth.requireUser(req);
+  const b = req.body || {};
+  const id = String(b.team_id || '');
+  if (!TEAM_ID_RE.test(id)) throw new HttpError(400, 'this invite link is not complete. Ask your captain to send it again');
+  const code = String(b.code || '').slice(0, 40);
+  if (!/^[A-Za-z0-9_-]{16}$/.test(code)) throw new HttpError(400, 'this invite link is not complete. Ask your captain to send it again');
+  const profile = await auth.getProfile(user);
+  if (!profile) throw new HttpError(400, 'please complete your profile (name, college, phone) first');
+  await Promise.all([store.upsertParticipant(user, profile), store.markSeen(user)]);
+  const out = await teams.joinByLink(id, user, code);
+  console.log('[teams] joined by link', { team_id: id, already: !!out.already });
+  res.json({ ok: true, team_id: id, ...out });
+});
+
 module.exports = {
+  inviteLink, join,
   myTeams, myInvites, view, rename, invite, remove, accept, decline, leave, plan,
   hello, create, mode, cancelInvite, addEntry, removeEntry, createPayment, cancelPayment, submitPayment
 };
