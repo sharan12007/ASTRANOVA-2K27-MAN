@@ -29,7 +29,10 @@ function getPool() {
     }
     pool = new Pool({
       connectionString: env.databaseUrl(),
-      max: 5,
+      // reads of one page run side by side, so more than 5 connections; DATABASE_POOL_MAX can change it
+      max: Math.min(Math.max(Number(process.env.DATABASE_POOL_MAX) || 15, 2), 50),
+      idleTimeoutMillis: 60000,      // keep warm connections between requests (no new TLS handshake each time)
+      keepAlive: true,
       connectionTimeoutMillis: 10000,
       ssl: env.databaseSsl() ? { rejectUnauthorized: false } : undefined
     });

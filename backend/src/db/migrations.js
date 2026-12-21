@@ -461,6 +461,26 @@ const MIGRATIONS = [
       }
       await c.query(`update events set capacity = 22 where id = 'escape-room'`);
     }
+  },
+  {
+    version: 13,
+    name: 'indexes for the busiest lookups (team page, inbox, scanner, payments)',
+    async run(c) {
+      await c.query(`
+        create index if not exists orders_team_status_idx on orders (team_id, status);
+        create index if not exists orders_payment_idx on orders (payment_id);
+        create index if not exists orders_pass_status_idx on orders (pass_id, status);
+        create index if not exists team_people_team_status_idx on team_people (team_id, status);
+        create index if not exists team_people_email_status_idx on team_people (email, status);
+        create index if not exists entries_event_idx on entries (event_id);
+        create index if not exists entry_members_email_idx on entry_members (email);
+        create index if not exists pass_events_event_idx on pass_events (event_id);
+        create index if not exists gate_checkins_team_day_idx on gate_checkins (team_id, day);
+        create index if not exists gate_checkins_day_email_idx on gate_checkins (day, email);
+        create index if not exists payments_emails_idx on payments using gin (emails);
+        create index if not exists payments_amount_open_idx on payments (amount) where status in ('awaiting', 'review');
+        create index if not exists site_users_user_idx on site_users (user_id);`);
+    }
   }
 
 ];

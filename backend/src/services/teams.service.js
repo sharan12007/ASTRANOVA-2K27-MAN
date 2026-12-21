@@ -17,14 +17,33 @@ const LABELS = 'ABCDEFGH';
 // A pass counts (its events open) while its payment is under review or once it is approved.
 const LIVE = `('paid', 'review')`;
 
+/* ---------------- batched inserts ---------------- */
+// Writes entries and their members in two statements instead of one per row.
+// groups: [{ id, label, emails: [] }]
+async function insertEntryRows(c, teamId, eventId, groups) {
+  if (!groups.length) return;
+  await c.query(
+    `insert into entries (id, team_id, event_id, label)
+     select u.id, $1, $2, u.label from unnest($3::text[], $4::text[]) as u(id, label)`,
+    [teamId, eventId, groups.map(g => g.id), groups.map(g => g.label)]);
+  const ids = [], emails = [];
+  groups.forEach(g => g.emails.forEach(e => { ids.push(g.id); emails.push(e); }));
+  if (ids.length) {
+    await c.query(
+      `insert into entry_members (entry_id, team_id, event_id, email)
+       select u.entry_id, $1, $2, u.email from unnest($3::text[], $4::text[]) as u(entry_id, email)`,
+      [teamId, eventId, ids, emails]);
+  }
+}
+
 /* ---------------- settings / lock ---------------- */
 async function lockAt() {
   const { rows } = await db.query(`select value from app_settings where key = 'planner_lock_at'`);
   const d = rows[0] ? new Date(rows[0].value) : null;
   return d && !isNaN(d) ? d : null;
 }
-async function isLocked() {
-  const at = await lockAt();
+async function isLocked(at) {
+  if (at === undefined) at = await lockAt();
   return !!at && Date.now() >= at.getTime();
 }
 async function assertOpen() {
@@ -100,11 +119,17 @@ async function listInvites(email) {
        left join participants p on p.user_id = ctp.user_id
       where tp.email = $1 and tp.status = 'invited'
       order by tp.invited_at desc`, [email]);
-  // ACCEPT stays locked until both sides hold the same passes (the person's approved)
+  // ACCEPT stays locked until both sides hold the same passes (the person's approved).
+  // One batch for all requests: the person's passes once, every team's passes in one query.
+  if (!rows.length) return rows;
+  const [dueBy, raw, review, titles] = await Promise.all([
+    passesDueMany(rows.map(r => r.team_id)), personPassesRaw(email), personReviewPassesRaw(email), passTitles()]);
   for (const r of rows) {
-    const { missing, extra } = await comparePasses(null, r.team_id, email);
+    const { missing, extra, reviewing } = compareWith(dueBy.get(r.team_id) || emptyDue(), raw, review, titles);
     r.missing_passes = listOf(missing);
     r.extra_passes = listOf(extra);
+    // every missing pass is already bought by this person, its payment still under review
+    r.missing_in_review = !!missing.length && reviewing.length === missing.length;
     r.can_accept = !missing.length && !extra.length;
   }
   return rows;
@@ -129,18 +154,38 @@ async function teamEventIds(teamId, c) {
 
 // What one person must pay to hold the same passes as the rest of the team:
 // every pass the team has (approved or under review). → { pass_ids, titles, count, per_person }
+function dueOf(rows) {
+  return {
+    pass_ids: rows.map(r => r.id),
+    titles: rows.map(r => r.title),
+    amounts: rows.map(r => Number(r.amount)),
+    count: rows.length,
+    per_person: rows.reduce((s, r) => s + Number(r.amount), 0)
+  };
+}
+const emptyDue = () => dueOf([]);
+
 async function passesDue(teamId, c) {
   const run = c || db;
   const { rows } = await run.query(
     `select pt.id, pt.title, pt.amount from pass_types pt
       where pt.id in (select pass_id from orders where team_id = $1 and status in ${LIVE})
       order by pt.sort_order, pt.id`, [teamId]);
-  return {
-    pass_ids: rows.map(r => r.id),
-    titles: rows.map(r => r.title),
-    count: rows.length,
-    per_person: rows.reduce((s, r) => s + Number(r.amount), 0)
-  };
+  return dueOf(rows);
+}
+
+// passesDue for many teams in one query → Map(team_id → due)
+async function passesDueMany(teamIds, c) {
+  const run = c || db;
+  const { rows } = await run.query(
+    `select o.team_id, pt.id, pt.title, pt.amount
+       from pass_types pt
+       join (select distinct team_id, pass_id from orders where team_id = any($1) and status in ${LIVE}) o
+         on o.pass_id = pt.id
+      order by pt.sort_order, pt.id`, [teamIds]);
+  const by = new Map();
+  rows.forEach(r => { (by.get(r.team_id) || by.set(r.team_id, []).get(r.team_id)).push(r); });
+  return new Map([...by].map(([k, v]) => [k, dueOf(v)]));
 }
 
 // Passes a person already holds: those of a team where they are marked paid (approved), as bought.
@@ -151,6 +196,45 @@ async function personPassesRaw(email, c) {
        join orders o on o.team_id = tp.team_id and o.status = 'paid'
       where tp.email = $1 and tp.paid`, [email]);
   return rows.map(r => r.pass_id);
+}
+
+// Passes a person has bought whose payment is still under review (not held yet: ACCEPT opens once approved).
+async function personReviewPassesRaw(email, c) {
+  const run = c || db;
+  const { rows } = await run.query(
+    `select distinct o.pass_id from payments p join orders o on o.payment_id = p.id and o.status = 'review'
+      where p.status = 'review' and $1 = any(p.emails)`, [email]);
+  return rows.map(r => r.pass_id);
+}
+
+// The same two lookups for many people at once → Map(email → [pass ids])
+async function heldAndReviewMany(emails, c) {
+  const run = c || db;
+  const held = new Map(), review = new Map();
+  if (!emails.length) return { held, review };
+  const [a, b] = await Promise.all([
+    run.query(
+      `select tp.email, array_agg(distinct o.pass_id) as ids from team_people tp
+         join orders o on o.team_id = tp.team_id and o.status = 'paid'
+        where tp.email = any($1) and tp.paid group by tp.email`, [emails]),
+    run.query(
+      `select e.email, array_agg(distinct o.pass_id) as ids
+         from payments p cross join lateral unnest(p.emails) as e(email)
+         join orders o on o.payment_id = p.id and o.status = 'review'
+        where p.status = 'review' and e.email = any($1) group by e.email`, [emails])
+  ]);
+  a.rows.forEach(r => held.set(r.email, r.ids));
+  b.rows.forEach(r => review.set(r.email, r.ids));
+  return { held, review };
+}
+
+let titleCache = null;
+// pass id → title (a handful of rows; read once per process, then refreshed every minute)
+async function passTitles(c) {
+  if (titleCache && Date.now() - titleCache.at < 60e3) return titleCache.map;
+  const { rows } = await (c || db).query('select id, title, sort_order from pass_types order by sort_order, id');
+  titleCache = { at: Date.now(), map: new Map(rows.map(r => [r.id, r.title])), order: rows.map(r => r.id) };
+  return titleCache.map;
 }
 
 // What a set of passes covers: the Tech + Non-Tech Pass also counts as the Tech Pass and the Non-Tech Pass.
@@ -167,17 +251,26 @@ async function personPasses(email, c) {
 // A team and a person who joins it must hold the same passes.
 // missing: the team's passes (approved or under review) the person does not hold (they pay for them first);
 // extra: passes the person holds that the team does not have (the team buys them first).
+// reviewing: the missing passes this person has already bought, payment still under review.
+function compareWith(due, raw, review, titles) {
+  const held = covers(raw), team = covers(due.pass_ids), inReview = covers(review || []);
+  const idx = due.pass_ids.map((id, i) => i).filter(i => !held.has(due.pass_ids[i]));
+  const missing = idx.map(i => due.titles[i]);
+  const reviewing = idx.filter(i => inReview.has(due.pass_ids[i])).map(i => due.titles[i]);
+  const missingAmount = idx.reduce((s, i) => s + due.amounts[i], 0);
+  const extraIds = [...new Set(raw.filter(id => !team.has(id)))];
+  const order = titleCache ? titleCache.order : [];
+  extraIds.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  const extra = extraIds.map(id => titles.get(id) || id);
+  return { missing, extra, reviewing, missingAmount, due };
+}
+
 async function comparePasses(c, teamId, email) {
   const run = c || db;
-  const due = await passesDue(teamId, run);
-  const raw = await personPassesRaw(email, run);
-  const held = covers(raw), team = covers(due.pass_ids);
-  const missing = due.titles.filter((t, i) => !held.has(due.pass_ids[i]));
-  const extraIds = raw.filter(id => !team.has(id));
-  const extra = extraIds.length
-    ? (await run.query('select title from pass_types where id = any($1) order by sort_order, id', [extraIds])).rows.map(r => r.title)
-    : [];
-  return { missing, extra, due };
+  // inside a transaction the client runs them one by one; outside, each gets its own connection
+  const [due, raw, review, titles] = await Promise.all([
+    passesDue(teamId, run), personPassesRaw(email, run), personReviewPassesRaw(email, run), passTitles(run)]);
+  return compareWith(due, raw, review, titles);
 }
 
 const listOf = a => a.join(' + ');
@@ -185,7 +278,7 @@ const oneOrMore = (a, one, more) => (a.length === 1 ? one : more);
 
 // '' (may join) or the message. forCaptain: the captain sending the request (only extra passes stop it).
 async function joinBlock(c, teamId, email, forCaptain) {
-  const { missing, extra } = await comparePasses(c, teamId, email);
+  const { missing, extra, reviewing } = await comparePasses(c, teamId, email);
   if (forCaptain) {
     return extra.length
       ? `${email} already holds ${listOf(extra)}, which your team does not have. Both sides must hold the same passes: buy ${listOf(extra)} for your team first, then send the request`
@@ -193,6 +286,9 @@ async function joinBlock(c, teamId, email, forCaptain) {
   }
   if (extra.length) {
     return `YOU HOLD ${listOf(extra).toUpperCase()}, WHICH THIS TEAM DOES NOT HAVE. Both sides must hold the same passes: ask the captain to buy ${oneOrMore(extra, 'it', 'them')} for the team, then press ACCEPT`;
+  }
+  if (missing.length && reviewing.length === missing.length) {
+    return `YOUR PAYMENT FOR ${listOf(missing).toUpperCase()} IS UNDER REVIEW: you already bought ${oneOrMore(missing, 'this pass', 'these passes')}, so press ACCEPT once the organisers approve your payment`;
   }
   if (missing.length) {
     return `PAY FOR ${listOf(missing).toUpperCase()} FIRST: this team has ${listOf(missing)}, so you can accept only once you hold the same ${oneOrMore(missing, 'pass', 'passes')}. Choose PLAY ALONE on the passes page, pay for ${oneOrMore(missing, 'it', 'them')}, and press ACCEPT once the organisers approve your payment`;
@@ -441,16 +537,9 @@ async function writeEntries(c, teamId, ev, entries) {
     if (n + list.length > ev.capacity) throw new HttpError(409, `${ev.title} is full (${ev.capacity} entries)`);
   }
   await c.query('delete from entries where team_id = $1 and event_id = $2', [teamId, eventId]);
-  const made = [];
-  for (let i = 0; i < list.length; i++) {
-    const id = ids.newEntryId();
-    made.push(id);
-    await c.query('insert into entries (id, team_id, event_id, label) values ($1, $2, $3, $4)', [id, teamId, eventId, LABELS[i]]);
-    for (const email of list[i]) {
-      await c.query('insert into entry_members (entry_id, team_id, event_id, email) values ($1, $2, $3, $4)', [id, teamId, eventId, email]);
-    }
-  }
-  return made;
+  const groups = list.map((emails, i) => ({ id: ids.newEntryId(), label: LABELS[i], emails }));
+  await insertEntryRows(c, teamId, eventId, groups);
+  return groups.map(g => g.id);
 }
 
 
@@ -556,10 +645,7 @@ async function addEntry(teamId, user, eventId, members) {
     }
     const label = LABELS.split('').find(l => !labels.includes(l));
     const id = ids.newEntryId();
-    await c.query('insert into entries (id, team_id, event_id, label) values ($1, $2, $3, $4)', [id, teamId, eventId, label]);
-    for (const email of list) {
-      await c.query('insert into entry_members (entry_id, team_id, event_id, email) values ($1, $2, $3, $4)', [id, teamId, eventId, email]);
-    }
+    await insertEntryRows(c, teamId, eventId, [{ id, label, emails: list }]);
     return id;
   });
 }
@@ -614,13 +700,7 @@ function defaultGroups(ev, people) {
 }
 
 async function insertGroups(c, teamId, eventId, groups) {
-  for (let i = 0; i < groups.length; i++) {
-    const id = ids.newEntryId();
-    await c.query('insert into entries (id, team_id, event_id, label) values ($1, $2, $3, $4)', [id, teamId, eventId, LABELS[i]]);
-    for (const email of groups[i]) {
-      await c.query('insert into entry_members (entry_id, team_id, event_id, email) values ($1, $2, $3, $4)', [id, teamId, eventId, email]);
-    }
-  }
+  await insertEntryRows(c, teamId, eventId, groups.map((emails, i) => ({ id: ids.newEntryId(), label: LABELS[i], emails })));
 }
 
 // Online rounds (e.g. Hackathon Round 1, before the planner lock): every team that has
@@ -645,8 +725,8 @@ async function ensureDefaultEntries(eventId) {
 }
 
 // Fills events the team left empty with a default entry, once, after the lock.
-async function applyDefaultsIfLocked(teamId) {
-  if (!(await isLocked())) return;
+async function applyDefaultsIfLocked(teamId, at) {
+  if (!(await isLocked(at))) return;
   const t = await db.query('select defaults_applied, site_made from teams where id = $1', [teamId]);
   if (!t.rows[0] || t.rows[0].defaults_applied) return;
   if (t.rows[0].site_made) return; // site teams register each event themselves; nothing is filled in for them
@@ -657,10 +737,15 @@ async function applyDefaultsIfLocked(teamId) {
       `select email from team_people where team_id = $1 and status = 'accepted' and paid
         order by (role = 'captain') desc, invited_at`, [teamId])).rows.map(r => r.email);
     const evIds = [...(await teamEventIds(teamId, c))];
+    const hasEntry = new Set((await c.query(
+      'select distinct event_id from entries where team_id = $1', [teamId])).rows.map(r => r.event_id));
+    const configs = new Map((await c.query(
+      `select id, title, category, min_size, max_size, max_entries, capacity, register_until from events where id = any($1)`,
+      [evIds])).rows.map(r => [r.id, r]));
     for (const eventId of evIds) {
-      const has = await c.query('select 1 from entries where team_id = $1 and event_id = $2 limit 1', [teamId, eventId]);
-      if (has.rows.length) continue;
-      const ev = await eventConfig(eventId, c);
+      if (hasEntry.has(eventId)) continue;
+      const ev = configs.get(eventId);
+      if (!ev) continue;
       const groups = defaultGroups(ev, people);
       if (!groups.length) continue;
       if (ev.capacity) {
@@ -676,46 +761,59 @@ async function applyDefaultsIfLocked(teamId) {
 
 /* ---------------- full team view ---------------- */
 async function teamView(teamId, viewer) {
-  await applyDefaultsIfLocked(teamId);
-  const team = (await db.query(
-    `select t.id, t.name, t.qr_code, t.captain_user_id, t.form_team_id, t.solo from teams t where t.id = $1`, [teamId])).rows[0];
-  if (!team) throw new HttpError(404, 'team not found');
-
-  const people = (await db.query(
+  const at = await lockAt();
+  await applyDefaultsIfLocked(teamId, at);
+  // independent reads run side by side, each on its own pooled connection
+  const [teamRes, peopleRes, passesRes, eventsRes, entriesRes, erRes, due] = await Promise.all([
+    db.query(
+    `select t.id, t.name, t.qr_code, t.captain_user_id, t.form_team_id, t.solo from teams t where t.id = $1`, [teamId]),
+    db.query(
     `select tp.email, tp.role, tp.status, tp.paid, coalesce(tp.full_name, p.full_name) as full_name,
             coalesce(tp.college, p.college) as college,
             exists (select 1 from payments py where py.team_id = tp.team_id and py.status = 'review'
                      and tp.email = any(py.emails)) as in_review
        from team_people tp left join participants p on p.user_id = tp.user_id
       where tp.team_id = $1 and tp.status in ('invited', 'accepted')
-      order by (tp.role = 'captain') desc, tp.invited_at`, [teamId])).rows;
-
-  const passes = (await db.query(
+      order by (tp.role = 'captain') desc, tp.invited_at`, [teamId]),
+    db.query(
     `select pt.id, pt.title, bool_or(o.status = 'paid') as approved
        from orders o join pass_types pt on pt.id = o.pass_id
       where o.team_id = $1 and o.status in ${LIVE}
-      group by pt.id, pt.title, pt.sort_order order by pt.sort_order`, [teamId])).rows
-    .map(p => ({ id: p.id, title: p.title, status: p.approved ? 'paid' : 'review' }));
-
-  const events = (await db.query(
+      group by pt.id, pt.title, pt.sort_order order by pt.sort_order`, [teamId]),
+    db.query(
     `select e.id, e.title, e.category, e.min_size, e.max_size, e.max_entries, e.capacity, e.sort_order, e.register_until,
             bool_or(o.status = 'paid') as approved
        from orders o join pass_events pe on pe.pass_id = o.pass_id join events e on e.id = pe.event_id
       where o.team_id = $1 and o.status in ${LIVE}
-      group by e.id order by e.sort_order`, [teamId])).rows;
-  const evIds = events.map(e => e.id);
-
-  const rounds = evIds.length ? (await db.query(
-    `select event_id, round_no, name, starts_at, ends_at, max_qualifiers, online, published_at
-       from event_rounds where event_id = any($1) order by event_id, round_no`, [evIds])).rows : [];
-
-  const entries = (await db.query(
+      group by e.id order by e.sort_order`, [teamId]),
+    db.query(
     `select e.id, e.event_id, e.label,
             coalesce((select json_agg(m.email order by m.email) from entry_members m where m.entry_id = e.id), '[]') as members
-       from entries e where e.team_id = $1 order by e.event_id, e.label`, [teamId])).rows;
-  const entryIds = entries.map(e => e.id);
-  const er = entryIds.length ? (await db.query(
-    `select entry_id, round_no, checked_in_at, result from entry_rounds where entry_id = any($1)`, [entryIds])).rows : [];
+       from entries e where e.team_id = $1 order by e.event_id, e.label`, [teamId]),
+    db.query(
+    `select er.entry_id, er.round_no, er.checked_in_at, er.result
+       from entry_rounds er join entries e on e.id = er.entry_id where e.team_id = $1`, [teamId]),
+    passesDue(teamId)
+  ]);
+  const team = teamRes.rows[0];
+  if (!team) throw new HttpError(404, 'team not found');
+  const people = peopleRes.rows;
+  const passes = passesRes.rows.map(p => ({ id: p.id, title: p.title, status: p.approved ? 'paid' : 'review' }));
+  const events = eventsRes.rows;
+  const evIds = events.map(e => e.id);
+  const entries = entriesRes.rows;
+  const er = erRes.rows;
+
+  // waiting requests: what each invited person really holds (paid elsewhere, or bought and under review)
+  const invitedEmails = passes.length ? people.filter(p => p.status === 'invited').map(p => p.email) : [];
+  const [roundsRes, invitedState, titles] = await Promise.all([
+    evIds.length ? db.query(
+      `select event_id, round_no, name, starts_at, ends_at, max_qualifiers, online, published_at
+         from event_rounds where event_id = any($1) order by event_id, round_no`, [evIds]) : { rows: [] },
+    heldAndReviewMany(invitedEmails),
+    invitedEmails.length ? passTitles() : null
+  ]);
+  const rounds = roundsRes.rows;
 
   const paidEmails = people.filter(p => p.status === 'accepted' && p.paid).map(p => p.email);
   const roundsBy = {};
@@ -776,8 +874,6 @@ async function teamView(teamId, viewer) {
     }
   });
 
-  const at = await lockAt();
-  const due = await passesDue(teamId);
   const accepted = people.filter(p => p.status === 'accepted');
   // ONE team QR, made once a payment is approved. Inside: the code the scanner looks up, plus the
   // team's details as plain text, so any phone camera also shows who the team is.
@@ -800,12 +896,24 @@ async function teamView(teamId, viewer) {
       qr
     },
     // what a member who is not paid (or a waiting request) must pay to hold the team's passes
+    // A waiting request counts only the passes that person does not hold yet (they may already hold them all).
     people: people.map(p => {
-      const owes = passes.length && !p.paid && !(p.in_review && p.status === 'accepted');
+      let passesDueOut = null, holds = false;
+      if (passes.length && p.status === 'invited') {
+        const cmp = compareWith(due, invitedState.held.get(p.email) || [], invitedState.review.get(p.email) || [], titles);
+        holds = !cmp.missing.length;
+        if (!holds) {
+          passesDueOut = { count: cmp.missing.length, titles: cmp.missing, amount: cmp.missingAmount,
+                           in_review: cmp.reviewing.length === cmp.missing.length };
+        }
+      } else if (passes.length && !p.paid && !(p.in_review && p.status === 'accepted')) {
+        passesDueOut = { count: due.count, titles: due.titles, amount: due.per_person };
+      }
       return {
         email: p.email, role: p.role, status: p.status, paid: !!p.paid, in_review: !!p.in_review && !p.paid,
         name: p.full_name || null, college: p.college || null,
-        passes_due: owes ? { count: due.count, titles: due.titles, amount: due.per_person } : null
+        holds_passes: holds, // a waiting request from someone who already holds every pass of the team
+        passes_due: passesDueOut
       };
     }),
     due_per_person: due,

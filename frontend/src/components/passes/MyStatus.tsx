@@ -48,6 +48,7 @@ interface Invite {
   due_amount?: string;
   /** passes of the team that this person does not hold yet: ACCEPT stays locked until they do */
   missing_passes?: string;
+  missing_in_review?: boolean;
   /** passes this person holds that the team does not have: the captain buys them first */
   extra_passes?: string;
   can_accept?: boolean;
@@ -228,7 +229,14 @@ export function MyStatus() {
                 ACCEPT OPENS.
               </p>
             )}
-            {i.can_accept === false && i.missing_passes && (
+            {i.can_accept === false && i.missing_passes && i.missing_in_review && (
+              <p className="msg">
+                YOUR PAYMENT FOR {String(i.missing_passes || '').toUpperCase()} IS UNDER REVIEW. YOU HAVE ALREADY BOUGHT{' '}
+                {i.missing_passes?.includes(' + ') ? 'THESE PASSES' : 'THIS PASS'}, SO ACCEPT OPENS ONCE THE ORGANISERS
+                APPROVE IT.
+              </p>
+            )}
+            {i.can_accept === false && i.missing_passes && !i.missing_in_review && (
               <p className="msg err">
                 PAY FOR {String(i.missing_passes || '').toUpperCase()} TO ACCEPT. THIS TEAM HAS{' '}
                 {i.missing_passes?.includes(' + ') ? 'THESE PASSES' : 'THIS PASS'}, SO{' '}

@@ -47,15 +47,21 @@ async function teamCard(team, people) {
       group by pt.id, pt.title, pt.sort_order order by pt.sort_order`, [team.id, team.pass_id || null])).rows;
   const nameOf = email => (people.find(p => p.email === email) || {}).full_name || email;
   const out = [];
-  for (const ps of passes) {
-    const evs = (await db.query(
-      `select e.id, e.title, e.min_size, e.max_size from pass_events pe join events e on e.id = pe.event_id
-        where pe.pass_id = $1 order by e.sort_order`, [ps.id])).rows;
-    const entries = evs.length ? (await db.query(
+  // every pass's events and the team's line-ups: two queries in all, not two per pass
+  const passIds = passes.map(p => p.id);
+  const [allEvs, entries] = passIds.length ? await Promise.all([
+    db.query(
+      `select pe.pass_id, e.id, e.title, e.min_size, e.max_size from pass_events pe join events e on e.id = pe.event_id
+        where pe.pass_id = any($1) order by e.sort_order`, [passIds]).then(r => r.rows),
+    db.query(
       `select e.event_id, e.label,
               coalesce((select json_agg(m.email order by m.email) from entry_members m where m.entry_id = e.id), '[]') as members
-         from entries e where e.team_id = $1 and e.event_id = any($2) order by e.event_id, e.label`,
-      [team.id, evs.map(e => e.id)])).rows : [];
+         from entries e where e.team_id = $1
+          and e.event_id in (select event_id from pass_events where pass_id = any($2))
+        order by e.event_id, e.label`, [team.id, passIds]).then(r => r.rows)
+  ]) : [[], []];
+  for (const ps of passes) {
+    const evs = allEvs.filter(e => e.pass_id === ps.id);
     out.push({
       id: ps.id, title: ps.title,
       events: evs.map(ev => ({
@@ -116,22 +122,26 @@ async function entriesFor(teamId, eventId) {
 async function lookup(staffCtx, body) {
   const team = await findTeam(body);
   await teams.applyDefaultsIfLocked(team.id);
-  const people = await accepted(team.id);
-  const passes = (await db.query(
-    `select pt.title from orders o join pass_types pt on pt.id = o.pass_id
-      where o.team_id = $1 and o.status = 'paid' order by pt.sort_order`, [team.id])).rows.map(r => r.title);
+  const [people, passes] = await Promise.all([
+    accepted(team.id),
+    db.query(
+      `select pt.title from orders o join pass_types pt on pt.id = o.pass_id
+        where o.team_id = $1 and o.status = 'paid' order by pt.sort_order`, [team.id]).then(r => r.rows.map(x => x.title))
+  ]);
   const base = { team: { id: team.id, name: team.name, passes }, mode: body.mode, card: await teamCard(team, people) };
 
   if (body.mode === 'gate') {
     const day = body.day;
     if (!DAYS[day]) throw new HttpError(400, 'day: use day1 or day2');
-    const g = (await db.query(
-      `select g.email, g.checked_in_at, g.team_id, t.name as team_name
-         from gate_checkins g join teams t on t.id = g.team_id
-        where g.day = $1 and g.email = any($2)`, [day, people.map(p => p.email)])).rows;
-    const teamScan = (await db.query(
-      `select min(checked_in_at) as at, (array_agg(checked_in_by order by checked_in_at))[1] as by
-         from gate_checkins where team_id = $1 and day = $2`, [team.id, day])).rows[0];
+    const [g, teamScan] = await Promise.all([
+      db.query(
+        `select g.email, g.checked_in_at, g.team_id, t.name as team_name
+           from gate_checkins g join teams t on t.id = g.team_id
+          where g.day = $1 and g.email = any($2)`, [day, people.map(p => p.email)]).then(r => r.rows),
+      db.query(
+        `select min(checked_in_at) as at, (array_agg(checked_in_by order by checked_in_at))[1] as by
+           from gate_checkins where team_id = $1 and day = $2`, [team.id, day]).then(r => r.rows[0])
+    ]);
     return {
       ...base,
       day,

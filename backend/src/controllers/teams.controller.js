@@ -45,7 +45,8 @@ function emailOf(req) {
 const myTeams = wrap(async (req, res) => {
   const user = await auth.requireUser(req);
   res.set('Cache-Control', 'no-store');
-  res.json({ teams: await teams.myTeams(user), locked: await teams.isLocked(), lock_at: await teams.lockAt() });
+  const [list, at] = await Promise.all([teams.myTeams(user), teams.lockAt()]);
+  res.json({ teams: list, locked: await teams.isLocked(at), lock_at: at });
 });
 
 const myInvites = wrap(async (req, res) => {
@@ -56,11 +57,10 @@ const myInvites = wrap(async (req, res) => {
 
 // The team page: people, passes, events and entries, plus payments and the pass picker.
 async function fullView(id, m) {
-  const out = await teams.teamView(id, m);
-  const pay = await payments.teamPayments(id);
+  const [out, pay, options] = await Promise.all([teams.teamView(id, m), payments.teamPayments(id), payments.passOptions(id)]);
   out.payments = pay.payments;
   out.upi = { id: pay.upi_id, name: pay.upi_name };
-  out.pass_options = await payments.passOptions(id);
+  out.pass_options = options;
   return out;
 }
 

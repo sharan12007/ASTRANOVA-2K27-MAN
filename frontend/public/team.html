@@ -33,6 +33,7 @@
 .picks{display:flex;flex-wrap:wrap;gap:10px}
 .picks label{display:flex;gap:8px;align-items:center;font:19px var(--vt);color:var(--ink);letter-spacing:0;padding:6px 10px;border:2px solid var(--line);cursor:pointer}
 .picks input{width:auto;accent-color:var(--mint)}
+.pickmsg{margin:10px 0 0;font-size:17px}
 .res{font:17px var(--vt);color:var(--silver2)}
 .res .q{color:var(--mint)}
 .res .x{color:var(--red)}
@@ -299,7 +300,11 @@
         : pp.status === 'accepted' ? '<span class="tag ok">✓ IN TEAM</span>' : '<span class="tag wait">REQUEST WAITING</span>';
       if (pp.status === 'accepted' && hasPasses) tag += pp.paid ? ' <span class="tag ok">PAID</span>' : pp.in_review ? ' <span class="tag wait">PAYMENT UNDER REVIEW</span>' : ' <span class="tag bad">NOT PAID</span>';
       const d = pp.passes_due;
-      if (d && d.count) {
+      if (pp.status === 'invited' && pp.holds_passes) {
+        tag += ` <span class="tag ok">✓ HAS THE PASS${v.passes.length === 1 ? '' : 'ES'}</span>`;
+      } else if (pp.status === 'invited' && d && d.count && d.in_review) {
+        tag += ` <span class="due" title="${esc(d.titles.join(' + '))}">HAS BOUGHT ${esc(d.titles.join(' + '))}: PAYMENT UNDER REVIEW, CAN JOIN ONCE APPROVED</span>`;
+      } else if (d && d.count) {
         const left = d.count + ' PASS' + (d.count === 1 ? '' : 'ES') + ' LEFT TO PAY · ' + rupees(d.amount);
         tag += pp.status === 'accepted'
           ? ` <span class="due" title="${esc(d.titles.join(' + '))}">${left}: CANNOT PLAY OR ENTER UNTIL PAID</span>`
@@ -456,7 +461,8 @@
         : '<p class="res">NOT REGISTERED</p>';
       const free = ev.free_members || [];
       const picker = editable && ev.can_register && T.team.name ? `
-        <div class="picks no-print">${free.map(email => `<label><input type="checkbox" value="${esc(email)}"> ${esc(nameOf(email))}</label>`).join('')}</div>
+        <div class="picks no-print" data-picks="${esc(ev.id)}">${free.map(email => `<label><input type="checkbox" value="${esc(email)}"> ${esc(nameOf(email))}</label>`).join('')}</div>
+        <p class="msg pickmsg no-print" data-pickmsg="${esc(ev.id)}" role="status">${esc(pickText(ev, 0))}</p>
         <div class="row no-print"><button class="small-btn" type="button" data-reg="${esc(ev.id)}">REGISTER${ev.entries.length ? ' ANOTHER ENTRY' : ''}</button></div>` : '';
       const note = isCaptain() && ev.can_register && !T.team.name ? '<p class="note">⚠ Give your team a name (at the top of this page) to register.</p>' : isCaptain() && ev.note && !(ev.entries.length && ev.entries.length >= ev.max_entries) ? `<p class="note">⚠ ${esc(ev.note)}</p>` : '';
       return `<section class="ev" data-ev="${esc(ev.id)}">
@@ -467,6 +473,42 @@
     }).join('') || '';
     if (canEdit() && v.events.length && !paidMembers.length) $('planNote').textContent += ' No member has paid yet.';
   }
+
+  // Ticking players for an event: the order they were ticked, per event (the oldest is unticked first).
+  const tickOrder = {};
+  const sizeText = ev => (ev.min_size === ev.max_size ? String(ev.min_size) : ev.min_size + ' TO ' + ev.max_size);
+  function pickText(ev, n, dropped) {
+    const need = ev.min_size, max = ev.max_size;
+    const pl = k => k + ' PLAYER' + (k === 1 ? '' : 'S');
+    if (dropped) return 'ONLY ' + pl(max) + ' CAN PLAY ' + ev.title + ': ' + dropped + ' WAS UNTICKED. ' + n + ' OF ' + max + ' TICKED.';
+    if (n === 0) return 'TICK ' + sizeText(ev) + ' PLAYER' + (max === 1 ? '' : 'S') + ' FOR ' + ev.title + '.';
+    if (n < need) return '⚠ NOT ENOUGH MEMBERS: ' + ev.title + ' NEEDS ' + (need === max ? '' : 'AT LEAST ') + pl(need) + '. TICK ' + (need - n) + ' MORE.';
+    if (n > max) return '⚠ TOO MANY MEMBERS: ' + ev.title + ' ALLOWS AT MOST ' + pl(max) + '. UNTICK ' + (n - max) + '.';
+    return '✓ ' + n + ' OF ' + max + ' TICKED. PRESS REGISTER.';
+  }
+  function showPick(ev, n, dropped) {
+    const p = document.querySelector(`[data-pickmsg="${CSS.escape(ev.id)}"]`);
+    if (!p) return;
+    p.textContent = pickText(ev, n, dropped);
+    p.className = 'msg pickmsg no-print' + (n >= ev.min_size && n <= ev.max_size ? ' ok' : n ? ' err' : '');
+  }
+  $('evList').addEventListener('change', e => {
+    const box = e.target.closest('[data-picks]');
+    if (!box || e.target.type !== 'checkbox') return;
+    const ev = T.events.find(x => x.id === box.dataset.picks);
+    if (!ev) return;
+    let order = (tickOrder[ev.id] || []).filter(x => box.querySelector(`input[value="${CSS.escape(x)}"]`)?.checked);
+    if (e.target.checked) order.push(e.target.value); else order = order.filter(x => x !== e.target.value);
+    let dropped = '';
+    while (order.length > ev.max_size) {
+      const first = order.shift();
+      const inp = box.querySelector(`input[value="${CSS.escape(first)}"]`);
+      if (inp) inp.checked = false;
+      dropped = dropped ? dropped + ', ' + nameOf(first) : nameOf(first);
+    }
+    tickOrder[ev.id] = order;
+    showPick(ev, order.length, dropped.toUpperCase());
+  });
 
   function resultsHtml(ev, e) {
     if (!e.rounds.length) return '';
@@ -490,12 +532,15 @@
       const box = document.querySelector(`.ev[data-ev="${CSS.escape(id)}"]`);
       const members = [...box.querySelectorAll('input[type=checkbox]:checked')].map(x => x.value);
       if (members.length < ev.min_size || members.length > ev.max_size) {
-        return msg($('planMsg'), ev.title + ': TICK ' + (ev.min_size === ev.max_size ? ev.min_size : ev.min_size + ' TO ' + ev.max_size) + ' PLAYER' + (ev.max_size === 1 ? '' : 'S'), 'err');
+        showPick(ev, members.length);
+        const t = pickText(ev, members.length);
+        return msg($('planMsg'), members.length ? t.replace(/^⚠ /, '') : ev.title + ': TICK ' + sizeText(ev) + ' PLAYER' + (ev.max_size === 1 ? '' : 'S'), 'err');
       }
       reg.disabled = true;
       msg($('planMsg'), 'REGISTERING…');
       const r = await api('/entries', { method: 'POST', body: { event_id: id, members } });
       if (!r.ok) { reg.disabled = false; return msg($('planMsg'), upper(r.data.error), 'err'); }
+      delete tickOrder[id];
       render(r.data);
       msg($('planMsg'), '✓ REGISTERED FOR ' + ev.title, 'ok');
     } else if (un) {

@@ -22,11 +22,47 @@ async function supabaseGet(path, token) {
   }
 }
 
+// Tokens Supabase has confirmed are remembered for a short while, so a page that makes
+// several API calls asks Supabase once instead of on every call. Never past the token's own expiry.
+const USER_CACHE_MS = 60 * 1000;
+const USER_CACHE_MAX = 5000;
+const userCache = new Map(); // token → { user, until }
+
+function tokenExpiry(token) {
+  try {
+    const body = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+    return Number(body.exp) > 0 ? Number(body.exp) * 1000 : 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+function cachedUser(token) {
+  const hit = userCache.get(token);
+  if (!hit) return null;
+  if (Date.now() >= hit.until) { userCache.delete(token); return null; }
+  return hit.user;
+}
+
+function rememberUser(token, user) {
+  const exp = tokenExpiry(token);
+  const until = Math.min(Date.now() + USER_CACHE_MS, exp || 0);
+  if (until <= Date.now()) return;
+  if (userCache.size >= USER_CACHE_MAX) {
+    const now = Date.now();
+    for (const [k, v] of userCache) if (v.until <= now) userCache.delete(k);
+    while (userCache.size >= USER_CACHE_MAX) userCache.delete(userCache.keys().next().value);
+  }
+  userCache.set(token, { user, until });
+}
+
 // → { id, email, token }   or throws 401
 async function requireUser(req) {
   const m = /^Bearer\s+([A-Za-z0-9._-]{20,4096})$/.exec(req.get('authorization') || '');
   if (!m) throw new HttpError(401, 'please sign in first');
   const token = m[1];
+  const known = cachedUser(token);
+  if (known) return { ...known, token };
   const res = await supabaseGet('/auth/v1/user', token);
   if (res.status === 401 || res.status === 403) throw new HttpError(401, 'your sign-in has expired, please sign in again');
   if (!res.ok) {
@@ -35,7 +71,9 @@ async function requireUser(req) {
   }
   const u = await res.json().catch(() => null);
   if (!u || !UUID_RE.test(String(u.id || '')) || !u.email) throw new HttpError(401, 'please sign in first');
-  return { id: String(u.id).toLowerCase(), email: String(u.email).trim().toLowerCase(), token };
+  const user = { id: String(u.id).toLowerCase(), email: String(u.email).trim().toLowerCase() };
+  rememberUser(token, user);
+  return { ...user, token };
 }
 
 // → { full_name, college, phone }   or null if the profile was never saved

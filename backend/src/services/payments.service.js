@@ -37,9 +37,12 @@ async function setting(key, c) {
 const DEFAULT_UPI = { upi_id: 'prasannaadithyaa28@okhdfcbank', upi_name: 'Prasanna Adithyaa R' };
 
 async function upiSettings() {
-  const id = (await setting('upi_id')).trim();
+  // both values in one query
+  const { rows } = await db.query(`select key, value from app_settings where key in ('upi_id', 'upi_name')`);
+  const val = k => String((rows.find(r => r.key === k) || {}).value || '').trim();
+  const id = val('upi_id');
   if (!id) return { ...DEFAULT_UPI };
-  return { upi_id: id, upi_name: (await setting('upi_name')).trim() || DEFAULT_UPI.upi_name };
+  return { upi_id: id, upi_name: val('upi_name') || DEFAULT_UPI.upi_name };
 }
 
 async function saveUpiSettings(actor, upiId, upiName) {
@@ -89,10 +92,12 @@ async function passCatalog(c) {
 
 // For the team page: every pass with its price and whether it can be added now.
 async function passOptions(teamId) {
-  const held = await teams.teamPassIds(teamId);
-  const all = await passCatalog();
-  const members = (await db.query(
-    `select count(*)::int as n from team_people where team_id = $1 and status = 'accepted'`, [teamId])).rows[0].n;
+  const [held, all, membersRes] = await Promise.all([
+    teams.teamPassIds(teamId),
+    passCatalog(),
+    db.query(`select count(*)::int as n from team_people where team_id = $1 and status = 'accepted'`, [teamId])
+  ]);
+  const members = membersRes.rows[0].n;
   return all.map(p => ({
     id: p.id, title: p.title, price: Number(p.amount), sale_until: p.sale_until, solo_ok: p.solo_ok,
     held: held.includes(p.id),
@@ -280,12 +285,11 @@ async function sheetSaved(id, driveUrl) {
 
 /* ---------------- the team's view of its payments ---------------- */
 async function teamPayments(teamId) {
-  const upi = await upiSettings();
-  const { rows } = await db.query(
+  const [upi, { rows }] = await Promise.all([upiSettings(), db.query(
     `select p.id, p.kind, p.pass_ids, p.emails, p.per_person::text, p.base_amount::text, p.amount::text, p.status, p.utr,
             p.created_at, p.submitted_at, p.decided_at, p.reason,
             (select string_agg(pt.title, ' + ' order by pt.sort_order) from pass_types pt where pt.id = any(p.pass_ids)) as passes
-       from payments p where p.team_id = $1 and p.status <> 'cancelled' order by p.created_at desc`, [teamId]);
+       from payments p where p.team_id = $1 and p.status <> 'cancelled' order by p.created_at desc`, [teamId])]);
   const QRCode = require('qrcode');
   for (const p of rows) {
     if (p.status === 'awaiting' && upi.upi_id) {
