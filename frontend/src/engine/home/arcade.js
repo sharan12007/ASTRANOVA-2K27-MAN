@@ -47,7 +47,13 @@ function createBoard(fmt){
   }
   const signedOut = () => { registered = false; show(null); };
   // sign-in code loads after the page, so it never slows the first paint
-  import('@/lib/auth').then(m => { auth = m; m.onUserChange(u => u ? load() : signedOut()); }, () => {});
+  // live: other players' new best scores show on the board without a refresh (signed-in players only)
+  let unlive = null;
+  const live = on => {
+    if (on && !unlive) import('@/lib/live').then(l => { if (!unlive) unlive = l.subscribe(m => { if (registered && (m.t.includes('arcade_scores') || m.t.includes('*'))) load(); }); }, () => {});
+    if (!on && unlive) { unlive(); unlive = null; }
+  };
+  import('@/lib/auth').then(m => { auth = m; m.onUserChange(u => { live(!!u); return u ? load() : signedOut(); }); }, () => {});
   return { send, get registered(){ return registered; } };
 }
 

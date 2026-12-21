@@ -91,6 +91,7 @@ export async function getUser(): Promise<User | null> {
 export interface StaffInfo {
   email: string;
   role: 'admin' | 'coordinator' | 'volunteer';
+  events?: { id: string; title: string; can_judge?: boolean }[];
 }
 
 /** Is this account staff (volunteer / coordinator / admin)? Only a staff answer is cached (10 min). */

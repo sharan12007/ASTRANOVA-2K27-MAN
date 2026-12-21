@@ -481,6 +481,51 @@ const MIGRATIONS = [
         create index if not exists payments_amount_open_idx on payments (amount) where status in ('awaiting', 'review');
         create index if not exists site_users_user_idx on site_users (user_id);`);
     }
+  },
+  {
+    version: 14,
+    name: 'live updates: every change to a team, payment, entry, check-in or result is announced (pg_notify)',
+    async run(c) {
+      // One small message per changed row on channel astra_live, sent when the change is committed:
+      // { t: table, team: team id (if any), emails: [people it concerns] }. The API passes it on to the
+      // open pages (GET /api/live), which then load their data again: no refresh needed.
+      await c.query(`
+        create or replace function astra_live_notify() returns trigger language plpgsql as $fn$
+        declare
+          r jsonb;
+          team text;
+          emails jsonb := '[]'::jsonb;
+        begin
+          r := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
+          team := case when tg_table_name = 'teams' then r->>'id' else r->>'team_id' end;
+          if team is null and r ? 'entry_id' then
+            select e.team_id into team from entries e where e.id = r->>'entry_id';
+          end if;
+          if r ? 'email' then emails := jsonb_build_array(r->>'email'); end if;
+          if tg_table_name = 'payments' and jsonb_typeof(r->'emails') = 'array' then emails := r->'emails'; end if;
+          if tg_table_name = 'registrations' then
+            emails := coalesce((select jsonb_agg(distinct lower(x->>'email')) from jsonb_array_elements(
+                        case when jsonb_typeof(r->'people') = 'array' then r->'people' else '[]'::jsonb end) x
+                        where x->>'email' is not null), '[]'::jsonb)
+                      || jsonb_build_array(lower(coalesce(r->>'captain_email', ''))) || jsonb_build_array(lower(coalesce(r->>'form_email', '')));
+          end if;
+          perform pg_notify('astra_live', left(jsonb_build_object('t', tg_table_name, 'team', team, 'emails', emails)::text, 7900));
+          return null;
+        end $fn$`);
+      const TABLES = ['teams', 'team_people', 'orders', 'payments', 'entries', 'entry_members', 'entry_rounds',
+        'gate_checkins', 'team_pass_qr', 'hackathon_submissions', 'hackathon_state', 'registrations', 'event_rounds',
+        'events', 'pass_types', 'pass_events', 'app_settings', 'staff', 'arcade_scores'];
+      for (const t of TABLES) {
+        const { rows } = await c.query('select to_regclass($1) as r', ['public.' + t]);
+        if (!rows[0].r) continue; // a table this database does not have
+        await c.query(`drop trigger if exists astra_live on ${t}`);
+        await c.query(`drop trigger if exists astra_live_upd on ${t}`);
+        await c.query(`create trigger astra_live after insert or delete on ${t} for each row execute function astra_live_notify()`);
+        // an update that changes nothing (e.g. "save the same value again") announces nothing
+        await c.query(`create trigger astra_live_upd after update on ${t} for each row
+                         when (old.* is distinct from new.*) execute function astra_live_notify()`);
+      }
+    }
   }
 
 ];

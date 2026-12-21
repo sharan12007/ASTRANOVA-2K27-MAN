@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getConfig } from '@/lib/config';
 import { getClient, onUserChange } from '@/lib/auth';
+import { useLive } from '@/lib/live';
 import { EVENTS } from '@/content/events';
 import { PASSES, passForEvent } from '@/content/passes';
 import { WhatsAppGroups } from './WhatsAppGroups';
@@ -150,6 +151,9 @@ export function MyStatus() {
       }),
     [load],
   );
+
+  // Live: a request arrives, a friend accepts, the payment is approved… shown without a refresh.
+  useLive(['teams', 'team_people', 'orders', 'payments', 'registrations', 'team_pass_qr', 'pass_types', 'app_settings'], load, undefined, signedIn === true);
 
   async function answer(teamId: string, verb: 'accept' | 'decline') {
     setBusy(teamId);

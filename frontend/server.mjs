@@ -15,7 +15,7 @@
  * Run: `npm run build && npm start` (PORT defaults to 3000; Railway sets it for you).
  */
 import { createServer } from 'node:http';
-import { createReadStream, readFileSync, statSync } from 'node:fs';
+import { createReadStream, statSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -96,16 +96,6 @@ const OTHER_HOSTS = new Set(
   (process.env.REDIRECT_HOSTS || 'astranova2k27-production.up.railway.app,www.astranova2k27.com')
     .split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
 );
-// public/js/config.js (used by team, scanner, results and admin pages) gets the same addresses as the Next pages.
-const API_BASE = url(process.env.NEXT_PUBLIC_API_BASE);
-function sendConfigJs(res, req) {
-  let js = readFileSync(join(ROOT, 'js', 'config.js'), 'utf8');
-  js = js.replace("var SITE = 'https://astranova2k27.com';", 'var SITE = ' + JSON.stringify(SITE) + ';');
-  if (API_BASE) js = js.replace(/apiBase: local \? 'http:\/\/localhost:4000' : '[^']*'/, "apiBase: local ? 'http://localhost:4000' : " + JSON.stringify(API_BASE));
-  res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': TYPES['.js'], 'Cache-Control': 'public, max-age=0, must-revalidate' });
-  res.end(req.method === 'HEAD' ? undefined : js);
-}
-
 createServer((req, res) => {
   const host = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
   if (OTHER_HOSTS.has(host)) {
@@ -123,7 +113,6 @@ createServer((req, res) => {
     res.writeHead(301, { ...SECURITY_HEADERS, Location: REDIRECTS[path] + url.search });
     return res.end();
   }
-  if (path === '/js/config.js') return sendConfigJs(res, req);
   // /about.html → /about (the page itself is still the .html file)
   if (/^\/[a-z0-9-]+\.html$/i.test(path) && path !== '/404.html' && fileFor(path)) {
     res.writeHead(301, { ...SECURITY_HEADERS, Location: path.slice(0, -5) + url.search });

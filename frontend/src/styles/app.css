@@ -64,6 +64,7 @@ small.hint{font:14px var(--sans);letter-spacing:0;color:var(--muted)}
 
 /* ---------- shared components (passes, team, scanner, results, admin) ---------- */
 main.wide-main{max-width:980px;display:grid;gap:26px}
+main.wide-main>*{min-width:0} /* wide tables scroll inside their box instead of widening the page on phones */
 .testbar{font:9px var(--px);letter-spacing:.1em;color:#ffd27a;border:2px dashed #7a6233;padding:10px 12px;margin:0 0 20px}
 .warnbar{font:18px var(--vt);color:#ffd27a;border:2px solid #7a6233;background:#221a0c;padding:10px 12px;margin:0 0 16px}
 .okbar{font:18px var(--vt);color:var(--mint);border:2px solid var(--mint3);padding:10px 12px;margin:0 0 16px}
@@ -113,3 +114,4 @@ table.list td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align
   .no-print{display:none !important}
   .box{box-shadow:none;border-color:#000;background:#fff}
 }
+.staffnav{display:flex;gap:16px;flex-wrap:wrap;justify-content:flex-end}.staffnav a{color:inherit;text-decoration:none}.staffnav a:hover{color:var(--mint)}.staffnav [hidden]{display:none}

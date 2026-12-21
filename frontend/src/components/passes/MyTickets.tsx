@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getConfig } from '@/lib/config';
 import { getClient, onUserChange } from '@/lib/auth';
+import { useLive } from '@/lib/live';
 import { WhatsAppGroups } from './WhatsAppGroups';
 import '@/styles/tickets.css';
 
@@ -44,25 +45,32 @@ export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
   const [signedIn, setSignedIn] = useState(false);
   const [err, setErr] = useState('');
 
+  const load = useCallback(async () => {
+    try {
+      const mine = await call('/api/me/teams');
+      const views = await Promise.all(
+        ((mine?.teams || []) as { id: string }[]).map((t) => call('/api/teams/' + encodeURIComponent(t.id))),
+      );
+      // a ticket = a team with an approved payment (one QR per pass); teams still under review are on the pass desk
+      setList((views.filter(Boolean) as TeamView[]).filter((v) => v.team.qr));
+      setErr('');
+    } catch (e) {
+      setErr(String((e as Error).message || e).toUpperCase());
+    }
+  }, []);
+
   useEffect(
     () =>
-      onUserChange(async (u) => {
+      onUserChange((u) => {
         setSignedIn(!!u);
         if (!u) return setList(null);
-        try {
-          const mine = await call('/api/me/teams');
-          const views = await Promise.all(
-            ((mine?.teams || []) as { id: string }[]).map((t) => call('/api/teams/' + encodeURIComponent(t.id))),
-          );
-          // a ticket = a team with an approved payment (one QR per pass); teams still under review are on the pass desk
-          setList((views.filter(Boolean) as TeamView[]).filter((v) => v.team.qr));
-          setErr('');
-        } catch (e) {
-          setErr(String((e as Error).message || e).toUpperCase());
-        }
+        load();
       }),
-    [],
+    [load],
   );
+
+  // Live: the ticket appears the moment the payment is approved; names and passes stay current.
+  useLive(['teams', 'team_people', 'orders', 'payments', 'team_pass_qr'], load, undefined, signedIn);
 
   if (!signedIn) return null;
   return (

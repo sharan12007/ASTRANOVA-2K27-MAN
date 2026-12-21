@@ -7,10 +7,14 @@ const staff = require('../controllers/staff.controller');
 const admin = require('../controllers/admin.controller');
 const arcade = require('../controllers/arcade.controller');
 const pays = require('../controllers/payments.controller');
+const live = require('../services/live.service');
 
 const router = express.Router();
 
 router.get('/health', (req, res) => res.json({ ok: true }));
+
+// Live updates: open pages hear "something changed" and load again (Server-Sent Events)
+router.get('/live', (req, res, next) => live.stream(req, res).catch(next));
 
 // Passes (prices) and registrations from the Google Forms
 router.get('/passes', passes.list);

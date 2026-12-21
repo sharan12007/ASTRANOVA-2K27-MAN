@@ -16,7 +16,7 @@ Google Form ─▶ Google Sheet ─(Apps Script, FORM_SECRET)─▶ backend: PEN
 
 | Folder | What | Deploy as |
 |---|---|---|
-| `frontend/` | Website (Next.js static export + `public/` staff pages), `npm run build && npm start` | Railway service 1 |
+| `frontend/` | Website (Next.js static export; team, scanner, results and admin pages are React and update live), `npm run build && npm start` | Railway service 1 |
 | `backend/` | API (Node + Express + PostgreSQL), `npm start`, health `/api/health` | Railway service 2 (+ Postgres) |
 | `sheet/` | Apps Script: `astranova_forms.gs` (makes the 4 forms) + `site-sync.gs` (sends responses to the backend) | Google Apps Script |
 | `supabase/` | `01_profiles.sql` for Google sign-in profiles (already done if you use the same Supabase project) | Supabase SQL editor |
@@ -60,6 +60,7 @@ The flagship pass has no events yet: add rows to `events` and `pass_events` when
 | `POST /api/forms/submission` | Apps Script (`X-Form-Secret`) | one form response → pending registration |
 | `GET /api/forms/decisions` | Apps Script (`X-Form-Secret`) | approved / rejected, for the sheet |
 | `GET /api/me/registrations` | signed in | my forms and their status |
+| `GET /api/live` | anyone (sign-in token optional) | live updates (Server-Sent Events): "these tables changed", pages load again at once. Staff hear every change, a player only their own teams |
 | `GET /api/admin/registrations?status=` | admin | pending / approved / rejected / all |
 | `POST /api/admin/registrations/:id/approve` · `/reject` `{reason}` · `/reopen` | admin | decide |
 

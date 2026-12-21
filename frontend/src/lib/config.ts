@@ -41,3 +41,7 @@ export function getConfig(): AstraConfig {
 /** Where Google sends people back to after sign-in. */
 // The address the visitor is on: sign-in comes back to the same site (Railway address or custom domain).
 export const siteOrigin = () => (typeof window !== 'undefined' ? window.location.origin : SITE_ORIGIN);
+
+/** Hackathon Round 1 submission site (its own service). Shown only to Hackathon Pass teams. */
+export const HACKATHON_URL =
+  asUrl(process.env.NEXT_PUBLIC_HACKATHON_URL) || 'https://astrahack-27-master-production.up.railway.app';

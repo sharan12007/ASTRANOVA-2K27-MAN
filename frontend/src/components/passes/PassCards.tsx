@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { getConfig } from '@/lib/config';
 import { getClient, onUserChange } from '@/lib/auth';
+import { useLive } from '@/lib/live';
 import { PASSES, PASS_RULES, type Pass } from '@/content/passes';
 
 const vars = (i: number) => ({ '--i': i }) as CSSProperties;
@@ -33,40 +34,59 @@ export function PassCards() {
   const [soloOk, setSoloOk] = useState<Set<string> | null>(null); // passes with an event one person can play
   const [mine, setMine] = useState<Mine | null>(null);
 
-  useEffect(() => {
-    fetch(getConfig().apiBase + '/api/passes')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!d || !Array.isArray(d.passes)) return;
-        setSoloOk(new Set((d.passes as { id: string; solo_ok?: boolean }[]).filter((p) => p.solo_ok).map((p) => p.id)));
-        setOpen(
-          new Set(
-            (d.passes as { id: string; on_sale?: boolean }[]).filter((p) => p.on_sale !== false).map((p) => p.id),
-          ),
-        );
-      })
-      .catch(() => {});
-    return onUserChange(async (u) => {
-      if (!u) return setMine(null);
-      try {
-        const s = (await getClient()?.auth.getSession())?.data.session;
-        if (!s) return;
-        const r = await fetch(getConfig().apiBase + '/api/me/teams', {
-          headers: { Authorization: 'Bearer ' + s.access_token },
-        });
-        const d = await r.json().catch(() => ({}));
-        const t = Array.isArray(d.teams) ? d.teams[0] : null;
-        setMine(t ? { teamId: t.id, held: t.pass_ids || [], members: Number(t.members) || 1 } : null);
-      } catch {
-        setMine(null);
-      }
-    });
+  const [signedIn, setSignedIn] = useState(false);
+  const scrolled = useRef(false);
+
+  const loadPasses = useCallback(async () => {
+    try {
+      const r = await fetch(getConfig().apiBase + '/api/passes');
+      const d = r.ok ? await r.json() : null;
+      if (!d || !Array.isArray(d.passes)) return;
+      setSoloOk(new Set((d.passes as { id: string; solo_ok?: boolean }[]).filter((p) => p.solo_ok).map((p) => p.id)));
+      setOpen(
+        new Set((d.passes as { id: string; on_sale?: boolean }[]).filter((p) => p.on_sale !== false).map((p) => p.id)),
+      );
+    } catch {
+      /* keep what is shown */
+    }
   }, []);
 
-  // REGISTER on an event opens /passes#pass-<id>: tickets above load late and push the card down, so scroll again.
+  const loadMine = useCallback(async () => {
+    try {
+      const s = (await getClient()?.auth.getSession())?.data.session;
+      if (!s) return;
+      const r = await fetch(getConfig().apiBase + '/api/me/teams', {
+        headers: { Authorization: 'Bearer ' + s.access_token },
+      });
+      const d = await r.json().catch(() => ({}));
+      const t = Array.isArray(d.teams) ? d.teams[0] : null;
+      setMine(t ? { teamId: t.id, held: t.pass_ids || [], members: Number(t.members) || 1 } : null);
+    } catch {
+      setMine(null);
+    }
+  }, []);
+
   useEffect(() => {
-    if (!open || !location.hash.startsWith('#pass-')) return;
-    const t = setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' }), 600);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads from the API; state is set after it answers
+    loadPasses();
+    return onUserChange((u) => {
+      setSignedIn(!!u);
+      if (!u) return setMine(null);
+      loadMine();
+    });
+  }, [loadPasses, loadMine]);
+
+  // Live: a pass's sale closing, the team buying a pass or growing: the cards follow.
+  useLive(['pass_types', 'pass_events', 'events', 'app_settings'], loadPasses);
+  useLive(['teams', 'team_people', 'orders', 'payments'], loadMine, undefined, signedIn);
+
+  // REGISTER on an event opens /passes#pass-<id>: tickets above load late and push the card down, so scroll again (once).
+  useEffect(() => {
+    if (!open || scrolled.current || !location.hash.startsWith('#pass-')) return;
+    const t = setTimeout(() => {
+      scrolled.current = true;
+      document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
+    }, 600);
     return () => clearTimeout(t);
   }, [open, mine]);
 

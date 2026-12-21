@@ -14,6 +14,14 @@ const SCHEMA_LOCK_ID = 27270108; // any fixed number: stops two servers creating
 let pool = null;
 let schemaPromise = null;
 
+// The same connection settings for the pool and for the one listening connection (live updates).
+function connectionOptions() {
+  return {
+    connectionString: env.databaseUrl(),
+    ssl: env.databaseSsl() ? { rejectUnauthorized: false } : undefined
+  };
+}
+
 function getPool() {
   if (!env.databaseUrl()) {
     console.error('[db] missing environment variable: DATABASE_URL');
@@ -28,13 +36,12 @@ function getPool() {
       throw new HttpError(500, 'the server is not ready yet, please try again later');
     }
     pool = new Pool({
-      connectionString: env.databaseUrl(),
+      ...connectionOptions(),
       // reads of one page run side by side, so more than 5 connections; DATABASE_POOL_MAX can change it
       max: Math.min(Math.max(Number(process.env.DATABASE_POOL_MAX) || 15, 2), 50),
       idleTimeoutMillis: 60000,      // keep warm connections between requests (no new TLS handshake each time)
       keepAlive: true,
-      connectionTimeoutMillis: 10000,
-      ssl: env.databaseSsl() ? { rejectUnauthorized: false } : undefined
+      connectionTimeoutMillis: 10000
     });
     pool.on('error', err => console.error('[db] idle connection error:', err.message));
   }
@@ -99,4 +106,4 @@ async function tx(fn) {
   }
 }
 
-module.exports = { ensureSchema, query, tx };
+module.exports = { ensureSchema, query, tx, connectionOptions };

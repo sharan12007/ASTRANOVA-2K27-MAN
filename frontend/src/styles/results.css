@@ -1,0 +1,4 @@
+/* results page */
+.rbtns{display:flex;gap:6px;flex-wrap:wrap}
+.rbtns .small-btn.on{border-color:var(--mint);color:var(--bg);background:var(--mint)}
+.rbtns .small-btn.on.x{border-color:var(--red);background:var(--red)}

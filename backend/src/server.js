@@ -9,6 +9,7 @@ if (!env.formSecret()) console.warn('[startup] missing environment variable: FOR
 // Create the database tables now (safe to repeat). Requests also do this if it failed here.
 if (env.databaseUrl()) {
   db.ensureSchema().catch(() => { /* already logged; retried on the next request */ });
+  require('./services/live.service').start(); // live updates for open pages
 } else {
   console.warn('[startup] missing environment variable: DATABASE_URL. Every route that needs the database answers 500 until it is set.');
 }

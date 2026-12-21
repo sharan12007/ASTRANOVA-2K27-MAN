@@ -1,0 +1,54 @@
+/* team page (was team.html) */
+.qr{display:block;width:min(260px,70vw);height:auto;margin:6px auto 14px;background:#fff;padding:8px;image-rendering:pixelated}
+.qrbox{text-align:center}
+.qrs{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 26px}
+.qrs figure{margin:0}.qrs figcaption{font:14px var(--px);color:var(--mint)}
+.shotprev{max-width:180px;max-height:240px;border:2px solid var(--mint3);display:block}
+.payform{display:grid;gap:10px}.payform label{display:grid;gap:6px;font:16px var(--vt)}
+.plist{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
+.plist li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:2px solid var(--line);font:19px var(--vt)}
+.plist li b{flex:1 1 180px;font-weight:400;word-break:break-all}
+.ev{border:3px solid var(--line);background:var(--panel2);padding:16px;display:grid;gap:10px}
+.ev + .ev{margin-top:14px}
+.ev h3{font:11px/1.6 var(--px);margin:0;color:var(--silver);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ev .rule{font:17px var(--vt);color:var(--silver2)}
+.ev .rounds{font:16px var(--vt);color:var(--muted);margin:0;padding-left:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:18px var(--vt);padding:4px 10px;border:2px solid var(--mint3);color:var(--ink)}
+.picks{display:flex;flex-wrap:wrap;gap:10px}
+.picks label{display:flex;gap:8px;align-items:center;font:19px var(--vt);color:var(--ink);letter-spacing:0;padding:6px 10px;border:2px solid var(--line);cursor:pointer}
+.picks input{width:auto;accent-color:var(--mint)}
+.pickmsg{margin:10px 0 0;font-size:17px}
+.res{font:17px var(--vt);color:var(--silver2)}
+.res .q{color:var(--mint)}
+.res .x{color:var(--red)}
+.passpick{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));margin:0 0 14px}
+.passpick label{display:grid;gap:4px;padding:12px;border:2px solid var(--line);cursor:pointer;font:19px var(--vt);color:var(--ink)}
+.passpick label.on{border-color:var(--mint);box-shadow:0 0 0 2px var(--mint3)}
+.passpick label.off{opacity:.55;cursor:not-allowed}
+.passpick input{width:auto;accent-color:var(--mint);margin-right:8px}
+.passpick small{font:15px var(--vt);color:var(--muted)}
+.total{font:12px/1.8 var(--px);color:var(--mint);margin:0 0 12px}
+.paybox{border:3px solid var(--mint3);background:var(--panel2);padding:16px;display:grid;gap:12px;margin:0 0 14px}
+.paybox .amt{font:20px var(--px);color:var(--mint);text-align:center}
+.paybox .upi{text-align:center;font:19px var(--vt)}
+.paybox img{display:block;width:min(240px,64vw);margin:0 auto;background:#fff;padding:6px}
+.paybox ol{margin:0;padding-left:20px;font:18px var(--vt);color:var(--silver2)}
+.paybox label{font:17px var(--vt);color:var(--silver2);display:grid;gap:6px}
+.hist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hist li{padding:10px 12px;border:2px solid var(--line);font:18px var(--vt)}
+.tag.wait{border-color:#7a6233;color:#ffd27a}
+.tag.bad{border-color:var(--red);color:var(--red)}
+.ev .note{font:17px var(--vt);color:#ffd27a}
+.entry{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fakewarn{border:3px solid var(--red);background:rgba(255,80,80,.08);color:var(--ink);padding:12px 14px;margin:0;font:18px/1.35 var(--vt)}
+.fakewarn b{display:block;font:11px/1.7 var(--px);color:var(--red);margin-bottom:4px}
+.leaverow{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.due{font:16px var(--vt);color:#ffd27a}
+.ev.go{border-color:var(--mint);box-shadow:0 0 0 3px var(--mint3)}
+.gobar{border:3px solid var(--mint);background:var(--panel2);padding:12px 14px;margin:0 0 14px;font:19px/1.35 var(--vt);color:var(--ink)}
+@media print{
+  .qr{width:220px}
+  .ev,.plist li{border-color:#000;background:#fff;color:#000}
+}
+@media (max-width:560px){ .pbtn{line-height:1.5;padding-top:12px;padding-bottom:12px} }
