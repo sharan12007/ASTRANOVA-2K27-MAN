@@ -113,17 +113,23 @@ async function passOptions(teamId) {
 
 /* ---------------- creating a payment ---------------- */
 async function uniqueAmount(c, base) {
-  for (let i = 0; i < 40; i++) {
-    const paise = 1 + crypto.randomInt(99);
-    const amount = (Math.round(base * 100) + paise) / 100;
-    const used = await c.query(`select 1 from payments where amount = $1 and status in ${OPEN} limit 1`, [amount]);
-    if (!used.rows.length) return amount;
-  }
-  throw new HttpError(503, 'could not make a unique amount, please try again');
+  // one at a time: two teams paying at the same moment must not both see the same amount as free
+  await db.lockName(c, 'payment-amount');
+  const cents = Math.round(base * 100);
+  const used = new Map((await c.query(
+    `select round(amount * 100)::int as cents, count(*)::int as n from payments
+      where status in ${OPEN} and amount > $1::numeric and amount < $1::numeric + 1 group by 1`, [cents / 100])).rows.map(r => [r.cents, r.n]));
+  // 1 to 99 paise: a free one, picked at random. When all 99 are taken by open payments, the least used
+  // one is shared (the payment id in the UPI note and the UTR still tell them apart): paying never stops.
+  const all = Array.from({ length: 99 }, (_, i) => cents + i + 1);
+  const least = Math.min(...all.map(x => used.get(x) || 0));
+  const free = all.filter(x => (used.get(x) || 0) === least);
+  return free[crypto.randomInt(free.length)] / 100;
 }
 
+// The caller checks teams.assertOpen() before its transaction: inside, it would need a second
+// connection, and many captains paying at once would then wait for each other.
 async function lockTeamForPay(c, teamId, user) {
-  await teams.assertOpen();
   const t = await teams.lockAsCaptain(c, teamId, user);
   const people = (await c.query(
     `select tp.email, (tp.paid or exists (select 1 from payments p where p.team_id = tp.team_id and p.status = 'review'
@@ -140,6 +146,7 @@ async function lockTeamForPay(c, teamId, user) {
 async function createPayment(teamId, user, body) {
   const upi = await upiSettings();
   if (!upi.upi_id) throw new HttpError(503, 'payments open soon: the organisers are still setting up UPI');
+  await teams.assertOpen();
   return db.tx(async c => {
     const { people } = await lockTeamForPay(c, teamId, user);
     const held = await teams.teamPassIds(teamId, c);
@@ -236,11 +243,13 @@ async function submitPayment(teamId, user, paymentId, body) {
   if (buf.length > SHOT_MAX) throw new HttpError(400, 'screenshot: at most 2.5 MB');
   const hash = crypto.createHash('sha256').update(buf).digest('hex');
 
+  await teams.assertOpen();
   return db.tx(async c => {
     const { people } = await lockTeamForPay(c, teamId, user);
     const p = (await c.query('select * from payments where id = $1 and team_id = $2 for update', [paymentId, teamId])).rows[0];
     if (!p) throw new HttpError(404, 'payment not found');
     if (p.status !== 'awaiting') throw new HttpError(409, `this payment was already ${p.status === 'cancelled' ? 'cancelled' : 'sent'}`);
+    await db.lockName(c, 'utr:' + utr); // two teams sending the same UTR at the same moment: one waits, then is refused
     const used = await c.query(
       `select id from payments where upper(utr) = $1 and id <> $2 and status in ('review', 'approved') limit 1`, [utr, paymentId]);
     if (used.rows.length) throw new HttpError(409, `this UTR was already sent for payment ${used.rows[0].id}`);
@@ -368,6 +377,7 @@ async function approve(actor, id) {
     const p = (await c.query('select * from payments where id = $1 for update', [id])).rows[0];
     if (!p) throw new HttpError(404, 'payment not found');
     if (p.status !== 'review') throw new HttpError(409, `this payment is ${p.status}, not under review`);
+    await c.query('select id from teams where id = $1 for update', [p.team_id]);
     await c.query(`update payments set status = 'approved', decided_by = $2, decided_at = now(), reason = null where id = $1`, [id, actor]);
     await c.query(`update orders set status = 'paid', paid_at = now() where payment_id = $1 and status = 'review'`, [id]);
     // the members this payment covers can now play, and the team QR appears
@@ -432,13 +442,17 @@ async function settleTeam(c, teamId) {
   return [...new Set(removed)];
 }
 
-async function reject(actor, id, reason) {
+// seen: the status the admin's page showed (optional). If another admin decided meanwhile, nothing is overturned.
+async function reject(actor, id, reason, seen) {
   const why = String(reason || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   if (!why) throw new HttpError(400, 'reason: say why, the team sees it');
   return db.tx(async c => {
     const p = (await c.query('select * from payments where id = $1 for update', [id])).rows[0];
     if (!p) throw new HttpError(404, 'payment not found');
     if (!['review', 'approved'].includes(p.status)) throw new HttpError(409, `this payment is ${p.status}`);
+    if (seen && seen !== p.status) {
+      throw new HttpError(409, `${p.decided_by || 'another admin'} has just ${p.status} this payment. Check it again before rejecting it`);
+    }
     await c.query('select id from teams where id = $1 for update', [p.team_id]);
     await c.query(`update payments set status = 'rejected', decided_by = $2, decided_at = now(), reason = $3 where id = $1`, [id, actor, why]);
     await c.query(`update orders set status = 'failed' where payment_id = $1`, [id]);
@@ -454,6 +468,13 @@ async function reopen(actor, id) {
   return db.tx(async c => {
     const p = (await c.query('select * from payments where id = $1 for update', [id])).rows[0];
     if (!p || p.status !== 'rejected') throw new HttpError(409, 'only a rejected payment can be reopened');
+    await c.query('select id from teams where id = $1 for update', [p.team_id]);
+    if (p.utr) {
+      await db.lockName(c, 'utr:' + p.utr);
+      const used = await c.query(
+        `select id from payments where upper(utr) = upper($1) and id <> $2 and status in ('review', 'approved') limit 1`, [p.utr, id]);
+      if (used.rows.length) throw new HttpError(409, `its UTR has been used for payment ${used.rows[0].id} since; leave this one rejected`);
+    }
     if (p.kind === 'individual') {
       const holders = (await teams.individualHolders(p.team_id, c)).get(p.pass_ids[0]) || new Set();
       if (p.emails.some(e => holders.has(e))) throw new HttpError(409, 'one of these members holds this pass again since; leave this one rejected');

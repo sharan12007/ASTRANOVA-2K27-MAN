@@ -276,9 +276,11 @@ async function eventCheckIn(staffCtx, body) {
   const round = await getRound(body.event_id, Number(body.round_no));
   if (!(await teams.teamEventIds(team.id)).has(round.event_id)) throw new HttpError(409, 'NOT IN THIS TEAM’S PASSES');
   return db.tx(async c => {
+    // the team first, like createEntryAndCheckIn: two phones at one desk cannot both check the team in
+    await c.query('select id from teams where id = $1 for update', [team.id]);
     const e = await c.query('select id from entries where id = $1 and team_id = $2 and event_id = $3 for update',
       [body.entry_id, team.id, round.event_id]);
-    if (!e.rows[0]) throw new HttpError(404, 'this entry does not belong to this team and event');
+    if (!e.rows[0]) throw new HttpError(404, 'this line-up was just changed or belongs to another team or event. Scan the QR again');
     const rr = (await c.query('select round_no, checked_in_at, result from entry_rounds where entry_id = $1', [body.entry_id])).rows;
     const el = eligibility(rr, round);
     if (!el.ok) {

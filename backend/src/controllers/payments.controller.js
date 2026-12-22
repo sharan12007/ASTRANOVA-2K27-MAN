@@ -42,7 +42,7 @@ const approve = wrap(async (req, res) => {
 
 const reject = wrap(async (req, res) => {
   const { user } = await staffSvc.requireAdmin(req);
-  res.json({ ok: true, ...(await payments.reject(user.email, idOf(req), req.body && req.body.reason)) });
+  res.json({ ok: true, ...(await payments.reject(user.email, idOf(req), req.body && req.body.reason, req.body && req.body.seen)) });
 });
 
 const reopen = wrap(async (req, res) => {

@@ -135,12 +135,14 @@ async function requireMember(teamId, user) {
 
 // Locks the team row; throws unless the user is its captain.
 async function lockAsCaptain(c, teamId, user) {
+  // lock first, then read: a separate query sees what the previous holder of the lock changed
+  await c.query('select id from teams where id = $1 for update', [teamId]);
   const { rows } = await c.query(
     `select t.id, t.captain_user_id,
             (tp.status = 'accepted' and (tp.email = $2 or tp.user_id = $3::uuid)) as is_captain,
             tp.email as captain_email
        from teams t join team_people tp on tp.team_id = t.id and tp.role = 'captain'
-      where t.id = $1 for update of t`, [teamId, user.email, user.id]);
+      where t.id = $1`, [teamId, user.email, user.id]);
   const t = rows[0];
   if (!t) throw new HttpError(404, 'team not found');
   if (!t.is_captain) throw new HttpError(403, 'only the team captain can do this');
@@ -474,14 +476,19 @@ async function joinByLink(teamId, user, code) {
 // A solo player is not a team: they can get requests and, by accepting one, join that team.
 // Returns the id of their solo entry (or null), or throws while it cannot be closed yet.
 async function soloBlockOrId(c, email, exceptTeamId) {
+  // lock first, then read: a payment being sent at this moment is then seen as under review
+  const own = (await c.query(
+    `select t.id from team_people tp join teams t on t.id = tp.team_id
+      where tp.email = $1 and tp.status = 'accepted' and t.solo and tp.team_id <> $2
+      limit 1 for update of t`, [email, exceptTeamId])).rows[0];
+  if (!own) return null;
   const s = (await c.query(
     `select tp.team_id,
             exists (select 1 from payments p where p.team_id = tp.team_id and p.status = 'review') as in_review,
             exists (select 1 from entry_members em join entry_rounds er on er.entry_id = em.entry_id
                      where em.team_id = tp.team_id and er.checked_in_at is not null) as played
        from team_people tp join teams t on t.id = tp.team_id
-      where tp.email = $1 and tp.status = 'accepted' and t.solo and tp.team_id <> $2
-      limit 1 for update of t`, [email, exceptTeamId])).rows[0];
+      where tp.email = $1 and tp.status = 'accepted' and t.solo and tp.team_id = $2`, [email, own.id])).rows[0];
   if (!s) return null;
   if (s.in_review) throw new HttpError(409, 'your payment is still under review. You can accept once the organisers approve it');
   if (s.played) throw new HttpError(409, 'you have already played an event alone, so you cannot join a team now');
@@ -679,6 +686,7 @@ async function writeEntries(c, teamId, ev, entries) {
 async function createTeam(user, name, solo) {
   await assertOpen();
   return db.tx(async c => {
+    await db.lockName(c, 'new-team:' + user.id); // a double click: the second one waits, then is told
     await c.query(`select team_id from team_people where email = $1 for update`, [user.email]);
     const mine = await c.query(
       `select team_id from team_people where email = $1 and status = 'accepted' limit 1`, [user.email]);

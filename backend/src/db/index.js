@@ -122,4 +122,7 @@ async function tx(fn) {
   }
 }
 
-module.exports = { ensureSchema, query, tx, connectionOptions };
+// Inside a transaction: only one at a time may go on with the same name (e.g. one UTR); released at COMMIT/ROLLBACK.
+const lockName = (c, name) => c.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [name]);
+
+module.exports = { ensureSchema, query, tx, lockName, connectionOptions };

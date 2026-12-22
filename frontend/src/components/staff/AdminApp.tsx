@@ -262,7 +262,7 @@ function SitePayments({ on }: { on: boolean }) {
       if (!reason.trim()) return setM({ text: 'TYPE A REASON FOR REJECTING FIRST (THE TEAM SEES IT).', kind: 'err' });
       if (!confirm(`REJECT ${rupees(p0.amount)} from "${p0.team_name}"?\nIts passes and the event entries that need them are removed.`))
         return;
-      body = { reason };
+      body = { reason, seen: p0.status }; // refused if another admin decided it meanwhile
     }
     setBusy(path + id);
     const r = await call('/api/admin/payments/' + encodeURIComponent(id) + '/' + path, { method: 'POST', body });
