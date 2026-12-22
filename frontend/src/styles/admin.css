@@ -20,3 +20,16 @@
 .etstats span.ok{border-color:var(--mint3)} .etstats span.wait{border-color:#7a6233;color:#ffd27a}
 .etent{display:block;margin:0 0 4px}
 tr.notreg td{opacity:.78}
+
+/* Teams: the members of one team, opened under its row. On a phone the table scrolls sideways;
+   the list stays as wide as the screen and does not scroll away with it. */
+.tm-scroll{container-type:inline-size}
+.tm-btn{margin-top:8px;min-height:32px;white-space:nowrap}
+tr.tm-open td{border-bottom:0}
+.tmem{list-style:none;margin:0;padding:0;box-sizing:border-box;position:sticky;left:6px;width:calc(100cqw - 12px);border:2px solid var(--mint3)}
+.tmem li{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;align-items:center;padding:10px 12px}
+.tmem li + li{border-top:1px solid var(--line)}
+.tmem li > div{min-width:0;overflow-wrap:anywhere}
+.tmem .hint{display:block}
+.tmem-pass{display:flex;flex-wrap:wrap;gap:6px}
+.tmem-pass .tag{white-space:normal;line-height:1.6}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { getUser } from '@/lib/auth';
 import { blob, call, token, type Data } from '@/lib/api';
 import { getConfig } from '@/lib/config';
@@ -1333,12 +1333,43 @@ function StaffAccess({ on, events }: { on: boolean; events: Data[] }) {
 }
 
 /* ---------------- Teams ---------------- */
+/** Up to this many teams found by a search open their members by themselves. */
+const AUTO_OPEN = 3;
+
+function TeamMembers({ members }: { members: Data[] }) {
+  return (
+    <ul className="tmem">
+      {members.map((m) => (
+        <li key={m.email}>
+          <div>
+            <b>{m.name || m.email}</b> {m.captain && <span className="tag">CAPTAIN</span>}
+            <span className="hint">{[m.phone, m.college].filter(Boolean).join(' · ')}</span>
+          </div>
+          <div className="tmem-pass">
+            {m.waiting ? (
+              <span className="tag wait">NOT ACCEPTED YET</span>
+            ) : (
+              <>
+                {m.passes && <span className="tag ok">✓ {m.passes}</span>}
+                {m.review_passes && <span className="tag wait">⏳ {m.review_passes} · UNDER REVIEW</span>}
+                {!m.passes && !m.review_passes && <span className="tag">NO PASS YET</span>}
+              </>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Teams({ on, events }: { on: boolean; events: Data[] }) {
   const [TM, setTM] = useState<Data[]>([]);
   const [TMC, setTMC] = useState<Data>({ approved: 0, review: 0, unpaid: 0 });
   const [showMode, setShowMode] = useState('approved');
   const [q, setQ] = useState('');
   const [csvEvent, setCsvEvent] = useState('');
+  // teams whose members were opened or closed by hand
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
 
   const load = useCallback(async () => {
     const r = await call('/api/admin/teams');
@@ -1367,6 +1398,7 @@ function Teams({ on, events }: { on: boolean; events: Data[] }) {
     // an event chosen: only the teams registered for it
     .filter((t) => !csvEvent || ((t.registered_events as string[]) || []).includes(csvEvent))
     .filter((t) => !s || has(s, [t.name, t.id, t.form_team_id, t.captain, t.captain_phone, t.captain_email]));
+  const isOpen = (id: string) => opened[id] ?? (!!s && list.length <= AUTO_OPEN);
 
   return (
     <div className="box">
@@ -1395,7 +1427,10 @@ function Teams({ on, events }: { on: boolean; events: Data[] }) {
         <input
           type="search"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setOpened({});
+          }}
           placeholder="Search team, Team ID, captain or mobile"
           style={{ flex: '2 1 220px' }}
         />
@@ -1416,7 +1451,7 @@ function Teams({ on, events }: { on: boolean; events: Data[] }) {
           ⬇ THIS EVENT
         </button>
       </div>
-      <div className="scroll">
+      <div className="scroll tm-scroll">
         <table className="list">
           <thead>
             <tr>
@@ -1431,76 +1466,94 @@ function Teams({ on, events }: { on: boolean; events: Data[] }) {
           <tbody>
             {list.length ? (
               list.map((t, i) => (
-                <tr key={t.id}>
-                  <td>{i + 1}</td>
-                  <td>
-                    <b>{t.name || '(no name yet)'}</b>
-                    <br />
-                    <span className="hint">
-                      {t.form_team_id ? t.form_team_id + ' · ' : ''}
-                      {t.id}
-                    </span>
-                  </td>
-                  <td>
-                    {t.captain || '—'}
-                    <br />
-                    <span className="hint">
-                      {t.captain_phone || ''}
-                      {t.college ? ' · ' + t.college : ''}
-                    </span>
-                  </td>
-                  <td>
-                    {TM_TAG[t.status]}
-                    {t.passes && (
-                      <>
-                        <br />
-                        {t.passes}
-                      </>
-                    )}
-                    {t.review_passes && (
-                      <>
-                        <br />
-                        <span className="hint">UNDER REVIEW: {t.review_passes}</span>
-                      </>
-                    )}
-                    {t.approved_at && (
-                      <>
-                        <br />
-                        <span className="hint">APPROVED {dateTime(t.approved_at)}</span>
-                      </>
-                    )}
-                  </td>
-                  <td>
-                    {t.passes ? (
-                      <>
-                        {t.paid_people} PAID
-                        {t.paid_people !== t.people && (
-                          <>
-                            {' '}
-                            <span className="hint">OF {t.people}</span>
-                          </>
-                        )}
-                      </>
-                    ) : (
-                      t.people
-                    )}
-                    {t.waiting ? (
-                      <>
-                        {' '}
-                        <span className="tag wait">{t.waiting} WAITING</span>
-                      </>
-                    ) : null}
-                  </td>
-                  <td>
-                    {t.events_total ? (
-                      <span className={'tag ' + (t.events_planned < t.events_total ? 'wait' : 'ok')}>
-                        {t.events_planned} / {t.events_total}
+                <Fragment key={t.id}>
+                  <tr className={isOpen(t.id) ? 'tm-open' : undefined}>
+                    <td>{i + 1}</td>
+                    <td>
+                      <b>{t.name || '(no name yet)'}</b>
+                      <br />
+                      <span className="hint">
+                        {t.form_team_id ? t.form_team_id + ' · ' : ''}
+                        {t.id}
                       </span>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                </tr>
+                      <br />
+                      <button
+                        className="small-btn tm-btn"
+                        type="button"
+                        aria-expanded={isOpen(t.id)}
+                        onClick={() => setOpened({ ...opened, [t.id]: !isOpen(t.id) })}
+                      >
+                        {isOpen(t.id) ? '▼ HIDE MEMBERS' : '▶ SHOW MEMBERS'}
+                      </button>
+                    </td>
+                    <td>
+                      {t.captain || '—'}
+                      <br />
+                      <span className="hint">
+                        {t.captain_phone || ''}
+                        {t.college ? ' · ' + t.college : ''}
+                      </span>
+                    </td>
+                    <td>
+                      {TM_TAG[t.status]}
+                      {t.passes && (
+                        <>
+                          <br />
+                          {t.passes}
+                        </>
+                      )}
+                      {t.review_passes && (
+                        <>
+                          <br />
+                          <span className="hint">UNDER REVIEW: {t.review_passes}</span>
+                        </>
+                      )}
+                      {t.approved_at && (
+                        <>
+                          <br />
+                          <span className="hint">APPROVED {dateTime(t.approved_at)}</span>
+                        </>
+                      )}
+                    </td>
+                    <td>
+                      {t.passes ? (
+                        <>
+                          {t.paid_people} PAID
+                          {t.paid_people !== t.people && (
+                            <>
+                              {' '}
+                              <span className="hint">OF {t.people}</span>
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        t.people
+                      )}
+                      {t.waiting ? (
+                        <>
+                          {' '}
+                          <span className="tag wait">{t.waiting} WAITING</span>
+                        </>
+                      ) : null}
+                    </td>
+                    <td>
+                      {t.events_total ? (
+                        <span className={'tag ' + (t.events_planned < t.events_total ? 'wait' : 'ok')}>
+                          {t.events_planned} / {t.events_total}
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                  </tr>
+                  {isOpen(t.id) && (
+                    <tr>
+                      <td colSpan={6}>
+                        <TeamMembers members={(t.members as Data[]) || []} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))
             ) : (
               <tr>

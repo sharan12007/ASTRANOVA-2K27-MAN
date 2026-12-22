@@ -6,7 +6,7 @@
    GET    /api/admin/staff
    POST   /api/admin/staff            { email, role, events:[…] }
    DELETE /api/admin/staff/:email
-   GET    /api/admin/teams            every team, captain contact, planner progress
+   GET    /api/admin/teams            every team, captain contact, its members, planner progress
    GET    /api/admin/export.csv?event_id=   team lists per event (for the desk)
    GET    /api/admin/event-teams            payment-verified teams for every event (a pass puts a team in all its events)
    GET    /api/admin/hackathon              Hackathon Round 1: switches, counts, submissions
@@ -110,11 +110,62 @@ async function teamListDb() {
   rows.forEach(r => {
     r.status = r.passes ? 'approved' : r.review_passes ? 'review' : 'unpaid';
   });
+  const members = await teamMembersDb();
+  rows.forEach(r => { r.members = members.get(r.id) || []; });
   const order = { approved: 0, review: 1, unpaid: 2 };
   rows.sort((a, b) => order[a.status] - order[b.status]
     || String(a.name || '').localeCompare(String(b.name || '')) || a.id.localeCompare(b.id));
   const counts = rows.reduce((o, r) => ({ ...o, [r.status]: o[r.status] + 1 }), { approved: 0, review: 0, unpaid: 0 });
   return { counts, teams: rows };
+}
+
+// Who is in each team → Map(team_id → [{ email, name, phone, college, captain, waiting, passes, review_passes }]),
+// captain first, then by when they were invited. waiting = has not accepted the request yet.
+// passes: the team's approved passes for a paid member, but an individual pass (the Workshop Pass)
+// only for the members who hold it (the same rule as teams.service individualHolders).
+async function teamMembersDb() {
+  const { rows } = await db.query(
+    `with holders as (
+       select x.pid as pass_id, e.email
+         from payments p cross join lateral unnest(p.emails) as e(email) cross join lateral unnest(p.pass_ids) as x(pid)
+        where p.status = 'approved' and x.pid = any($1)
+       union
+       select o.pass_id, tp.email from team_people tp
+         join orders o on o.team_id = tp.team_id and o.status = 'paid' and o.payment_id is null
+        where tp.paid and o.pass_id = any($1)),
+     held as (
+       select tp.team_id, tp.email, o.pass_id from team_people tp
+         join orders o on o.team_id = tp.team_id and o.status = 'paid'
+        where tp.status = 'accepted' and tp.paid and o.pass_id <> all($1)
+       union
+       select tp.team_id, tp.email, h.pass_id from team_people tp
+         join holders h on h.email = tp.email
+        where tp.status = 'accepted'),
+     reviewing as (
+       select distinct p.team_id, e.email, x.pid as pass_id
+         from payments p cross join lateral unnest(p.emails) as e(email) cross join lateral unnest(p.pass_ids) as x(pid)
+        where p.status = 'review'),
+     held_titles as (
+       select h.team_id, h.email, string_agg(pt.title, ' + ' order by pt.sort_order) as titles
+         from held h join pass_types pt on pt.id = h.pass_id group by h.team_id, h.email),
+     review_titles as (
+       select r.team_id, r.email, string_agg(pt.title, ' + ' order by pt.sort_order) as titles
+         from reviewing r join pass_types pt on pt.id = r.pass_id
+        where not exists (select 1 from held h where h.team_id = r.team_id and h.email = r.email and h.pass_id = r.pass_id)
+        group by r.team_id, r.email)
+     select tp.team_id, tp.email, coalesce(tp.full_name, p.full_name) as name, coalesce(tp.phone, p.phone) as phone,
+            coalesce(tp.college, p.college) as college, tp.role = 'captain' as captain, tp.status = 'invited' as waiting,
+            ht.titles as passes, rt.titles as review_passes
+       from team_people tp
+       left join participants p on p.user_id = tp.user_id
+       left join held_titles ht on ht.team_id = tp.team_id and ht.email = tp.email
+       left join review_titles rt on rt.team_id = tp.team_id and rt.email = tp.email
+      where tp.status in ('accepted', 'invited')
+      order by tp.team_id, (tp.role = 'captain') desc, (tp.status = 'accepted') desc, tp.invited_at, tp.email`,
+    [teams.INDIVIDUAL]);
+  const out = new Map();
+  rows.forEach(({ team_id: id, ...m }) => { (out.get(id) || out.set(id, []).get(id)).push(m); });
+  return out;
 }
 
 const csvCell = v => {
