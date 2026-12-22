@@ -567,6 +567,15 @@ const MIGRATIONS = [
       await c.query(`alter table teams add column if not exists invite_code text`);
       await c.query(`create unique index if not exists teams_invite_code_idx on teams (invite_code) where invite_code is not null`);
     }
+  },
+  {
+    version: 19,
+    name: 'Predator’s Pursuit times (22 Dec): Round 1 Day 1 in two sessions 10:00 AM-12:30 PM and 2:00-4:30 PM; final Day 2 1:30-4:15 PM',
+    async run(c) {
+      // Round 1 spans both sessions (like the Escape Room), so its timer and clash check cover the whole day.
+      await c.query(`update event_rounds set starts_at = $1, ends_at = $2 where event_id = 'flagship' and round_no = 1`, [T('08', '10:00'), T('08', '16:30')]);
+      await c.query(`update event_rounds set starts_at = $1, ends_at = $2 where event_id = 'flagship' and round_no = 2`, [T('09', '13:30'), T('09', '16:15')]);
+    }
   }
 
 ];

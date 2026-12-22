@@ -61,11 +61,11 @@ export const EVENTS: AstraEvent[] = [
 
   {id:'flagship', prize:[8000, 6000], c:'flag', feat:'flag', i:'crown', t:'PREDATOR’S PURSUIT',
    d:'Survive The Oxygen Rush, then unmask the secret Imposter team in a 2-hour game of trust, strategy and betrayal.',
-   team:'TEAM 3–4', foot:'TEAM 3–4 · TOP 6 → FINAL', when:'ROUND 1: DAY 1 · 08 JAN 2027 · 10:30 AM-12:20 PM | FINAL: DAY 2 · 09 JAN 2027 · 10:30 AM-12:30 PM', platform:'EVENT WEBSITE',
+   team:'TEAM 3–4', foot:'TEAM 3–4 · TOP 6 → FINAL', when:'ROUND 1: DAY 1 · 08 JAN 2027 | SESSION 1: 10:00 AM-12:30 PM | SESSION 2: 2:00-4:30 PM | FINAL: DAY 2 · 09 JAN 2027 · 1:30-4:15 PM', platform:'EVENT WEBSITE',
    about:['Predator’s Pursuit is the flagship of ASTRANOVA 2K27: a team-based strategy, survival and mystery game inspired by Among Us, played in two rounds.', 'Round 1, The Oxygen Rush, is a survival race for up to 20 teams. The 6 strongest survivors reach the final, where one team is secretly made the Imposter and the other five become Guardians.', 'The ultimate twist: Guardians must work together to catch the Imposter, but only one Guardian team can become the overall champion.'],
    rounds:[
-     {n:'ROUND 1 · THE OXYGEN RUSH', when:'DAY 1 · 08 JAN 2027 · 10:30 AM-12:20 PM · 20 TEAMS', p:'Every team gets a digital oxygen tank of 110 units that drops by 1 every minute, and a coin wallet. Earn coins in two online mini-games, buy one entry token per wave at the Continental Room, and play physical challenges to win up to 30 extra oxygen. Three 35-minute waves. A team at zero oxygen is out.'},
-     {n:'FINAL · PREDATOR’S PURSUIT', when:'DAY 2 · 09 JAN 2027 · 10:30 AM-12:30 PM · 6 TEAMS', p:'One team is secretly the Imposter, five are Guardians. Through secret roles, strategic interactions, unexpected twists and elimination meetings, the Guardians hunt the Imposter while the Imposter creates confusion and survives. It ends with a final tribunal, the Imposter reveal and the winners.'}
+     {n:'ROUND 1 · THE OXYGEN RUSH', when:'DAY 1 · 08 JAN 2027 · 10:00 AM-12:30 PM & 2:00-4:30 PM', p:'Every team gets a digital oxygen tank of 110 units that drops by 1 every minute, and a coin wallet. Earn coins in two online mini-games, buy one entry token per wave at the Continental Room, and play physical challenges to win up to 30 extra oxygen. Three 35-minute waves. A team at zero oxygen is out.'},
+     {n:'FINAL · PREDATOR’S PURSUIT', when:'DAY 2 · 09 JAN 2027 · 1:30-4:15 PM · 6 TEAMS', p:'One team is secretly the Imposter, five are Guardians. Through secret roles, strategic interactions, unexpected twists and elimination meetings, the Guardians hunt the Imposter while the Imposter creates confusion and survives. It ends with a final tribunal, the Imposter reveal and the winners.'}
    ],
    rules:[
      ['OXYGEN', 'Start with 110 units, lose 1 every minute, earn up to 30 more (140 max). Zero oxygen means instant elimination.'],
@@ -75,7 +75,7 @@ export const EVENTS: AstraEvent[] = [
      ['WAVES', '5 min buying, 5 min to read your token and reach the station, 20 min physical game, 5 min rest and return.'],
      ['FINAL', 'Guardians catch the Imposter before time runs out; the Imposter hides its identity and survives. Guardians also compete with each other for the top score.']
    ],
-   judge:'Round 1: the 6 teams with the most oxygen left at 12:20 PM reach the final. Final: the Imposter wins by surviving the tribunal; otherwise the Guardian team with the highest score is champion.',
+   judge:'Round 1: the 6 teams with the most oxygen left at the end of the game reach the final. Final: the Imposter wins by surviving the tribunal; otherwise the Guardian team with the highest score is champion.',
    split:FEWER},
 
   {id:'workshop', c:'ws', feat:'ws', i:'bulb', t:'WORKSHOP',
