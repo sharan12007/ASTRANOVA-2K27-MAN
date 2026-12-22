@@ -380,7 +380,11 @@ function SitePayments({ on }: { on: boolean }) {
                   )}{' '}
                   {p.dup_utr && <span className="tag bad">⚠ UTR USED IN ANOTHER PAYMENT</span>}{' '}
                   {p.dup_form_utr && <span className="tag bad">⚠ UTR USED IN AN OLDER FORM</span>}{' '}
-                  {p.dup_shot && <span className="tag bad">⚠ SAME SCREENSHOT AS ANOTHER PAYMENT</span>}
+                  {p.dup_shot && <span className="tag bad">⚠ SAME SCREENSHOT AS ANOTHER PAYMENT</span>}{' '}
+                  {p.early_bird && <span className="tag ok">EARLY BIRD PRICE</span>}{' '}
+                  {p.early_bird_late && (
+                    <span className="tag bad">⚠ SENT AFTER THE OFFER ENDED: CHECK THE PAYMENT TIME</span>
+                  )}
                 </p>
                 <h3 style={{ margin: '6px 0' }}>
                   {rupees(p.amount)} · {p.team_name || 'TEAM WITHOUT A NAME'}

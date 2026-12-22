@@ -6,6 +6,7 @@ import { $$, $, reduce } from '../shared/dom';
 import { EVENTS, LABEL } from '@/content/events';
 import { iconSVG } from '@/content/icons';
 import { passForEvent } from '@/content/passes';
+import { getOffer, passPrice } from '@/lib/offer';
 
 /** @param {import('./types').HomeContext} ctx */
 export function initEvents(ctx) {
@@ -22,7 +23,11 @@ export function initEvents(ctx) {
     // Which pass the event needs (the REGISTER button opens the pass desk at that pass).
     const passLine = e => {
       const p = passForEvent(e.id);
-      return p ? `<p class="evd-pass">NEEDS THE <b>${p.title}</b> · ${p.price} PER PERSON · REGISTER OPENS THE PASS DESK</p>` : '';
+      if (!p) return '';
+      const { offer } = getOffer(), price = passPrice(p.id);
+      const tag = offer && price.was ? `<span class="eb-tag">${offer.label}</span><br>` : '';
+      const was = price.was ? `<s class="was"><span class="sr-off">Original price </span>${price.was}</s>` : '';
+      return `<p class="evd-pass">${tag}NEEDS THE <b>${p.title}</b> · ${was}<b>${price.now}</b> PER PERSON · REGISTER OPENS THE PASS DESK</p>`;
     };
     let lastFocus = null;
     function render(e){

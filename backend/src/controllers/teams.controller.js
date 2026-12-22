@@ -26,6 +26,7 @@ const auth = require('../services/auth.service');
 const store = require('../services/store');
 const teams = require('../services/teams.service');
 const payments = require('../services/payments.service');
+const { offerNow } = require('../services/pricing');
 const { HttpError } = require('../utils/errors');
 const { wrap: cachedRead } = require('../services/cache');
 const { TEAM_ID_RE, ENTRY_ID_RE, PAYMENT_ID_RE } = require('../utils/ids');
@@ -62,14 +63,18 @@ const myInvites = wrap(async (req, res) => {
 
 // The team page: people, passes, events and entries, plus payments and the pass picker.
 // Kept in Redis until anything it read changes (one answer per team and viewer role).
-function fullView(id, m) {
-  return cachedRead('team_view', [id, m.role], async () => {
+async function fullView(id, m) {
+  const v = await cachedRead('team_view', [id, m.role], async () => {
     const [out, pay, options] = await Promise.all([teams.teamView(id, m), payments.teamPayments(id), payments.passOptions(id)]);
     out.payments = pay.payments;
     out.upi = { id: pay.upi_id, name: pay.upi_name };
     out.pass_options = options;
     return out;
   });
+  // counted at every request, never kept: how long the early bird price still runs
+  v.offer = offerNow();
+  v.payments.forEach(p => { if (p.hold_until && !p.expired) p.hold_in_ms = new Date(p.hold_until).getTime() - Date.now(); });
+  return v;
 }
 
 const view = wrap(async (req, res) => {

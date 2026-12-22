@@ -1,0 +1,10 @@
+/* early bird offer: struck-out original price, label and bar */
+.was{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--red,#ff6b7a);text-decoration-thickness:2px;text-shadow:none;margin-right:.5em}
+.t-price .was{font-size:.65em}
+.sr-off{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.offerbar{border:3px solid #ffd27a;background:#ffd27a14;color:var(--ink,#eafff7);padding:12px 14px;margin:0 0 18px;font:20px/1.35 var(--vt);text-align:left}
+.offerbar b{display:inline-block;font:10px/1.6 var(--px);letter-spacing:.06em;color:#ffd27a;margin-right:8px}
+.eb-tag{display:inline-block;font:8px/1.4 var(--px);letter-spacing:.08em;color:#0a1214;background:#ffd27a;padding:5px 7px;margin:0 0 10px;align-self:flex-start}
+.evd-pass .eb-tag{margin:0 0 6px}
+.t-price small{white-space:nowrap}
+.pass li .was{font-size:.85em}

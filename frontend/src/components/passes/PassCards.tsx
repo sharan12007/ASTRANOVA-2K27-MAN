@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { getConfig } from '@/lib/config';
 import { getClient, onUserChange } from '@/lib/auth';
 import { useLive } from '@/lib/live';
+import { takeOffer, useOffer } from '@/lib/offer';
+import { OfferBar, PassPrice } from './Offer';
 import { PASSES, PASS_RULES, type Pass } from '@/content/passes';
 
 const vars = (i: number) => ({ '--i': i }) as CSSProperties;
@@ -33,6 +35,7 @@ export function PassCards() {
   const [open, setOpen] = useState<Set<string> | null>(null); // null: not known yet, show every pass
   const [soloOk, setSoloOk] = useState<Set<string> | null>(null); // passes with an event one person can play
   const [mine, setMine] = useState<Mine | null>(null);
+  const { offer } = useOffer();
 
   const [signedIn, setSignedIn] = useState(false);
   const scrolled = useRef(false);
@@ -42,6 +45,7 @@ export function PassCards() {
       const r = await fetch(getConfig().apiBase + '/api/passes');
       const d = r.ok ? await r.json() : null;
       if (!d || !Array.isArray(d.passes)) return;
+      takeOffer(d);
       setSoloOk(new Set((d.passes as { id: string; solo_ok?: boolean }[]).filter((p) => p.solo_ok).map((p) => p.id)));
       setOpen(
         new Set((d.passes as { id: string; on_sale?: boolean }[]).filter((p) => p.on_sale !== false).map((p) => p.id)),
@@ -100,59 +104,65 @@ export function PassCards() {
     );
   }
   return (
-    <div className="tickets">
-      {list.map((p, i) => {
-        const solo = soloOk ? soloOk.has(p.id) : null; // null: not known yet
-        const why = mine
-          ? heldReason(p.id, mine.held) ||
-            (solo === false && mine.members < 2 ? 'NEEDS A TEAM OF 2+: ADD A MEMBER FIRST' : '')
-          : '';
-        return (
-          <article
-            className={'ticket' + (why ? ' held' : '')}
-            id={`pass-${p.id}`}
-            data-pass={p.id}
-            style={vars(i)}
-            key={p.id}
-          >
-            <div className="t-main">
-              <div className="t-top">
-                <span>ADMIT ONE TEAM</span>
-                <span>
-                  {p.id === 'hackathon' ? '3 + 9 JAN 2027' : p.id === 'workshop' ? '9 JAN 2027' : '8–9 JAN 2027'}
-                </span>
+    <>
+      <OfferBar />
+      <div className="tickets">
+        {list.map((p, i) => {
+          const solo = soloOk ? soloOk.has(p.id) : null; // null: not known yet
+          const why = mine
+            ? heldReason(p.id, mine.held) ||
+              (solo === false && mine.members < 2 ? 'NEEDS A TEAM OF 2+: ADD A MEMBER FIRST' : '')
+            : '';
+          return (
+            <article
+              className={'ticket' + (why ? ' held' : '')}
+              id={`pass-${p.id}`}
+              data-pass={p.id}
+              style={vars(i)}
+              key={p.id}
+            >
+              <div className="t-main">
+                <div className="t-top">
+                  <span>ADMIT ONE TEAM</span>
+                  <span>
+                    {p.id === 'hackathon' ? '3 + 9 JAN 2027' : p.id === 'workshop' ? '9 JAN 2027' : '8–9 JAN 2027'}
+                  </span>
+                </div>
+                <h2>{p.title}</h2>
+                <p className="t-blurb">{p.blurb}</p>
+                {solo !== null && (
+                  <p className={'t-who' + (solo ? ' ok' : '')}>
+                    {solo ? '▶ ALONE OR WITH A TEAM' : '▶ TEAM OF 2 OR MORE ONLY'}
+                  </p>
+                )}
+                <ul className="t-events">
+                  {p.events.map((e) => (
+                    <li key={e}>{e}</li>
+                  ))}
+                </ul>
+                {offer && <span className="eb-tag">{offer.label}</span>}
+                <div className="t-price">
+                  <PassPrice id={p.id} />
+                  <small>/ {PASS_RULES.per}</small>
+                </div>
+                {why ? (
+                  <span className="pbtn wide" aria-disabled="true">
+                    {why}
+                  </span>
+                ) : (
+                  <a className="pbtn mint wide" href={mine ? teamUrl(mine.teamId, p.id) : '?pass=' + p.id + '#inbox'}>
+                    {mine ? '▶ BUY IT ON YOUR TEAM PAGE' : '▶ GET IT ON YOUR TEAM PAGE'}
+                  </a>
+                )}
               </div>
-              <h2>{p.title}</h2>
-              <p className="t-blurb">{p.blurb}</p>
-              {solo !== null && (
-                <p className={'t-who' + (solo ? ' ok' : '')}>{solo ? '▶ ALONE OR WITH A TEAM' : '▶ TEAM OF 2 OR MORE ONLY'}</p>
-              )}
-              <ul className="t-events">
-                {p.events.map((e) => (
-                  <li key={e}>{e}</li>
-                ))}
-              </ul>
-              <div className="t-price">
-                {p.price}
-                <small>/ {PASS_RULES.per}</small>
+              <div className="t-stub" aria-hidden="true">
+                <span>AN27 · {p.code}</span>
+                <i />
               </div>
-              {why ? (
-                <span className="pbtn wide" aria-disabled="true">
-                  {why}
-                </span>
-              ) : (
-                <a className="pbtn mint wide" href={mine ? teamUrl(mine.teamId, p.id) : '?pass=' + p.id + '#inbox'}>
-                  {mine ? '▶ BUY IT ON YOUR TEAM PAGE' : '▶ GET IT ON YOUR TEAM PAGE'}
-                </a>
-              )}
-            </div>
-            <div className="t-stub" aria-hidden="true">
-              <span>AN27 · {p.code}</span>
-              <i />
-            </div>
-          </article>
-        );
-      })}
-    </div>
+            </article>
+          );
+        })}
+      </div>
+    </>
   );
 }

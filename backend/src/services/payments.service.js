@@ -3,6 +3,7 @@
 
    1. The captain ticks one or more passes. Every member holds the same
       passes, so the amount is (sum of the pass prices) x (members).
+      The price is the one at that moment (early bird offer: pricing.js).
       A few random paise make each open payment's amount unique, so the
       treasurer can tell payments apart in the bank app.
    2. The site shows a UPI QR with that exact amount and the payment id as
@@ -24,6 +25,7 @@ const ids = require('../utils/ids');
 const teams = require('./teams.service');
 const { HttpError } = require('../utils/errors');
 const { cached } = require('./cache');
+const pricing = require('./pricing');
 
 const OPEN = `('awaiting', 'review')`;          // payments that still hold their unique amount
 
@@ -104,7 +106,7 @@ async function passOptions(teamId) {
     // an individual pass some members already hold: the captain buys it only for the others
     const someHold = teams.isIndividual(p.id) && !!(holders.get(p.id) || new Set()).size;
     return {
-      id: p.id, title: p.title, price: Number(p.amount), sale_until: p.sale_until, solo_ok: p.solo_ok,
+      id: p.id, title: p.title, price: pricing.priceNow(p.amount), list_price: Number(p.amount), sale_until: p.sale_until, solo_ok: p.solo_ok,
       held: held.includes(p.id) || someHold,
       blocked: blockReason(p.id, held, [], p, members) || (someHold ? 'some members already hold it' : null)
     };
@@ -151,7 +153,7 @@ async function createPayment(teamId, user, body) {
     const { people } = await lockTeamForPay(c, teamId, user);
     const held = await teams.teamPassIds(teamId, c);
     const catalog = await passCatalog(c);
-    const priceOf = id => Number((catalog.find(p => p.id === id) || {}).amount || 0);
+    const priceOf = id => pricing.priceNow((catalog.find(p => p.id === id) || {}).amount || 0);
 
     let kind, passIds, emails;
     if (body && body.individual) {
@@ -199,15 +201,17 @@ async function createPayment(teamId, user, body) {
       emails = people.map(p => p.email);
     }
 
-    // The same open, unpaid payment again (captain pressed Pay twice): give it back.
+    const perPerson = passIds.reduce((s, id) => s + priceOf(id), 0);
+    // The same open, unpaid payment again (captain pressed Pay twice): give it back, unless the price
+    // has changed since (the early bird offer began or ended).
     const same = await c.query(
       `select id from payments where team_id = $1 and status = 'awaiting' and kind = $2
-          and pass_ids = $3::text[] and emails = $4::text[] order by created_at desc limit 1`, [teamId, kind, passIds, emails]);
+          and pass_ids = $3::text[] and emails = $4::text[] and per_person = $5
+        order by created_at desc limit 1`, [teamId, kind, passIds, emails, perPerson]);
     if (same.rows.length) return same.rows[0].id;
     // Any other unsent payment of this team is replaced by this one.
     await c.query(`update payments set status = 'cancelled' where team_id = $1 and status = 'awaiting'`, [teamId]);
 
-    const perPerson = passIds.reduce((s, id) => s + priceOf(id), 0);
     const base = perPerson * emails.length;
     const amount = await uniqueAmount(c, base);
     const id = ids.newPaymentId();
@@ -270,8 +274,11 @@ async function submitPayment(teamId, user, paymentId, body) {
         where id = $1`, [paymentId, utr, buf, m[1], hash]);
     if (p.kind === 'passes' || p.kind === 'individual') {
       const catalog = await passCatalog(c);
+      const listOf = id => Number(catalog.find(x => x.id === id).amount);
+      // the orders carry the price this payment was opened with, not today's
+      const early = pricing.isOffer(p.per_person, p.pass_ids.map(listOf));
       for (const passId of p.pass_ids) {
-        const price = Number(catalog.find(x => x.id === passId).amount);
+        const price = early ? pricing.offerPrice(listOf(passId)) : listOf(passId);
         await c.query(
           `insert into orders (id, user_id, email, pass_id, amount, status, txnid, payment_mode, team_id, payment_id)
            values ($1, null, $2, $3, $4, 'review', $5, 'UPI · team page', $6, $7)`,
@@ -326,11 +333,23 @@ async function teamPayments(teamId) {
   const [upi, { rows }] = await Promise.all([upiSettings(), db.query(
     `select p.id, p.kind, p.pass_ids, p.emails, p.per_person::text, p.base_amount::text, p.amount::text, p.status, p.utr,
             p.created_at, p.submitted_at, p.decided_at, p.reason,
-            (select string_agg(pt.title, ' + ' order by pt.sort_order) from pass_types pt where pt.id = any(p.pass_ids)) as passes
+            (select string_agg(pt.title, ' + ' order by pt.sort_order) from pass_types pt where pt.id = any(p.pass_ids)) as passes,
+            (select json_agg(pt.amount) from pass_types pt where pt.id = any(p.pass_ids)) as lists
        from payments p where p.team_id = $1 and p.status <> 'cancelled' order by p.created_at desc`, [teamId])]);
   const QRCode = require('qrcode');
   for (const p of rows) {
-    if (p.status === 'awaiting' && upi.upi_id) {
+    const lists = p.lists || [];
+    delete p.lists;
+    p.early_bird = pricing.isOffer(p.per_person, lists);
+    p.list_per_person = lists.reduce((s, a) => s + Number(a), 0);
+    if (p.status !== 'awaiting') continue;
+    p.price_now = lists.reduce((s, a) => s + pricing.priceNow(a), 0);
+    // opened at the offer price: it can be paid until a little after the offer ends, then only its UTR is taken
+    if (p.early_bird) {
+      p.hold_until = new Date(pricing.END + pricing.HOLD_MS);
+      p.expired = Date.now() >= pricing.END + pricing.HOLD_MS;
+    }
+    if (upi.upi_id && !p.expired) {
       p.upi_link = upiLink(upi, p);
       p.upi_qr = await QRCode.toDataURL(p.upi_link, { errorCorrectionLevel: 'M', margin: 2, width: 320 });
     }
@@ -345,6 +364,7 @@ async function adminList(status) {
     `select p.id, p.team_id, t.name as team_name, p.kind, p.pass_ids, p.emails, p.per_person::text, p.amount::text,
             p.status, p.utr, p.created_by, p.created_at, p.submitted_at, p.decided_by, p.decided_at, p.reason,
             p.screenshot_url, p.source,
+            (select json_agg(pt.amount) from pass_types pt where pt.id = any(p.pass_ids)) as lists,
             (p.screenshot is not null) as has_screenshot,
             (select string_agg(pt.title, ' + ' order by pt.sort_order) from pass_types pt where pt.id = any(p.pass_ids)) as passes,
             exists (select 1 from payments x where x.id <> p.id and x.utr is not null and upper(x.utr) = upper(p.utr)
@@ -361,6 +381,12 @@ async function adminList(status) {
       where true ${where}
       order by (p.status = 'review') desc, p.submitted_at nulls last, p.created_at
       limit 1000`, where.includes('$1') ? [status] : []);
+  for (const p of rows) {
+    p.early_bird = pricing.isOffer(p.per_person, p.lists || []);
+    // sent well after the offer ended: the treasurer checks in the bank app that it was paid in time
+    p.early_bird_late = p.early_bird && !!p.submitted_at && new Date(p.submitted_at).getTime() >= pricing.END + pricing.HOLD_MS;
+    delete p.lists;
+  }
   const counts = (await db.query(`select status, count(*)::int as n from payments where status <> 'cancelled' group by status`)).rows
     .reduce((o, x) => ({ ...o, [x.status]: x.n }), { awaiting: 0, review: 0, approved: 0, rejected: 0 });
   return { counts, payments: rows, upi: await upiSettings() };

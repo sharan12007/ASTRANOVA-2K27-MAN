@@ -10,6 +10,8 @@ import { andList, dateTime, day, firstName, NO_MSG, plain, rupees, time, type Ms
 import { roomOf } from '@/content/rooms';
 import { StepBar, type StepKey, type StepState } from '@/components/register/StepBar';
 import { track } from '@/lib/analytics';
+import { OfferLine, Was } from '@/components/passes/Offer';
+import type { OfferInfo } from '@/lib/offer';
 
 type View = 'loading' | 'signedOut' | 'team' | 'broken';
 type Step = Exclude<StepKey, 'profile'>;
@@ -167,6 +169,14 @@ export function TeamApp() {
   useLive(null, load, undefined, view === 'team');
   // Live: seats taken by other teams, a pass's sale closing
   useLive(['entries', 'pass_types', 'pass_events', 'events', 'event_rounds'], loadPasses, undefined, view === 'team');
+
+  // The early bird price ends (or the time to pay at it runs out) while this page is open: load the prices again.
+  useEffect(() => {
+    const ms = [T?.offer?.ends_in_ms, ...((T?.payments as Data[]) || []).map((p) => p.hold_in_ms)].filter((x) => x > 0);
+    if (!ms.length) return;
+    const id = setTimeout(load, Math.min(Math.min(...ms) + 500, 2 ** 31 - 1));
+    return () => clearTimeout(id);
+  }, [T, load]);
 
   /* ---------- drafts: kept in this browser while the forms are half-filled ---------- */
   useEffect(() => {
@@ -604,6 +614,9 @@ export function TeamApp() {
   const u = unpaid();
   const shared = (v.passes as Data[]).filter((p) => !p.individual); // every member holds these
   const hasShared = shared.length > 0;
+  const offer = (v.offer as OfferInfo | null) || null;
+  // the original price of an option that costs less now, else ''
+  const wasOf = (o?: Data) => (o && o.list_price > o.price ? rupees(o.list_price) : '');
   const perPerson = shared.reduce((s, p) => s + ((v.pass_options as Data[]).find((o) => o.id === p.id)?.price || 0), 0);
   const indiv = (v.passes as Data[]).filter((p) => p.individual && p.status === 'paid');
   const indBuy = (v.passes as Data[]).filter((p) => p.individual && (p.can_buy_for as string[] | undefined)?.length);
@@ -918,6 +931,7 @@ export function TeamApp() {
             {t.solo ? 'You pay for yourself.' : 'Everyone in the team gets the same passes: price × ' + pl(n, 'member', 'members') + '.'}
             {n < 2 ? ' Alone, only passes with an event one person can play are open.' : ''}
           </p>
+          {offer && <OfferLine offer={offer} />}
           <div className="passpick big">
             {opts.map((o) => {
               const on = picked.has(o.id);
@@ -941,8 +955,15 @@ export function TeamApp() {
                     />
                     {o.title}
                   </span>
-                  <b className="pp">{rupees(o.price)} / person</b>
-                  {evs.length > 0 && <small>{evs.slice(0, 6).join(' · ') + (evs.length > 6 ? ' · +' + (evs.length - 6) + ' more' : '')}</small>}
+                  <b className="pp">
+                    <Was price={wasOf(o)} />
+                    {rupees(o.price)} / person
+                  </b>
+                  {evs.length > 0 && (
+                    <small>
+                      {evs.slice(0, 6).join(' · ') + (evs.length > 6 ? ' · +' + (evs.length - 6) + ' more' : '')}
+                    </small>
+                  )}
                   {why && <small className="x">{why}</small>}
                 </label>
               );
@@ -1028,7 +1049,11 @@ export function TeamApp() {
                 const o = opts.find((x) => x.id === id)!;
                 return (
                   <span key={id} className="sline">
-                    {o.title} <em>{rupees(o.price)} / person</em>
+                    {o.title}{' '}
+                    <em>
+                      <Was price={wasOf(o)} />
+                      {rupees(o.price)} / person
+                    </em>
                   </span>
                 );
               })}
@@ -1055,7 +1080,7 @@ export function TeamApp() {
                 <dd className="evlist">{evTitles.join(' · ')}</dd>
               </>
             )}
-            <dt>TOTAL</dt>
+            <dt>TOTAL{offer ? ' · ' + offer.label : ''}</dt>
             <dd className="tot">
               {rupees(per)} × {n} = <b>{rupees(total)}</b>
             </dd>
@@ -1129,14 +1154,16 @@ export function TeamApp() {
           )}
           {showInd &&
             indBuy.map((p) => {
-              const price = (v.pass_options as Data[]).find((o) => o.id === p.id)?.price || 0;
+              const opt = (v.pass_options as Data[]).find((o) => o.id === p.id);
+              const price = opt?.price || 0;
               const forWho = p.can_buy_for as string[];
               const ticked = forWho.filter((e) => indPick.has(e));
               return (
                 <div className="no-print indbuy" key={p.id}>
                   <p className="warnbar" style={{ margin: '14px 0 10px' }}>
-                    {p.title} is per person, and {andList(forWho.map(first))} {forWho.length === 1 ? 'does' : 'do'} not hold it yet. Tick who should
-                    get it: {rupees(price)} each.
+                    {p.title} is per person, and {andList(forWho.map(first))} {forWho.length === 1 ? 'does' : 'do'} not
+                    hold it yet. Tick who should get it: <Was price={wasOf(opt)} />
+                    {rupees(price)} each.
                   </p>
                   <div className="avs pickrow">
                     {forWho.map((e) => (
@@ -1219,28 +1246,73 @@ export function TeamApp() {
         : p.kind === 'individual'
           ? (p.pass_ids as string[]).map(passTitle).join(' + ') + ' for ' + andList((p.emails as string[]).map(first))
           : (p.pass_ids as string[]).map(passTitle).join(' + ') + ' for ' + pl(p.emails.length, 'member', 'members');
+    // the price changed after this payment was opened: the same payment again, at today's price
+    const lower = p.price_now > 0 && p.price_now < Number(p.per_person);
+    const again: Data =
+      p.kind === 'members'
+        ? { members: true }
+        : p.kind === 'individual'
+          ? { individual: p.pass_ids[0], emails: p.emails }
+          : { passes: p.pass_ids };
     return (
       <div className="paybox">
         <p className="kicker" style={{ margin: 0 }}>
           {'// PAY BY UPI · ' + p.id}
         </p>
         <div className="amt">{rupees(p.amount)}</div>
-        <p className="hint" style={{ margin: 0, textAlign: 'center' }}>
-          {what}. Pay this exact amount, paise included: it tells the organisers which payment is yours.
-        </p>
+        {p.expired ? (
+          <p className="warnbar" style={{ margin: 0 }}>
+            {what}. The early bird offer has ended, so this amount can no longer be paid. Already paid it? Send the UTR
+            and the screenshot below. Not paid yet? Make a new payment at the original price.
+          </p>
+        ) : (
+          <p className="hint" style={{ margin: 0, textAlign: 'center' }}>
+            {what}. Pay this exact amount, paise included: it tells the organisers which payment is yours.
+            {p.early_bird && p.hold_until ? ' Early bird price: pay before ' + dateTime(p.hold_until) + '.' : ''}
+          </p>
+        )}
+        {lower && (
+          <p className="warnbar" style={{ margin: 0 }}>
+            Early bird offer: this now costs {rupees(p.price_now * p.emails.length)} instead of{' '}
+            {rupees(p.per_person * p.emails.length)}. If you have not paid yet, switch to the offer price. If you
+            already paid, send the UTR and the screenshot below.
+          </p>
+        )}
+        {(lower || p.expired) && (
+          <button
+            className="pbtn mint wide"
+            type="button"
+            disabled={busy === 'reprice'}
+            onClick={() => startPayment(again, 'reprice')}
+          >
+            {busy === 'reprice'
+              ? 'PREPARING…'
+              : 'NOT PAID YET: PAY ' + rupees(p.price_now * p.emails.length) + ' INSTEAD'}
+          </button>
+        )}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {p.upi_qr && <img src={p.upi_qr} alt={'UPI QR code for ' + rupees(p.amount)} />}
-        <p className="upi">
-          UPI ID <b>{v.upi.id}</b> · NOTE <b>{p.id}</b>
-        </p>
-        <a className="pbtn wide" href={p.upi_link}>
-          OPEN MY UPI APP (ON A PHONE)
-        </a>
-        <ol>
-          <li>Scan the QR in GPay, PhonePe or Paytm (or press the button on your phone). The amount and note are filled in.</li>
-          <li>Pay, copy the 12-digit UPI reference (UTR) and take a screenshot of the successful payment.</li>
-          <li>Type the UTR below, add the screenshot and press SEND. Once the organisers approve it, your events open and your QR appears.</li>
-        </ol>
+        {!p.expired && (
+          <>
+            <p className="upi">
+              UPI ID <b>{v.upi.id}</b> · NOTE <b>{p.id}</b>
+            </p>
+            <a className="pbtn wide" href={p.upi_link}>
+              OPEN MY UPI APP (ON A PHONE)
+            </a>
+            <ol>
+              <li>
+                Scan the QR in GPay, PhonePe or Paytm (or press the button on your phone). The amount and note are
+                filled in.
+              </li>
+              <li>Pay, copy the 12-digit UPI reference (UTR) and take a screenshot of the successful payment.</li>
+              <li>
+                Type the UTR below, add the screenshot and press SEND. Once the organisers approve it, your events open
+                and your QR appears.
+              </li>
+            </ol>
+          </>
+        )}
         <p className="fakewarn" role="alert">
           <b>⚠ WARNING · FAKE SCREENSHOTS = DISQUALIFIED</b>Every payment is matched with the bank statement: UTR and exact amount. A fake,
           edited, cropped-out or reused screenshot, or a UTR that is not yours, gets the WHOLE TEAM DISQUALIFIED from Astranova 2K27.

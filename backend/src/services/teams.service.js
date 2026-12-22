@@ -11,6 +11,7 @@ const db = require('../db');
 const ids = require('../utils/ids');
 const { HttpError } = require('../utils/errors');
 const { teamTicketQr } = require('./qr.service');
+const { priceNow } = require('./pricing');
 const { cached } = require('./cache');
 
 const TEAM_MAX = 4;
@@ -185,7 +186,7 @@ async function listInvites(email) {
             -- (an individual pass such as the Workshop Pass is not shared: the person need not hold it)
             (select count(*)::int from pass_types pt
               where pt.id in (select pass_id from orders o where o.team_id = t.id and o.status in ${LIVE} and o.${NOT_INDIVIDUAL})) as passes_due,
-            (select coalesce(sum(pt.amount), 0)::text from pass_types pt
+            (select coalesce(json_agg(pt.amount), '[]') from pass_types pt
               where pt.id in (select pass_id from orders o where o.team_id = t.id and o.status in ${LIVE} and o.${NOT_INDIVIDUAL})) as due_amount,
             tp.invited_at
        from team_people tp
@@ -201,6 +202,7 @@ async function listInvites(email) {
     passesDueMany(rows.map(r => r.team_id)), personPassesRaw(email), personReviewPassesRaw(email), passTitles()]);
   for (const r of rows) {
     const { missing, extra, reviewing } = compareWith(dueBy.get(r.team_id) || emptyDue(), raw, review, titles);
+    r.due_amount = r.due_amount.reduce((s, a) => s + priceNow(a), 0).toFixed(2);
     r.missing_passes = listOf(missing);
     r.extra_passes = listOf(extra);
     // every missing pass is already bought by this person, its payment still under review
@@ -239,9 +241,9 @@ function dueOf(rows) {
   return {
     pass_ids: rows.map(r => r.id),
     titles: rows.map(r => r.title),
-    amounts: rows.map(r => Number(r.amount)),
+    amounts: rows.map(r => priceNow(r.amount)), // the price today (early bird offer included)
     count: rows.length,
-    per_person: rows.reduce((s, r) => s + Number(r.amount), 0)
+    per_person: rows.reduce((s, r) => s + priceNow(r.amount), 0)
   };
 }
 const emptyDue = () => dueOf([]);

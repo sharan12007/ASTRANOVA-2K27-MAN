@@ -1,5 +1,6 @@
 import { SCHEDULE, TRACKS } from '@/content/schedule';
 import { PASSES } from '@/content/passes';
+import { OfferBar, PassPrice } from '@/components/passes/Offer';
 
 /** World map: day tabs, tech / non-tech tabs, a separate route of checkpoints for each, and the pass desk. */
 export function Schedule() {
@@ -38,10 +39,13 @@ export function Schedule() {
               {PASSES.map((p) => (
                 <li key={p.id}>
                   {p.title}
-                  <span className="pp">{p.price}</span>
+                  <span className="pp">
+                    <PassPrice id={p.id} />
+                  </span>
                 </li>
               ))}
             </ul>
+            <OfferBar />
             <div className="price">
               <small>PRICES ARE PER PERSON</small>
             </div>

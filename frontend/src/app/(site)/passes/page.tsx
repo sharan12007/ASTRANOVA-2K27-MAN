@@ -66,7 +66,7 @@ export default function PassesPage() {
           <b>GOOD TO KNOW</b>
           <ul>
             <li>Every member of a team holds the same passes. The captain pays for everyone: pass prices × members.</li>
-            <li>Tech and Non-Tech cannot be combined: choose the Tech + Non-Tech Pass. Upgrading later costs the full ₹349 per person.</li>
+            <li>Tech and Non-Tech cannot be combined: choose the Tech + Non-Tech Pass. Upgrading later costs that pass’s full price per person.</li>
             <li>You can buy more passes later from the team page. Their events open once that payment is approved.</li>
             <li>
               Add everyone before you pay. Once a team has bought passes, only someone who already holds the same passes
