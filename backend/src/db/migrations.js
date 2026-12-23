@@ -586,6 +586,14 @@ const MIGRATIONS = [
       const { rowCount } = await c.query('delete from arcade_scores');
       console.log(`[db] arcade leaderboard: ${rowCount} scores copied to arcade_scores_backup_20261223 and cleared`);
     }
+  },
+  {
+    version: 21,
+    name: 'the Flagship event is now called Survival Syndicate; its Round 2 is Predator’s Pursuit',
+    async run(c) {
+      await c.query(`update events set title = 'SURVIVAL SYNDICATE' where id = 'flagship'`);
+      await c.query(`update event_rounds set name = 'PREDATOR’S PURSUIT' where event_id = 'flagship' and round_no = 2`);
+    }
   }
 
 ];

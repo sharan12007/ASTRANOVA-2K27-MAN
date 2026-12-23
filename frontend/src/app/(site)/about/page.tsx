@@ -128,10 +128,10 @@ export default function AboutPage() {
             </div>
             <div className="track t-flag">
               <h3>FLAGSHIP</h3>
-              <p>Predator’s Pursuit: survive, then unmask the Imposter.</p>
+              <p>Survival Syndicate: survive, then unmask the Imposter.</p>
               <ul>
                 <li>Its own Flagship Pass</li>
-                <li>Round 1 The Oxygen Rush, Day 1; final for the top 6, Day 2</li>
+                <li>Round 1 The Oxygen Rush, Day 1; Round 2 Predator’s Pursuit for the top 6, Day 2</li>
               </ul>
             </div>
           </div>

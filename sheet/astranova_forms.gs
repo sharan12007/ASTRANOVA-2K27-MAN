@@ -59,7 +59,7 @@ const CONFIG = {
     },
     flagship: {
       title: 'FLAGSHIP PASS', perPerson: 200, tab: 'FR_FLAGSHIP', prefix: 'FL',
-      events: ['Predator’s Pursuit (Round 1 The Oxygen Rush + final for the top 6)']
+      events: ['Survival Syndicate (Round 1 The Oxygen Rush + Round 2 Predator’s Pursuit for the top 6)']
     },
     workshop: {
       title: 'WORKSHOP PASS', perPerson: 149, tab: 'FR_WORKSHOP', prefix: 'WS',

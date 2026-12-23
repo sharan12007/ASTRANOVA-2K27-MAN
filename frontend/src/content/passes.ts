@@ -79,8 +79,8 @@ export const PASSES: Pass[] = [
     code: 'FL',
     price: '₹200',
     formId: '1QMuVXg3AM2Pu190kJDzHclbI1G-h4kZtN8BJCetXm7Y',
-    blurb: 'Predator’s Pursuit: survive The Oxygen Rush on 8 January, then the top 6 teams hunt the Imposter on 9 January.',
-    events: ['PREDATOR’S PURSUIT · R1 THE OXYGEN RUSH', 'PREDATOR’S PURSUIT · FINAL (TOP 6)'],
+    blurb: 'Survival Syndicate: survive The Oxygen Rush on 8 January, then the top 6 teams hunt the Imposter in Predator’s Pursuit on 9 January.',
+    events: ['SURVIVAL SYNDICATE · R1 THE OXYGEN RUSH', 'SURVIVAL SYNDICATE · R2 PREDATOR’S PURSUIT (TOP 6)'],
   },
 ];
 
