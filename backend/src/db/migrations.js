@@ -594,6 +594,20 @@ const MIGRATIONS = [
       await c.query(`update events set title = 'SURVIVAL SYNDICATE' where id = 'flagship'`);
       await c.query(`update event_rounds set name = 'PREDATOR’S PURSUIT' where event_id = 'flagship' and round_no = 2`);
     }
+  },
+  {
+    version: 22,
+    name: 'the Hackathon and the Flagship are for teams of 3 or 4 (teams, payments and entries made before stay as they are)',
+    async run(c) {
+      await c.query(`update events set min_size = 3, max_size = 4 where id in ('hackathon', 'flagship')`);
+      // Nothing is changed for them: they keep their pass and can still add members. Only counted here.
+      const { rows } = await c.query(
+        `select o.pass_id, o.status, count(distinct o.team_id)::int as n from orders o
+          where o.pass_id in ('hackathon', 'flagship') and o.status in ('paid', 'review')
+            and (select count(*) from team_people tp where tp.team_id = o.team_id and tp.status = 'accepted') < 3
+          group by 1, 2 order by 1, 2`);
+      console.log('[db] teams under 3 people that already have the pass: ' + (rows.map(r => `${r.pass_id} ${r.status} ${r.n}`).join(', ') || 'none'));
+    }
   }
 
 ];

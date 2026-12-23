@@ -33,7 +33,7 @@ function heldReason(id: string, held: string[]): string {
  */
 export function PassCards() {
   const [open, setOpen] = useState<Set<string> | null>(null); // null: not known yet, show every pass
-  const [soloOk, setSoloOk] = useState<Set<string> | null>(null); // passes with an event one person can play
+  const [sizes, setSizes] = useState<Map<string, [number, number]> | null>(null); // the team sizes each pass is open to
   const [mine, setMine] = useState<Mine | null>(null);
   const { offer } = useOffer();
 
@@ -46,7 +46,14 @@ export function PassCards() {
       const d = r.ok ? await r.json() : null;
       if (!d || !Array.isArray(d.passes)) return;
       takeOffer(d);
-      setSoloOk(new Set((d.passes as { id: string; solo_ok?: boolean }[]).filter((p) => p.solo_ok).map((p) => p.id)));
+      setSizes(
+        new Map(
+          (d.passes as { id: string; solo_ok?: boolean; min_team?: number; max_team?: number }[]).map((p) => [
+            p.id,
+            [p.min_team || (p.solo_ok ? 1 : 2), Math.min(p.max_team || 4, 4)],
+          ]),
+        ),
+      );
       setOpen(
         new Set((d.passes as { id: string; on_sale?: boolean }[]).filter((p) => p.on_sale !== false).map((p) => p.id)),
       );
@@ -108,10 +115,11 @@ export function PassCards() {
       <OfferBar />
       <div className="tickets">
         {list.map((p, i) => {
-          const solo = soloOk ? soloOk.has(p.id) : null; // null: not known yet
+          const [min, max] = sizes?.get(p.id) || [0, 0]; // 0: not known yet
+          const short = mine && min > 1 ? min - mine.members : 0;
           const why = mine
             ? heldReason(p.id, mine.held) ||
-              (solo === false && mine.members < 2 ? 'NEEDS A TEAM OF 2+: ADD A MEMBER FIRST' : '')
+              (short > 0 ? `ADD ${short} MORE: TEAM OF ${min}–${max}` : '')
             : '';
           return (
             <article
@@ -130,9 +138,9 @@ export function PassCards() {
                 </div>
                 <h2>{p.title}</h2>
                 <p className="t-blurb">{p.blurb}</p>
-                {solo !== null && (
-                  <p className={'t-who' + (solo ? ' ok' : '')}>
-                    {solo ? '▶ ALONE OR WITH A TEAM' : '▶ TEAM OF 2 OR MORE ONLY'}
+                {min > 0 && (
+                  <p className={'t-who' + (min === 1 ? ' ok' : '')}>
+                    {min === 1 ? '▶ ALONE OR WITH A TEAM' : `▶ TEAM OF ${min}–${max} ONLY`}
                   </p>
                 )}
                 <ul className="t-events">

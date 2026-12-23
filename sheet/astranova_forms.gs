@@ -55,7 +55,7 @@ const CONFIG = {
     },
     hackathon: {
       title: 'HACKATHON PASS', perPerson: 249, tab: 'FR_HACKATHON', prefix: 'HK',
-      events: [] // the whole team (1-4) plays the hackathon: no line-up question
+      events: [] // the whole team (3-4) plays the hackathon: no line-up question
     },
     flagship: {
       title: 'FLAGSHIP PASS', perPerson: 200, tab: 'FR_FLAGSHIP', prefix: 'FL',

@@ -115,7 +115,7 @@ export default function AboutPage() {
               <ul>
                 <li>Round 1 online, 3 January</li>
                 <li>Top 10 teams: final on campus, 9 January</li>
-                <li>Teams of 1 to 4</li>
+                <li>Teams of 3 or 4</li>
               </ul>
             </div>
             <div className="track t-ws">
@@ -131,6 +131,7 @@ export default function AboutPage() {
               <p>Survival Syndicate: survive, then unmask the Imposter.</p>
               <ul>
                 <li>Its own Flagship Pass</li>
+                <li>Teams of 3 or 4</li>
                 <li>Round 1 The Oxygen Rush, Day 1; Round 2 Predator’s Pursuit for the top 6, Day 2</li>
               </ul>
             </div>

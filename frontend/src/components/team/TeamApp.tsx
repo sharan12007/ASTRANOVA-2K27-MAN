@@ -268,7 +268,7 @@ export function TeamApp() {
     // 3. not bought: say what is missing, tick the pass, open the step that comes first
     const opts = (v.pass_options as Data[]).filter((o) => evPasses.some((p) => p.id === o.id));
     const pick = opts.find((o) => !o.held && !o.blocked) || null;
-    const minSize = Number(info?.min_size || 1);
+    const minSize = Number(info?.min_size || (pick || opts[0])?.min_team || 1);
     const missing: string[] = [];
     if (pick || opts.length) missing.push('the ' + (pick || opts[0]).title);
     const short = minSize - nAcc;
@@ -279,6 +279,10 @@ export function TeamApp() {
     else if (!captain) text += ` Ask your captain to add the ${(pick || opts[0]).title}. Every member gets the same passes.`;
     else if (v.team.locked) text += ' Registration is closed.';
     else if (awaiting(v)) text += ' Finish or cancel the payment that is waiting first.';
+    else if (!pick && short > 0 && !opts[0].held)
+      text += v.team.solo
+        ? ' You are playing alone: choose PLAY WITH A TEAM INSTEAD below.'
+        : ` Invite ${short === 1 ? 'a friend' : 'your friends'} first: once they accept, you can choose the ${opts[0].title} and pay.`;
     else if (!pick) text += ` ${opts[0].title}: ${plain(opts[0].blocked || 'it cannot be added')}`;
     else if (short > 0 && v.team.solo) text += ' You are playing alone: choose PLAY WITH A TEAM INSTEAD below.';
     else if (short > 0) text += ` The ${pick.title} is ticked for you. Invite ${short === 1 ? 'a friend' : 'your friends'} first, then pay.`;
@@ -431,7 +435,7 @@ export function TeamApp() {
 
   async function switchMode() {
     const solo = !T!.team.solo;
-    if (!solo && !confirm('Play with a team? You can then invite friends (2 to 4 people open every pass).')) return;
+    if (!solo && !confirm('Play with a team? You can then invite friends (3 or 4 people open every pass).')) return;
     setBusy('mode');
     const r = await api('/mode', { method: 'POST', body: { solo } });
     setBusy('');
@@ -618,7 +622,12 @@ export function TeamApp() {
   const offer = (v.offer as OfferInfo | null) || null;
   // the original price of an option that costs less now, else ''
   const wasOf = (o?: Data) => (o && o.list_price > o.price ? rupees(o.list_price) : '');
-  const perPerson = shared.reduce((s, p) => s + ((v.pass_options as Data[]).find((o) => o.id === p.id)?.price || 0), 0);
+  // passes nobody can buy alone (Hackathon, Flagship): new members join first, then the captain pays for them
+  const payAfter = ((v.due_per_person?.team_only as Data[] | undefined) || []).filter((p) => p.on_sale);
+  // the next payment for members who have not paid: those who miss the same passes go together (as on the server)
+  const missesOf = (x: Data) => ((x.passes_due?.titles as string[] | undefined) || shared.map((p) => p.title as string)).join(' + ');
+  const uNow = u.filter((x) => missesOf(x) === missesOf(u[0]));
+  const uEach = Number(uNow[0]?.passes_due?.amount) || 0;
   const indiv = (v.passes as Data[]).filter((p) => p.individual && p.status === 'paid');
   const indBuy = (v.passes as Data[]).filter((p) => p.individual && (p.can_buy_for as string[] | undefined)?.length);
   const qrPasses = (v.passes as Data[])
@@ -648,6 +657,7 @@ export function TeamApp() {
   /* the one-line status under the step bar */
   let sb: [string, string];
   if (t.locked) sb = ['okbar', 'Registration is closed. This is your final team and line-up.'];
+  else if (aw?.too_small && isCaptain()) sb = ['warnbar', 'The payment you opened is for a team that is too small now: see step 4.'];
   else if (aw && isCaptain()) sb = ['warnbar', 'Next: pay ' + rupees(aw.amount) + ' by UPI, then send the UTR and the screenshot (step 4).'];
   else if (!hasPasses)
     sb = [
@@ -814,16 +824,18 @@ export function TeamApp() {
           )}
           <p className="hint no-print">
             {t.solo
-              ? 'You are playing alone: only passes with an event one person can play. Hackathon and Flagship need a team of 2 or more.'
+              ? 'You are playing alone: only passes with an event one person can play. Hackathon and Flagship need a team of 3 or 4.'
               : !isCaptain()
                 ? 'Only the captain can invite or remove people.'
                 : t.locked
                   ? 'The team is locked.'
                   : !room
                     ? 'Your team is full.'
-                    : hasShared
+                    : hasShared && payAfter.length
+                      ? 'You can still add members: they join first, then you pay for their ' + v.due_per_person.titles.join(' + ') + ' in step 4.'
+                      : hasShared
                       ? 'Your team has bought ' + v.due_per_person.titles.join(' + ') + ': only someone who already holds the same pass' + (v.due_per_person.count === 1 ? '' : 'es') + ' can join now.'
-                      : 'Invite everyone before you pay: once your team has bought passes, only someone who already holds the same passes can join. Friends must sign in on this website once before an email invite reaches them.'}
+                      : 'Invite everyone before you pay. Hackathon and Flagship need 3 or 4 people. Once your team has bought other passes, only someone who already holds the same passes can join. Friends must sign in on this website once before an email invite reaches them.'}
           </p>
 
           {canEdit() && (toTeam || toSolo) && (
@@ -835,7 +847,7 @@ export function TeamApp() {
                 {toTeam
                   ? hasPasses
                     ? 'You can switch, but your passes are already bought: only someone who holds the same passes could join.'
-                    : 'Invite friends to open every pass (2 or more people).'
+                    : 'Invite friends to open every pass (3 or 4 people).'
                   : 'No team step; only passes with an event one person can play.'}
               </span>
             </div>
@@ -893,6 +905,12 @@ export function TeamApp() {
     if (pp.status === 'invited') {
       if (pp.holds_passes) return <span className="due">{n} already holds your passes and can join as soon as they accept.</span>;
       if (d && d.count && d.in_review) return <span className="due">{n} has bought {d.titles.join(' + ')}: payment under review, can join once approved.</span>;
+      if (d && d.count && d.pay_after)
+        return (
+          <span className="due">
+            {n} hasn&apos;t accepted yet. After they join, you pay for their {d.titles.join(' + ')} ({rupees(d.amount)}).
+          </span>
+        );
       if (d && d.count) return <span className="due">{n} cannot join yet: they do not have the {d.titles.join(' + ')}.</span>;
       return <span className="due">{n} hasn&apos;t accepted your invite yet.</span>;
     }
@@ -1075,7 +1093,7 @@ export function TeamApp() {
               </span>
               {wait && (
                 <span className="due">
-                  {wait} {pendingNames().length === 1 ? 'They are' : 'They are all'} not in this payment, and once you pay they can join only by buying the same passes. Wait for them, or pay without them.
+                  {wait} {pendingNames().length === 1 ? 'They are' : 'They are all'} not in this payment, and once you pay {pickedNow.some((id) => (opts.find((o) => o.id === id)?.min_team || 1) > 1) ? 'if they join later you pay for them then' : 'they can join only by buying the same passes'}. Wait for them, or pay without them.
                 </span>
               )}
             </dd>
@@ -1149,11 +1167,11 @@ export function TeamApp() {
           {showMembers && (
             <div className="no-print">
               <p className="warnbar" style={{ margin: '14px 0 10px' }}>
-                {andList(u.map((x) => firstName(x.name, x.email)))} {u.length === 1 ? 'has' : 'have'} not paid yet. Every member holds the same
-                passes: {rupees(perPerson)} each for {shared.map((p) => p.title).join(' + ')}.
+                {andList(uNow.map((x) => firstName(x.name, x.email)))} {uNow.length === 1 ? 'has' : 'have'} not paid yet. Every member holds the same
+                passes: {rupees(uEach)} each for {missesOf(uNow[0])}.
               </p>
               <button className="pbtn mint" type="button" disabled={busy === 'payMembers'} onClick={() => startPayment({ members: true }, 'payMembers')} data-track="pay_click" data-track-label="PAY FOR MEMBERS">
-                PAY FOR {u.length === 1 ? first(u[0].email).toUpperCase() : 'THESE MEMBERS'} · {rupees(perPerson * u.length)}
+                PAY FOR {uNow.length === 1 ? first(uNow[0].email).toUpperCase() : 'THESE MEMBERS'} · {rupees(uEach * uNow.length)}
               </button>
             </div>
           )}
@@ -1265,7 +1283,12 @@ export function TeamApp() {
           {'// PAY BY UPI · ' + p.id}
         </p>
         <div className="amt">{rupees(p.amount)}</div>
-        {p.expired ? (
+        {p.too_small ? (
+          <p className="warnbar" style={{ margin: 0 }}>
+            {what}. {plain(p.too_small)} Not paid yet? Do not pay this: cancel it below, add your members, then pay for
+            everyone. Already paid it? Send the UTR and the screenshot below, then add your members.
+          </p>
+        ) : p.expired ? (
           <p className="warnbar" style={{ margin: 0 }}>
             {what}. The early bird offer has ended, so this amount can no longer be paid. Already paid it? Send the UTR
             and the screenshot below. Not paid yet? Make a new payment at the original price.
@@ -1276,14 +1299,14 @@ export function TeamApp() {
             {p.early_bird && p.hold_until ? ' Early bird price: pay before ' + dateTime(p.hold_until) + '.' : ''}
           </p>
         )}
-        {lower && (
+        {lower && !p.too_small && (
           <p className="warnbar" style={{ margin: 0 }}>
             Early bird offer: this now costs {rupees(p.price_now * p.emails.length)} instead of{' '}
             {rupees(p.per_person * p.emails.length)}. If you have not paid yet, switch to the offer price. If you
             already paid, send the UTR and the screenshot below.
           </p>
         )}
-        {(lower || p.expired) && (
+        {(lower || p.expired) && !p.too_small && (
           <button
             className="pbtn mint wide"
             type="button"
@@ -1297,7 +1320,7 @@ export function TeamApp() {
         )}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {p.upi_qr && <img src={p.upi_qr} alt={'UPI QR code for ' + rupees(p.amount)} />}
-        {!p.expired && (
+        {!p.expired && !p.too_small && (
           <>
             <p className="upi">
               UPI ID <b>{v.upi.id}</b> · NOTE <b>{p.id}</b>

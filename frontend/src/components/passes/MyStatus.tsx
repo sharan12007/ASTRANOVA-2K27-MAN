@@ -54,6 +54,8 @@ interface Invite {
   /** passes this person holds that the team does not have: the captain buys them first */
   extra_passes?: string;
   can_accept?: boolean;
+  pay_after?: boolean;
+  closed_pass?: string | null;
 }
 interface State {
   regs: Reg[];
@@ -242,7 +244,16 @@ export function MyStatus() {
                 APPROVE IT.
               </p>
             )}
-            {i.can_accept === false && i.missing_passes && !i.missing_in_review && (
+            {i.pay_after && (
+              <p className="msg">
+                THIS TEAM HAS {String(i.missing_passes || '').toUpperCase()}. ACCEPT TO JOIN: YOUR CAPTAIN THEN PAYS FOR YOU
+                ON THE TEAM PAGE. YOU CAN PLAY ONCE THAT PAYMENT IS APPROVED.
+              </p>
+            )}
+            {i.can_accept === false && i.missing_passes && i.closed_pass && !i.missing_in_review && (
+              <p className="msg err">{i.closed_pass} REGISTRATION IS CLOSED, SO YOU CANNOT JOIN THIS TEAM NOW.</p>
+            )}
+            {i.can_accept === false && i.missing_passes && !i.closed_pass && !i.missing_in_review && (
               <p className="msg err">
                 PAY FOR {String(i.missing_passes || '').toUpperCase()} TO ACCEPT. THIS TEAM HAS{' '}
                 {i.missing_passes?.includes(' + ') ? 'THESE PASSES' : 'THIS PASS'}, SO{' '}
@@ -328,8 +339,8 @@ export function MyStatus() {
               <strong>▶ PLAY ALONE</strong>
               <small>
                 No team needed: choose your pass and pay for yourself. Alone you can buy only passes with an event one
-                person can play (Tech, Non-Tech, Tech + Non-Tech, Workshop). Hackathon and Flagship need a team of 2 or
-                more.
+                person can play (Tech, Non-Tech, Tech + Non-Tech, Workshop). Hackathon and Flagship need a team of 3
+                or 4.
               </small>
             </div>
             <div className="acts">
@@ -342,7 +353,7 @@ export function MyStatus() {
             <div>
               <strong>▶ PLAY WITH A TEAM</strong>
               <small>
-                Make a team and be its captain, or wait for a friend&apos;s request above. 2 to 4 people open every pass.
+                Make a team and be its captain, or wait for a friend&apos;s request above. 3 or 4 people open every pass.
                 Add everyone before you pay. The team name can wait: you need it before registering for events.
               </small>
             </div>

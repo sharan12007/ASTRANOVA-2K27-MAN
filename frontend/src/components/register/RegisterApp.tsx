@@ -41,6 +41,7 @@ interface PassInfo {
   title: string;
   amount: string;
   solo_ok: boolean;
+  min_team?: number;
   on_sale: boolean;
   events: Data[];
 }
@@ -80,12 +81,12 @@ export function RegisterApp({ joinPage = false }: { joinPage?: boolean }) {
   const evSite = want.go ? EVENTS.find((e) => e.id === want.go) || null : null;
   const evTitle = ev?.title || evSite?.t || '';
   const evPasses = want.go ? passes.filter((p) => p.on_sale !== false && p.events.some((e) => e.id === want.go)) : [];
-  const minSize = Number(ev?.min_size || 1);
-  const soloOk = !ev || minSize <= 1;
   const passWanted = want.pass ? passes.find((p) => p.id === want.pass) || null : null;
+  const minSize = Number(ev?.min_size || passWanted?.min_team || 1);
+  const soloOk = minSize <= 1;
 
   function needsLine(): string {
-    if (!evTitle) return passWanted ? `You chose the ${passWanted.title}. Play alone or make your team, and it is ticked for you.` : '';
+    if (!evTitle) return passWanted ? (soloOk ? `You chose the ${passWanted.title}. Play alone or make your team, and it is ticked for you.` : `The ${passWanted.title} is for teams of ${minSize} to 4: you and ${minSize - 1} or more members. Make your team first, then pay.`) : '';
     const parts: string[] = [];
     if (view === 'signin') parts.push('to sign in');
     if (view === 'profile') parts.push('your profile');
@@ -412,7 +413,7 @@ export function RegisterApp({ joinPage = false }: { joinPage?: boolean }) {
                   <span>
                     {soloOk
                       ? 'No team step. You pick your pass and pay for yourself. Events for one player only.'
-                      : `${evTitle} needs ${minSize} or more players, so it cannot be played alone.`}
+                      : `${evTitle || 'The ' + passWanted?.title} needs ${minSize} or more players, so it cannot be played alone.`}
                   </span>
                 </button>
                 <button

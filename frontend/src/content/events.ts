@@ -50,13 +50,13 @@ const FEWER = 'A team may play with fewer members on the day, but not with new o
 export const EVENTS: AstraEvent[] = [
   {id:'hackathon', prize:[15000, 10000, 5000], c:'hack', feat:'hack', i:'bolt', t:'HACKATHON',
    d:'Pick a sponsor problem statement and build a working prototype online. The top 10 teams battle it out on campus.',
-   team:'TEAM OF 1–4', foot:'TEAM 1–4 · TOP 10 → FINAL', when:'R1: 03 JAN 2027 (ONLINE) · FINAL: 09 JAN 2027',
+   team:'TEAM 3–4', foot:'TEAM 3–4 · TOP 10 → FINAL', when:'R1: 03 JAN 2027 (ONLINE) · FINAL: 09 JAN 2027',
    about:['The ASTRANOVA 2K27 Hackathon runs in two rounds: an online opening round that teams join from anywhere, and an offline final on campus for the ten strongest teams.'],
    rounds:[
      {n:'ROUND 1 · ONLINE', when:'PRE‑EVENT · 03 JAN 2027', p:'Teams select a problem statement from a curated set provided by our sponsors and the organising team, and develop a working prototype or solution within the given duration. Submissions are evaluated on innovation, technical feasibility and real‑world impact.'},
      {n:'ROUND 2 · OFFLINE FINAL', when:'DAY 2 · 09 JAN 2027 · 9:00 AM-5:30 PM', p:'Held on campus for the top 10 teams from Round 1. Teams receive a new problem statement on the day and build a complete solution within the event duration. Mentors are available to guide teams, and the final solutions are presented to a jury panel.'}
    ],
-   rules:['Problem statements are contributed by our sponsors and the organising team.', 'Teams of 1 to 4 members (a captain and up to 3 members).', 'The top 10 teams from Round 1 qualify for the offline final.', 'A new problem statement is released on the day of the final.', 'Mentors guide the teams during the final round.'],
+   rules:['Problem statements are contributed by our sponsors and the organising team.', 'Teams of 3 or 4 members (a captain and 2 or 3 members).', 'The top 10 teams from Round 1 qualify for the offline final.', 'A new problem statement is released on the day of the final.', 'Mentors guide the teams during the final round.'],
    judge:'Round 1: innovation, technical feasibility and real‑world impact. Final: judged by a jury on innovation, implementation and presentation.'},
 
   {id:'flagship', prize:[8000, 6000], c:'flag', feat:'flag', i:'crown', t:'SURVIVAL SYNDICATE',

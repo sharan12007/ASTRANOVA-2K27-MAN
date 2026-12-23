@@ -13,6 +13,8 @@ async function listPasses() {
     select p.id, p.title, p.amount::text as amount, p.sale_until,
            (p.sale_until is null or p.sale_until > now()) as on_sale,
            coalesce(bool_or(e.min_size <= 1), false) as solo_ok, -- has an event one person can play
+           coalesce(min(e.min_size), 1)::int as min_team,            -- the smallest team that can play one of its events
+           coalesce(max(e.max_size), 4)::int as max_team,
            coalesce(json_agg(json_build_object('id', e.id, 'title', e.title, 'category', e.category,
                       'min_size', e.min_size, 'max_size', e.max_size, 'capacity', e.capacity,
                       -- seats taken (entries of every team) and the first round's time, for the event picker

@@ -68,14 +68,21 @@ function upiLink(upi, p) {
 /* ---------------- which passes a team may add ---------------- */
 // held: pass ids the team already has (paid or under review); members: people in the team (accepted).
 // Returns why a pass cannot be added, or ''.
-// Alone (a solo player, or a team of one so far) only passes with an event one person can play are open;
-// with 2 or more members every pass is.
-const TEAM_ONLY = 'needs a team of 2 or more: none of its events can be played alone';
+// A pass opens once the team is big enough for at least one of its events (min_team): Tech, Non-Tech and the
+// Workshop for one person, the Hackathon and the Flagship for a team of 3 or 4. Checked BEFORE anything is paid.
+function teamTooSmall(pass, members) {
+  const min = Number(pass.min_team) || 1;
+  if (members == null || members >= min) return '';
+  const max = Math.min(Number(pass.max_team) || teams.TEAM_MAX, teams.TEAM_MAX);
+  const more = min - members;
+  return `needs a team of ${min === max ? min : min + ' to ' + max}. You are ${members} now: ${more} more member${more === 1 ? '' : 's'} must join before you can pay`;
+}
 function blockReason(passId, held, picked, pass, members) {
   const has = id => held.includes(id);
   if (pass && pass.sale_until && Date.now() >= new Date(pass.sale_until).getTime()) return `${pass.title} registration is closed`;
   if (has(passId)) return 'your team already has this pass';
-  if (pass && members != null && members < 2 && !pass.solo_ok) return TEAM_ONLY;
+  const small = pass ? teamTooSmall(pass, members) : '';
+  if (small) return small;
   if (passId === 'tech' && has('tech-non-tech')) return 'already included in your Tech + Non-Tech Pass';
   if (passId === 'non-tech' && has('tech-non-tech')) return 'already included in your Tech + Non-Tech Pass';
   if (passId === 'tech' && (has('non-tech') || picked.includes('non-tech'))) return 'Tech and Non-Tech cannot be combined: choose the Tech + Non-Tech Pass';
@@ -88,9 +95,11 @@ async function passCatalog(c) {
   const run = c || db;
   return (await run.query(
     `select p.id, p.title, p.amount, p.sale_until, p.sort_order,
-            exists (select 1 from pass_events pe join events e on e.id = pe.event_id
-                     where pe.pass_id = p.id and e.min_size <= 1) as solo_ok
-       from pass_types p where p.active order by p.sort_order, p.id`)).rows;
+            s.min_team, s.max_team, s.min_team <= 1 as solo_ok
+       from pass_types p
+       cross join lateral (select coalesce(min(e.min_size), 1)::int as min_team, coalesce(max(e.max_size), 4)::int as max_team
+                             from pass_events pe join events e on e.id = pe.event_id where pe.pass_id = p.id) s
+      where p.active order by p.sort_order, p.id`)).rows;
 }
 
 // For the team page: every pass with its price and whether it can be added now.
@@ -107,6 +116,7 @@ async function passOptions(teamId) {
     const someHold = teams.isIndividual(p.id) && !!(holders.get(p.id) || new Set()).size;
     return {
       id: p.id, title: p.title, price: pricing.priceNow(p.amount), list_price: Number(p.amount), sale_until: p.sale_until, solo_ok: p.solo_ok,
+      min_team: p.min_team, max_team: p.max_team,
       held: held.includes(p.id) || someHold,
       blocked: blockReason(p.id, held, [], p, members) || (someHold ? 'some members already hold it' : null)
     };
@@ -178,8 +188,23 @@ async function createPayment(teamId, user, body) {
       // an individual pass (the Workshop Pass) is per person: members who join later need not buy it
       passIds = held.filter(id => !teams.isIndividual(id));
       if (!passIds.length) throw new HttpError(409, held.length ? 'nothing to pay: the Workshop Pass is per person, so new members do not need it' : 'your team has no passes yet: choose passes first');
-      emails = people.filter(p => !p.covered).map(p => p.email);
-      if (!emails.length) throw new HttpError(409, 'every member has already paid');
+      const unpaid = people.filter(p => !p.covered).map(p => p.email);
+      if (!unpaid.length) throw new HttpError(409, 'every member has already paid');
+      // Each member pays only for the passes they do not hold yet (someone may have bought the Tech Pass alone
+      // before joining). Members who miss the same passes go into one payment; the others get the next one.
+      const lacks = [];
+      for (const email of unpaid) {
+        const { missingIds } = await teams.comparePasses(c, teamId, email);
+        lacks.push({ email, ids: missingIds.length ? missingIds : passIds });
+      }
+      const sameAs = lacks[0].ids.join();
+      passIds = lacks[0].ids;
+      emails = lacks.filter(x => x.ids.join() === sameAs).map(x => x.email);
+      for (const id of passIds) {
+        const pass = catalog.find(p => p.id === id);
+        const why = pass ? teamTooSmall(pass, people.length) : '';
+        if (why) throw new HttpError(409, `${pass.title}: ${why}`);
+      }
     } else {
       kind = 'passes';
       const want = [...new Set((Array.isArray(body && body.passes) ? body.passes : []).map(x => String(x).trim()))];
@@ -330,7 +355,8 @@ async function sheetSaved(id, driveUrl) {
 
 /* ---------------- the team's view of its payments ---------------- */
 async function teamPayments(teamId) {
-  const [upi, { rows }] = await Promise.all([upiSettings(), db.query(
+  const [upi, catalog, { rows: [{ n: members }] }, { rows }] = await Promise.all([upiSettings(), passCatalog(),
+    db.query(`select count(*)::int as n from team_people where team_id = $1 and status = 'accepted'`, [teamId]), db.query(
     `select p.id, p.kind, p.pass_ids, p.emails, p.per_person::text, p.base_amount::text, p.amount::text, p.status, p.utr,
             p.created_at, p.submitted_at, p.decided_at, p.reason,
             (select string_agg(pt.title, ' + ' order by pt.sort_order) from pass_types pt where pt.id = any(p.pass_ids)) as passes,
@@ -349,7 +375,10 @@ async function teamPayments(teamId) {
       p.hold_until = new Date(pricing.END + pricing.HOLD_MS);
       p.expired = Date.now() >= pricing.END + pricing.HOLD_MS;
     }
-    if (upi.upi_id && !p.expired) {
+    // opened while the team was smaller than its passes need now: no more QR to pay it, only its UTR is taken
+    // (it may have been paid already)
+    p.too_small = catalog.filter(x => p.pass_ids.includes(x.id)).map(x => { const w = teamTooSmall(x, members); return w && `${x.title} ${w}`; }).find(Boolean) || null;
+    if (upi.upi_id && !p.expired && !p.too_small) {
       p.upi_link = upiLink(upi, p);
       p.upi_qr = await QRCode.toDataURL(p.upi_link, { errorCorrectionLevel: 'M', margin: 2, width: 320 });
     }
@@ -443,27 +472,31 @@ async function settleTeam(c, teamId) {
         and not exists (select 1 from entry_rounds er where er.entry_id = e.id and er.checked_in_at is not null)
       returning e.event_id`, [teamId, [...events]]);
   removed.push(...gone.rows.map(r => r.event_id));
-  await c.query(
+  const shrunk = (await c.query(
     `delete from entry_members em using team_people tp
       where em.team_id = $1 and tp.team_id = em.team_id and tp.email = em.email and not tp.paid
-        and not exists (select 1 from entry_rounds er where er.entry_id = em.entry_id and er.checked_in_at is not null)`, [teamId]);
+        and not exists (select 1 from entry_rounds er where er.entry_id = em.entry_id and er.checked_in_at is not null)
+      returning em.entry_id`, [teamId])).rows.map(r => r.entry_id);
   // an individual pass's events (the Workshop): players who no longer hold that pass leave the line-up
   const holders = await teams.individualHolders(teamId, c);
   for (const passId of teams.INDIVIDUAL) {
-    await c.query(
+    const out = await c.query(
       `delete from entry_members em
         where em.team_id = $1 and em.event_id in (select event_id from pass_events where pass_id = $2)
           and not (em.email = any($3::text[]))
-          and not exists (select 1 from entry_rounds er where er.entry_id = em.entry_id and er.checked_in_at is not null)`,
+          and not exists (select 1 from entry_rounds er where er.entry_id = em.entry_id and er.checked_in_at is not null)
+        returning em.entry_id`,
       [teamId, passId, [...(holders.get(passId) || [])]]);
+    shrunk.push(...out.rows.map(r => r.entry_id));
   }
-  // entries that became smaller than their event allows
+  // entries that became smaller than their event allows (only those that lost a player just now: a line-up
+  // registered before the event's team size was raised stays)
   const small = await c.query(
     `delete from entries e using events ev
-      where e.team_id = $1 and ev.id = e.event_id
+      where e.team_id = $1 and ev.id = e.event_id and e.id = any($2)
         and (select count(*) from entry_members m where m.entry_id = e.id) < ev.min_size
         and not exists (select 1 from entry_rounds er where er.entry_id = e.id and er.checked_in_at is not null)
-      returning e.event_id`, [teamId]);
+      returning e.event_id`, [teamId, shrunk]);
   removed.push(...small.rows.map(r => r.event_id));
   return [...new Set(removed)];
 }

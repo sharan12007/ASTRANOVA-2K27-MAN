@@ -201,13 +201,15 @@ async function listInvites(email) {
   const [dueBy, raw, review, titles] = await Promise.all([
     passesDueMany(rows.map(r => r.team_id)), personPassesRaw(email), personReviewPassesRaw(email), passTitles()]);
   for (const r of rows) {
-    const { missing, extra, reviewing } = compareWith(dueBy.get(r.team_id) || emptyDue(), raw, review, titles);
+    const { missing, extra, reviewing, payAfter, closedPass } = compareWith(dueBy.get(r.team_id) || emptyDue(), raw, review, titles);
     r.due_amount = r.due_amount.reduce((s, a) => s + priceNow(a), 0).toFixed(2);
     r.missing_passes = listOf(missing);
     r.extra_passes = listOf(extra);
     // every missing pass is already bought by this person, its payment still under review
     r.missing_in_review = !!missing.length && reviewing.length === missing.length;
-    r.can_accept = !missing.length && !extra.length;
+    r.can_accept = (!missing.length || payAfter) && !extra.length;
+    r.pay_after = payAfter && !extra.length; // joins first; the captain then pays for the missing passes
+    r.closed_pass = closedPass || null;
   }
   return rows;
 }
@@ -237,10 +239,15 @@ async function teamEventIds(teamId, c) {
 
 // What one person must pay to hold the same passes as the rest of the team:
 // every pass the team has (approved or under review), except individual passes (the Workshop Pass). → { pass_ids, titles, count, per_person }
+// team_only: of these, the passes nobody can buy alone (every event needs a team: Hackathon, Flagship) → on sale or not
+const NEEDS_TEAM = `coalesce((select min(e.min_size) from pass_events pe join events e on e.id = pe.event_id
+              where pe.pass_id = pt.id), 1) > 1 as team_only,
+            (pt.sale_until is null or pt.sale_until > now()) as on_sale`;
 function dueOf(rows) {
   return {
     pass_ids: rows.map(r => r.id),
     titles: rows.map(r => r.title),
+    team_only: rows.filter(r => r.team_only).map(r => ({ id: r.id, title: r.title, on_sale: r.on_sale })),
     amounts: rows.map(r => priceNow(r.amount)), // the price today (early bird offer included)
     count: rows.length,
     per_person: rows.reduce((s, r) => s + priceNow(r.amount), 0)
@@ -251,7 +258,7 @@ const emptyDue = () => dueOf([]);
 async function passesDue(teamId, c) {
   const run = c || db;
   const { rows } = await run.query(
-    `select pt.id, pt.title, pt.amount from pass_types pt
+    `select pt.id, pt.title, pt.amount, ${NEEDS_TEAM} from pass_types pt
       where pt.id in (select pass_id from orders where team_id = $1 and status in ${LIVE} and ${NOT_INDIVIDUAL})
       order by pt.sort_order, pt.id`, [teamId]);
   return dueOf(rows);
@@ -261,7 +268,7 @@ async function passesDue(teamId, c) {
 async function passesDueMany(teamIds, c) {
   const run = c || db;
   const { rows } = await run.query(
-    `select o.team_id, pt.id, pt.title, pt.amount
+    `select o.team_id, pt.id, pt.title, pt.amount, ${NEEDS_TEAM}
        from pass_types pt
        join (select distinct team_id, pass_id from orders where team_id = any($1) and status in ${LIVE} and ${NOT_INDIVIDUAL}) o
          on o.pass_id = pt.id
@@ -335,6 +342,9 @@ async function personPasses(email, c) {
 // missing: the team's passes (approved or under review) the person does not hold (they pay for them first);
 // extra: passes the person holds that the team does not have (the team buys them first).
 // reviewing: the missing passes this person has already bought, payment still under review.
+// payAfter: a missing pass cannot be bought alone (Hackathon, Flagship), so "pay first, then join" is impossible:
+//   the person joins now, not paid yet, and the captain pays for what they miss ("members" payment).
+// closedPass: that pass is no longer on sale, so nobody new can join.
 function compareWith(due, raw, review, titles) {
   const held = covers(raw), team = covers(due.pass_ids), inReview = covers(review || []);
   const idx = due.pass_ids.map((id, i) => i).filter(i => !held.has(due.pass_ids[i]));
@@ -345,7 +355,11 @@ function compareWith(due, raw, review, titles) {
   const order = titleCache ? titleCache.order : [];
   extraIds.sort((a, b) => order.indexOf(a) - order.indexOf(b));
   const extra = extraIds.map(id => titles.get(id) || id);
-  return { missing, extra, reviewing, missingAmount, due };
+  const missingIds = idx.map(i => due.pass_ids[i]);
+  const teamOnly = due.team_only.filter(p => missingIds.includes(p.id));
+  const closed = teamOnly.find(p => !p.on_sale);
+  return { missing, missingIds, extra, reviewing, missingAmount, due,
+           payAfter: teamOnly.length > 0 && !closed, closedPass: closed ? closed.title : '' };
 }
 
 async function comparePasses(c, teamId, email) {
@@ -361,7 +375,7 @@ const oneOrMore = (a, one, more) => (a.length === 1 ? one : more);
 
 // '' (may join) or the message. forCaptain: the captain sending the request (only extra passes stop it).
 async function joinBlock(c, teamId, email, forCaptain) {
-  const { missing, extra, reviewing } = await comparePasses(c, teamId, email);
+  const { missing, extra, reviewing, payAfter, closedPass } = await comparePasses(c, teamId, email);
   if (forCaptain) {
     return extra.length
       ? `${email} already holds ${listOf(extra)}, which your team does not have. Both sides must hold the same passes: buy ${listOf(extra)} for your team first, then send the request`
@@ -370,6 +384,8 @@ async function joinBlock(c, teamId, email, forCaptain) {
   if (extra.length) {
     return `YOU HOLD ${listOf(extra).toUpperCase()}, WHICH THIS TEAM DOES NOT HAVE. Both sides must hold the same passes: ask the captain to buy ${oneOrMore(extra, 'it', 'them')} for the team, then press ACCEPT`;
   }
+  if (payAfter) return ''; // joins now; the captain then pays for the missing passes
+  if (closedPass) return `${closedPass.toUpperCase()} REGISTRATION IS CLOSED: this team has it and you do not, so you cannot join now`;
   if (missing.length && reviewing.length === missing.length) {
     return `YOUR PAYMENT FOR ${listOf(missing).toUpperCase()} IS UNDER REVIEW: you already bought ${oneOrMore(missing, 'this pass', 'these passes')}, so press ACCEPT once the organisers approve your payment`;
   }
@@ -530,8 +546,10 @@ async function accept(teamId, user) {
     if (n >= TEAM_MAX) throw new HttpError(409, `this team is already full (${TEAM_MAX} people)`);
     const block = await joinBlock(c, teamId, user.email, false);
     if (block) throw new HttpError(409, block);
-    // joining a team with passes is only possible holding them: then this person counts as paid
-    const holds = (await passesDue(teamId, c)).count > 0;
+    // holding every pass of the team: this person counts as paid. Missing one that cannot be bought alone
+    // (Hackathon, Flagship): they join unpaid and the captain pays for them on the team page.
+    const cmp = await comparePasses(c, teamId, user.email);
+    const holds = cmp.due.count > 0 && !cmp.missing.length;
     // the play-alone entry closes first (one accepted place per person); a missing request rolls it back
     if (soloId) await closeSolo(c, soloId, user.email, teamId);
     const r = await c.query(
@@ -560,6 +578,12 @@ async function removePerson(teamId, user, email) {
       `select 1 from entry_members em join entry_rounds er on er.entry_id = em.entry_id
         where em.team_id = $1 and em.email = $2 and er.checked_in_at is not null limit 1`, [teamId, email]);
     if (played.rows.length) throw new HttpError(409, 'this person has already played an event and cannot be removed');
+    // The Hackathon and the Flagship are for 3 or 4 players: a registered line-up cannot be cut below that.
+    const short = (await c.query(
+      `select ev.title, ev.min_size from entry_members em join events ev on ev.id = em.event_id
+        where em.team_id = $1 and em.email = $2 and ev.category in ('hackathon', 'flagship')
+          and (select count(*) from entry_members x where x.entry_id = em.entry_id) = ev.min_size limit 1`, [teamId, email])).rows[0];
+    if (short) throw new HttpError(409, `${email} is in your ${short.title} line-up, which needs at least ${short.min_size} players. Take the team out of ${short.title} first (step 5), then remove them`);
     const r = await c.query(
       `update team_people set status = 'removed', responded_at = now()
         where team_id = $1 and email = $2 and role = 'member' and status in ('invited', 'accepted')`, [teamId, email]);
@@ -604,12 +628,13 @@ async function leave(teamId, user) {
     await c.query(
       `update team_people set status = 'removed', role = 'member', responded_at = now()
         where team_id = $1 and email = $2`, [teamId, me.email]);
-    await c.query('delete from entry_members where team_id = $1 and email = $2', [teamId, me.email]);
-    await c.query(
+    const shrunk = (await c.query('delete from entry_members where team_id = $1 and email = $2 returning entry_id', [teamId, me.email]))
+      .rows.map(r => r.entry_id);
+    await c.query( // only line-ups this person was in: one registered before a team size was raised stays
       `delete from entries e using events ev
-        where e.team_id = $1 and ev.id = e.event_id
+        where e.team_id = $1 and ev.id = e.event_id and e.id = any($2)
           and (select count(*) from entry_members m where m.entry_id = e.id) < greatest(ev.min_size, 1)
-          and not exists (select 1 from entry_rounds er where er.entry_id = e.id and er.checked_in_at is not null)`, [teamId]);
+          and not exists (select 1 from entry_rounds er where er.entry_id = e.id and er.checked_in_at is not null)`, [teamId, shrunk]);
 
     let newCaptain = null;
     let closed = false;
@@ -983,7 +1008,8 @@ async function teamView(teamId, viewer) {
   const er = erRes.rows;
 
   // waiting requests: what each invited person really holds (paid elsewhere, or bought and under review)
-  const invitedEmails = passes.length ? people.filter(p => p.status === 'invited').map(p => p.email) : [];
+  // (and members who joined without every pass: what is left to pay for each)
+  const invitedEmails = passes.length ? people.filter(p => p.status === 'invited' || !p.paid).map(p => p.email) : [];
   const [roundsRes, invitedState, titles, takenRes, passOfRes] = await Promise.all([
     evIds.length ? db.query(
       `select event_id, round_no, name, starts_at, ends_at, max_qualifiers, online, published_at
@@ -1106,10 +1132,14 @@ async function teamView(teamId, viewer) {
         holds = !cmp.missing.length;
         if (!holds) {
           passesDueOut = { count: cmp.missing.length, titles: cmp.missing, amount: cmp.missingAmount,
-                           in_review: cmp.reviewing.length === cmp.missing.length };
+                           in_review: cmp.reviewing.length === cmp.missing.length,
+                           pay_after: cmp.payAfter && !cmp.extra.length }; // may join now, paid for afterwards
         }
       } else if (due.count && !p.paid && !(p.in_review && p.status === 'accepted')) {
-        passesDueOut = { count: due.count, titles: due.titles, amount: due.per_person };
+        const cmp = compareWith(due, invitedState.held.get(p.email) || [], [], titles);
+        passesDueOut = cmp.missing.length
+          ? { count: cmp.missing.length, titles: cmp.missing, amount: cmp.missingAmount }
+          : { count: due.count, titles: due.titles, amount: due.per_person };
       }
       return {
         email: p.email, role: p.role, status: p.status, paid: !!p.paid, in_review: !!p.in_review && !p.paid,

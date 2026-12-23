@@ -15,7 +15,7 @@ export const metadata = pageMetadata({
 });
 
 const STEPS: [string, string][] = [
-  ['MAKE YOUR TEAM', 'Sign in. The captain makes the team and sends requests; friends accept them in their INBOX. 1 to 4 people.'],
+  ['MAKE YOUR TEAM', 'Sign in. The captain makes the team and sends requests; friends accept them in their INBOX. 1 to 4 people; Hackathon and Flagship need 3 or 4.'],
   ['CHOOSE PASSES & PAY', 'The captain ticks one or more passes. Everyone gets the same passes: price per person × members. Pay by UPI.'],
   ['SEND UTR & SCREENSHOT', 'On the team page, type the 12-digit UTR and upload the payment screenshot. The organisers check every payment: fake screenshots disqualify the team.'],
   ['REGISTER FOR EVENTS', 'Once your payment is approved, your team gets its one QR and the events open: press REGISTER and tick who plays.'],
@@ -70,7 +70,8 @@ export default function PassesPage() {
             <li>You can buy more passes later from the team page. Their events open once that payment is approved.</li>
             <li>
               Add everyone before you pay. Once a team has bought passes, only someone who already holds the same passes
-              can join it; anyone else is declined.
+              can join it; anyone else is declined. Hackathon and Flagship teams (3 or 4 people) can still add a
+              member: they join first, then the captain pays for them.
             </li>
             <li>
               Anyone can leave their team (the captain too) while their passes are not paid. If the captain leaves, the
