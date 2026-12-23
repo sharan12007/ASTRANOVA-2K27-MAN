@@ -15,6 +15,7 @@ import { Faq } from '@/components/home/Faq';
 import { Footer } from '@/components/home/Footer';
 import { EventDetailDialog } from '@/components/home/Dialogs';
 import { HomeEngine } from '@/components/home/HomeEngine';
+import { HomePrompts } from '@/components/home/HomePrompts';
 
 export const metadata = pageMetadata({
   title: 'Astranova 2K27 · National Level Technical Symposium at CIT Coimbatore',
@@ -50,6 +51,7 @@ export default function HomePage() {
       <Cosmo />
       <EventDetailDialog />
       <HomeEngine />
+      <HomePrompts />
     </>
   );
 }

@@ -7,7 +7,6 @@ import { useLive } from '@/lib/live';
 import { EVENTS } from '@/content/events';
 import { PASSES, passForEvent } from '@/content/passes';
 import { WhatsAppGroups } from './WhatsAppGroups';
-import { WhatsAppPopup } from './WhatsAppPopup';
 
 /**
  * Pass desk, signed-in part:
@@ -208,7 +207,6 @@ export function MyStatus() {
   const waitingRegs = st ? st.regs.filter((r) => r.status !== 'approved') : [];
   return (
     <div className="box mine" id="inbox">
-      <WhatsAppPopup passIds={team?.pass_ids || []} />
       <b>
         INBOX
         {st && st.invites.length ? ' · ' + st.invites.length + ' REQUEST' + (st.invites.length === 1 ? '' : 'S') : ''}

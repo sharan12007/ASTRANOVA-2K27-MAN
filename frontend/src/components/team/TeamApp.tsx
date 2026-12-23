@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { getUser, isReady } from '@/lib/auth';
 import { call, type CallOpts, type Data } from '@/lib/api';
 import { HACKATHON_URL } from '@/lib/config';
@@ -11,7 +11,7 @@ import { roomOf } from '@/content/rooms';
 import { StepBar, type StepKey, type StepState } from '@/components/register/StepBar';
 import { track } from '@/lib/analytics';
 import { OfferLine, Was } from '@/components/passes/Offer';
-import { WhatsAppPopup } from '@/components/passes/WhatsAppPopup';
+import { PassPrompts } from '@/components/passes/PassPrompts';
 import type { OfferInfo } from '@/lib/offer';
 
 type View = 'loading' | 'signedOut' | 'team' | 'broken';
@@ -97,6 +97,7 @@ export function TeamApp() {
   const [signInHref, setSignInHref] = useState('/register');
   const [T, setT] = useState<Data | null>(null);
   const [myEmail, setMyEmail] = useState('');
+  const views = useMemo(() => (T ? [T] : null), [T]); // for the popups
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [ticks, setTicks] = useState<Record<string, string[]>>({}); // per event, in the order ticked
   const [pickNote, setPickNote] = useState<Record<string, { n: number; dropped?: string }>>({});
@@ -694,10 +695,7 @@ export function TeamApp() {
   return (
     <>
       {header}
-      {/* same rule as the passes page: the Workshop group only for members who hold the Workshop Pass */}
-      <WhatsAppPopup
-        passIds={(v.passes as Data[]).filter((p) => !p.individual || p.holders?.includes(myEmail)).map((p) => p.id as string)}
-      />
+      <PassPrompts views={views} />
       <main className={'wide-main reg step-' + step}>
         <StepBar current={step} state={stepState} onGo={goStep} />
         <p className={sb[0] + ' no-print'}>{sb[1]}</p>

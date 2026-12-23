@@ -1,4 +1,4 @@
-/* WhatsApp groups: one row per group (name, then a JOIN button), used in the lists and in the one-time popup.
+/* WhatsApp groups: one row per group (name, then a JOIN button), used in the lists and in the popups for pass holders (PassPrompts).
    Colours and .pbtn come from the page. Own class names: the team page already has a .wa button. */
 .wagroups{list-style:none;margin:0;padding:0}
 .wagroups li,.tk .wagroups li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-top:2px dashed var(--line);
@@ -6,6 +6,7 @@
 .tk .wagroups{margin:0}
 .wagroups li::before,.tk .wagroups li::before{content:none}
 .wagroups li span{min-width:0;overflow-wrap:anywhere}
+.wagroups li small{display:block;margin-top:4px;font:18px/1.25 var(--vt);letter-spacing:0;color:var(--silver2)}
 .wagroups .pbtn,.tk .wagroups .pbtn,.row-item .wagroups .pbtn{flex:none;min-height:44px;padding:10px 18px;font-size:10px;box-shadow:4px 4px 0 var(--mint3);text-decoration:none}
 
 /* the list on the passes page, the profile page and the tickets */
@@ -24,6 +25,8 @@
 .wapop h2{margin:0 0 12px;font:400 clamp(14px,4vw,18px)/1.5 var(--px);color:var(--silver)}
 .wapop .wapop-text{margin:0 0 16px;font:19px/1.35 var(--vt);color:var(--silver2)}
 .wapop .wagroups{margin:0 0 18px;border-bottom:2px dashed var(--line)}
-.wapop .pbtn.ghost:hover{border-color:var(--mint);color:var(--mint)}
+.wapop .kicker::before{content:none}
+.wapop .pbtn.ghost{width:100%;justify-content:center;padding:13px 16px;border:3px solid var(--silver3);box-shadow:none;font-size:11px}
+.wapop .pbtn.ghost:hover{border-color:var(--mint);color:var(--mint);transform:none}
 .wapop a:focus-visible,.wapop button:focus-visible,.wa-list a:focus-visible{outline:3px solid var(--silver);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.wapop[open]{animation:none}}

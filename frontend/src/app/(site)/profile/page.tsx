@@ -23,7 +23,7 @@ export default function ProfilePage() {
       </header>
       <main>
         <ProfileApp />
-        <MyTickets askGroups />
+        <MyTickets />
       </main>
     </>
   );
