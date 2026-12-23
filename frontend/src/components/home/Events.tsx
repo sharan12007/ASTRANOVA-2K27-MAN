@@ -16,6 +16,13 @@ function EventCard({ e, n }: { e: AstraEvent; n: number }) {
       <PixelIcon name={e.i} />
       <h3>{e.t}</h3>
       <p>{e.d}</p>
+      {e.domains && (
+        <ul className="card-domains" aria-label="Domains">
+          {e.domains.map((d) => (
+            <li key={d}>{d}</li>
+          ))}
+        </ul>
+      )}
       {e.prize && (
         <div className="card-prize" aria-label={`Prizes: first ${rupees(e.prize[0])}, second ${rupees(e.prize[1])}${e.prize[2] ? `, third ${rupees(e.prize[2])}` : ''}`}>
           <span className="p1">🏆 1ST {rupees(e.prize[0])}</span>

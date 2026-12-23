@@ -49,7 +49,7 @@ export const PRIZE_POOL = 100000;
 export const rupees = (n: number) => '₹' + n.toLocaleString('en-IN');
 
 const FEWER = 'A team may play with fewer members on the day, but not with new ones.';
-/** Hackathon tracks, as on the AstraHack poster. Shown in the briefing, the About page and the FAQ. */
+/** Hackathon tracks, as on the AstraHack poster. Shown on the event card, in the briefing, the About page and the FAQ. */
 export const HACK_DOMAINS = ['AI & Machine Learning', 'Web3 & Blockchain', 'Full Stack & Cloud', 'Cybersecurity', 'FinTech'];
 export const EVENTS: AstraEvent[] = [
   {id:'hackathon', prize:[15000, 10000, 5000], c:'hack', feat:'hack', i:'bolt', t:'HACKATHON',
