@@ -1,6 +1,6 @@
 /* ==================================================================
    Arcade leaderboard (signed in):
-     GET  /api/arcade/leaderboard   registered players: top 10 + my rank; others: { registered: false }
+     GET  /api/arcade/leaderboard   pass holders: top 5 + my rank; others: { registered: false, review }
      POST /api/arcade/score         { score }  my run; only my best is kept
    ================================================================== */
 const arcade = require('../services/arcade.service');

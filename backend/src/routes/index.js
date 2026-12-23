@@ -26,7 +26,7 @@ router.get('/forms/site-payments/:id/screenshot', regs.sitePaymentShot); // … 
 router.post('/forms/site-payments/:id/saved', regs.sitePaymentSaved);    // … its Drive link
 router.get('/me/registrations', regs.mine);
 
-// Arcade (home page game): leaderboard for registered players
+// Arcade (home page game): leaderboard for pass holders
 router.get('/arcade/leaderboard', arcade.leaderboard);
 router.post('/arcade/score', arcade.score);
 

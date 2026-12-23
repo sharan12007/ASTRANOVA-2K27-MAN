@@ -576,6 +576,16 @@ const MIGRATIONS = [
       await c.query(`update event_rounds set starts_at = $1, ends_at = $2 where event_id = 'flagship' and round_no = 1`, [T('08', '10:00'), T('08', '16:30')]);
       await c.query(`update event_rounds set starts_at = $1, ends_at = $2 where event_id = 'flagship' and round_no = 2`, [T('09', '13:30'), T('09', '16:15')]);
     }
+  },
+  {
+    version: 20,
+    name: 'Astro Dodge leaderboard starts again, now for pass holders only (the old scores are kept in arcade_scores_backup_20261223)',
+    async run(c) {
+      await c.query('lock table arcade_scores in exclusive mode'); // no score can slip in between the copy and the clear
+      await c.query('create table arcade_scores_backup_20261223 as table arcade_scores');
+      const { rowCount } = await c.query('delete from arcade_scores');
+      console.log(`[db] arcade leaderboard: ${rowCount} scores copied to arcade_scores_backup_20261223 and cleared`);
+    }
   }
 
 ];

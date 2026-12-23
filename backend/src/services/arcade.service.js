@@ -1,7 +1,7 @@
 /* ==================================================================
    Arcade leaderboard (Astro Dodge on the home page).
-   Anyone can play; only REGISTERED players (an approved form, or a
-   member of a team) are on the shared leaderboard.
+   Anyone can play; only players who hold at least one pass (payment
+   approved) are on the shared leaderboard, which shows the top 5.
    ================================================================== */
 const db = require('../db');
 const auth = require('./auth.service');
@@ -9,18 +9,23 @@ const { HttpError } = require('../utils/errors');
 const cache = require('./cache');
 
 const MAX_SCORE = 999999; // the game shows 4 digits; anything near this is not a real run
-const TOP = 10;
+const TOP = 5;
 
-// Is this signed-in person registered for any event?
-const isRegistered = cache.cached('arcade_registered', isRegisteredDb);
-async function isRegisteredDb(email) {
+// SQL: the person with this email holds a pass, i.e. a payment (or Google Form) for it is APPROVED.
+// The same rule as teams.service: a payment still under review does not count yet.
+const holdsPass = email => `(
+  exists (select 1 from payments p where p.status = 'approved' and p.emails @> array[${email}])
+  or exists (select 1 from team_people tp join orders o on o.team_id = tp.team_id and o.status = 'paid'
+              where tp.email = ${email} and tp.paid))`;
+
+// 'approved' (holds a pass) | 'review' (paid, waiting for the organisers) | 'none'
+const passState = cache.cached('arcade_pass', passStateDb);
+async function passStateDb(email) {
   const { rows } = await db.query(
-    `select exists (select 1 from team_people where email = $1 and status = 'accepted')
-         or exists (select 1 from registrations where status = 'approved'
-                       and (captain_email = $1 or form_email = $1
-                            or people @> jsonb_build_array(jsonb_build_object('email', $1::text)))) as ok`,
+    `select ${holdsPass('$1::text')} as held,
+            exists (select 1 from payments r where r.status = 'review' and r.emails @> array[$1::text]) as review`,
     [email]);
-  return !!(rows[0] && rows[0].ok);
+  return rows[0].held ? 'approved' : rows[0].review ? 'review' : 'none';
 }
 
 // "PRASANNA ADITHYAA R" → "PRASANNA R.", "kavin" → "KAVIN"
@@ -41,22 +46,28 @@ async function nameFor(user) {
   return shortName(full, user.email);
 }
 
-const board = cache.cached('arcade_board', boardDb);
+// Pass holders only, checked on every read: a score whose pass is later rejected leaves the board.
+const board = cache.cached('arcade_top', boardDb);
 async function boardDb(email) {
-  const top = (await db.query(
-    `select name, best from arcade_scores where best > 0 order by best desc, updated_at asc limit $1`, [TOP])).rows;
-  const mine = (await db.query(
-    `select a.best, (select count(*) + 1 from arcade_scores b
-                      where b.best > a.best or (b.best = a.best and b.updated_at < a.updated_at))::int as rank
-       from arcade_scores a where a.email = $1 and a.best > 0`, [email])).rows[0] || null;
-  const players = Number((await db.query(`select count(*)::int as n from arcade_scores where best > 0`)).rows[0].n);
-  return { top: top.map((r, i) => ({ rank: i + 1, name: r.name, score: r.best })), me: mine, players };
+  const { rows } = await db.query(
+    `with ranked as (
+       select a.email, a.name, a.best, (row_number() over (order by a.best desc, a.updated_at, a.email))::int as rank,
+              (count(*) over ())::int as players
+         from arcade_scores a where a.best > 0 and ${holdsPass('a.email')})
+     select * from ranked where rank <= $1 or email = $2 order by rank`, [TOP, email]);
+  const mine = rows.find(r => r.email === email);
+  return {
+    top: rows.filter(r => r.rank <= TOP).map(r => ({ rank: r.rank, name: r.name, score: r.best })),
+    me: mine ? { best: mine.best, rank: mine.rank } : null,
+    players: rows.length ? rows[0].players : 0
+  };
 }
 
-// GET: registered → the leaderboard; signed in but not registered → { registered: false }
+// GET: pass holder → the leaderboard; signed in without a pass → { registered: false, review: payment being checked }
 async function leaderboard(req) {
   const user = await auth.requireUser(req);
-  if (!(await isRegistered(user.email))) return { registered: false };
+  const state = await passState(user.email);
+  if (state !== 'approved') return { registered: false, review: state === 'review' };
   return { registered: true, ...(await board(user.email)) };
 }
 
@@ -74,7 +85,7 @@ async function submit(req) {
     lastPost.set(user.email, now);
     if (lastPost.size > 5000) lastPost.clear();
   }
-  if (!(await isRegistered(user.email))) throw new HttpError(403, 'register for an event to join the leaderboard');
+  if ((await passState(user.email)) !== 'approved') throw new HttpError(403, 'get a pass to join the leaderboard');
   const name = await nameFor(user);
   await db.query(
     `insert into arcade_scores (email, user_id, name, best, plays) values ($1, $2, $3, $4, 1)

@@ -1,6 +1,6 @@
 /**
  * Bonus stage: the Astro Dodge cabinet. Anyone can play (best score kept on the device).
- * Registered players who are signed in also get the shared leaderboard (the arcade engine fills it).
+ * Signed-in players who hold a pass also get the shared leaderboard (the arcade engine fills it).
  */
 export function Arcade() {
   return (
@@ -38,7 +38,7 @@ export function Arcade() {
           </h2>
           <p className="lead" data-fx="wipe">
             Steer your ship through the asteroid belt, grab the mint stars for bonus points and dodge the silver rocks.
-            Register for any event and sign in to climb the leaderboard against every registered player.
+            Sign in and get any pass to fight for a place in the top 5.
           </p>
           <div className="keys" data-fx="pop">
             <span className="key">← → / A D</span>
@@ -52,11 +52,11 @@ export function Arcade() {
             </div>
             <div className="lb-rows" id="lbRows" hidden />
             <p className="lb-note" id="lbNote">
-              Playing for fun. <a href="/passes">Register for any event</a> and{' '}
+              Playing for fun.{' '}
               <a href="/profile?next=index.html" id="lbSignIn">
-                sign in
+                Sign in
               </a>{' '}
-              to compete on the leaderboard with all registered players.
+              and <a href="/passes">register for any pass</a> to show your score on the leaderboard.
             </p>
           </div>
         </div>

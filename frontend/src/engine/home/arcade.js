@@ -1,8 +1,8 @@
 /**
  * Arcade: the Astro Dodge mini game.
- * Anyone can play; the best score is kept on the device. A signed-in player who is registered for
- * any event also gets the shared leaderboard: their best runs are sent to the backend and they can
- * see where they stand among all registered players.
+ * Anyone can play; the best score is kept on the device. A signed-in player who holds at least one
+ * pass also gets the shared leaderboard (top 5): their best runs are sent to the backend. Everyone
+ * else sees what to do to get on it (sign in, get a pass, or wait for their payment's approval).
  */
 import { $ } from '../shared/dom';
 import { getConfig } from '@/lib/config';
@@ -11,6 +11,9 @@ import { getConfig } from '@/lib/config';
 function createBoard(fmt){
   const rowsEl = $('#lbRows'), note = $('#lbNote'), title = $('#lbTitle');
   let registered = false, busy = false, auth = null;
+  const NOTE_SIGNED_OUT = note.innerHTML; // the page's own text
+  const NOTE_NO_PASS = 'You are signed in. <a href="/passes">Register and get any pass</a> to show your score on the leaderboard.';
+  const NOTE_REVIEW = 'Your payment is being checked. Once the organisers approve your pass, your next runs count on the leaderboard.';
   const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
   async function call(path, body){
     const s = auth && (await auth.getClient()?.auth.getSession())?.data.session;
@@ -27,10 +30,11 @@ function createBoard(fmt){
   function show(d){
     registered = !!(d && d.registered);
     rowsEl.hidden = !registered; note.hidden = registered;
+    if (!registered) note.innerHTML = !d ? NOTE_SIGNED_OUT : d.review ? NOTE_REVIEW : NOTE_NO_PASS;
     if (!registered){ title.textContent = 'YOUR BEST'; return; }
     title.textContent = d.me ? `YOU · RANK #${d.me.rank} OF ${d.players}` : 'YOU · NOT RANKED YET';
     if (d.me) $('#lbYou').textContent = fmt(d.me.best);
-    rowsEl.innerHTML = '<div class="lb-cap"><span>LEADERBOARD · REGISTERED PLAYERS</span></div>' + (d.top.length
+    rowsEl.innerHTML = '<div class="lb-cap"><span>TOP 5 · PASS HOLDERS</span></div>' + (d.top.length
       ? d.top.map(r => `<div${d.me && d.me.rank === r.rank ? ' class="me"' : ''}><span>${r.rank}. ${esc(r.name)}</span><span>${fmt(r.score)}</span></div>`).join('')
       : '<div><span>NO SCORES YET. BE THE FIRST!</span><span></span></div>');
   }
