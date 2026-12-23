@@ -6,6 +6,7 @@ import { blob, call, token, type Data } from '@/lib/api';
 import { getConfig } from '@/lib/config';
 import { useLive } from '@/lib/live';
 import { dateTime, isHttp, NO_MSG, rupees, upper, type Msg } from '@/lib/ui';
+import { Pager, usePager } from './Pager';
 import { MsgLine, SignedAs } from './StaffHeader';
 
 const Link = ({ u, t }: { u: unknown; t: string }) =>
@@ -762,6 +763,7 @@ function EventTeams({ on }: { on: boolean }) {
   const shown: Data[] = (l.teams as Data[])
     .filter((t) => showMode === 'all' || (showMode === 'reg' ? t.registered : !t.registered))
     .filter((t) => !s || has(s, [t.team_name, t.form_team_id, t.team_id, t.bought_by, t.phone, t.email, t.player_names]));
+  const pager = usePager(shown, [l.id, showMode, s].join('|'));
   const n = l.teams ? l.teams.length : 0;
   const size = (x: Data) =>
     x.max_size === 1 ? 'SOLO' : 'TEAM OF ' + (x.min_size === x.max_size ? x.min_size : x.min_size + '–' + x.max_size);
@@ -884,9 +886,9 @@ function EventTeams({ on }: { on: boolean }) {
                 </td>
               </tr>
             ) : shown.length ? (
-              shown.map((t, i) => (
+              pager.rows.map((t, i) => (
                 <tr className={t.registered ? '' : 'notreg'} key={t.team_id}>
-                  <td>{i + 1}</td>
+                  <td>{pager.from + i + 1}</td>
                   <td>
                     <b>{t.team_name}</b>
                     <br />
@@ -952,6 +954,7 @@ function EventTeams({ on }: { on: boolean }) {
           </tbody>
         </table>
       </div>
+      <Pager p={pager} label="Teams of this event" />
       <p className="hint">{at ? 'Updated ' + dateTime(at) + '.' : ''}</p>
     </div>
   );
@@ -982,6 +985,7 @@ function Hackathon({ on }: { on: boolean }) {
     setD(r.data);
   }
 
+  const pager = usePager((d?.submissions as Data[]) || []);
   const r: Data = d?.round || {};
   const pub = !!r.published_at;
   const seg = (key: string, items: [string, string, boolean?][]) => (
@@ -1123,7 +1127,7 @@ function Hackathon({ on }: { on: boolean }) {
           </thead>
           <tbody>
             {d && d.submissions.length ? (
-              (d.submissions as Data[]).map((s, i) => (
+              pager.rows.map((s, i) => (
                 <tr key={s.team_id || i}>
                   <td>
                     {s.team_name}
@@ -1162,6 +1166,7 @@ function Hackathon({ on }: { on: boolean }) {
           </tbody>
         </table>
       </div>
+      <Pager p={pager} label="Submitted teams" />
     </div>
   );
 }
@@ -1402,6 +1407,7 @@ function Teams({ on, events }: { on: boolean; events: Data[] }) {
     // an event chosen: only the teams registered for it
     .filter((t) => !csvEvent || ((t.registered_events as string[]) || []).includes(csvEvent))
     .filter((t) => !s || has(s, [t.name, t.id, t.form_team_id, t.captain, t.captain_phone, t.captain_email]));
+  const pager = usePager(list, [showMode, csvEvent, s].join('|'));
   const isOpen = (id: string) => opened[id] ?? (!!s && list.length <= AUTO_OPEN);
 
   return (
@@ -1469,10 +1475,10 @@ function Teams({ on, events }: { on: boolean; events: Data[] }) {
           </thead>
           <tbody>
             {list.length ? (
-              list.map((t, i) => (
+              pager.rows.map((t, i) => (
                 <Fragment key={t.id}>
                   <tr className={isOpen(t.id) ? 'tm-open' : undefined}>
-                    <td>{i + 1}</td>
+                    <td>{pager.from + i + 1}</td>
                     <td>
                       <b>{t.name || '(no name yet)'}</b>
                       <br />
@@ -1569,6 +1575,7 @@ function Teams({ on, events }: { on: boolean; events: Data[] }) {
           </tbody>
         </table>
       </div>
+      <Pager p={pager} label="Teams" />
     </div>
   );
 }

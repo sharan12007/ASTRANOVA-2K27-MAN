@@ -33,3 +33,12 @@ tr.tm-open td{border-bottom:0}
 .tmem .hint{display:block}
 .tmem-pass{display:flex;flex-wrap:wrap;gap:6px}
 .tmem-pass .tag{white-space:normal;line-height:1.6}
+
+/* page buttons under a list (10 rows a page) */
+.pager{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 0}
+.pager button{font:9px var(--px);letter-spacing:.08em;background:none;border:2px solid var(--line);color:var(--silver2);min-width:44px;min-height:44px;padding:0 10px;cursor:pointer}
+.pager button:hover{border-color:var(--mint);color:var(--mint)}
+.pager button.on{background:var(--mint);border-color:var(--mint);color:var(--bg)}
+.pager button[disabled]{opacity:.4;pointer-events:none}
+.pager span{color:var(--muted)}
+.pager p{margin:0;flex:1 1 100%}
