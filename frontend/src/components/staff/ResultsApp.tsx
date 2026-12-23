@@ -5,6 +5,7 @@ import { getUser } from '@/lib/auth';
 import { call, type Data } from '@/lib/api';
 import { useLive } from '@/lib/live';
 import { dateTime, isHttp, NO_MSG, storeGet, storeSet, time, upper, type Msg } from '@/lib/ui';
+import { Pager, usePager } from './Pager';
 import { MsgLine, SignedAs } from './StaffHeader';
 
 const LABEL: Record<string, string> = {
@@ -23,6 +24,7 @@ export function ResultsApp() {
   const [d, setD] = useState<Data | null>(null);
   const [m, setM] = useState<Msg>(NO_MSG);
   const [busy, setBusy] = useState('');
+  const [q, setQ] = useState('');
   const pickRef = useRef('');
 
   const path = (p: string) => {
@@ -83,9 +85,11 @@ export function ResultsApp() {
   useLive(['entry_rounds', 'entries', 'entry_members', 'event_rounds', 'hackathon_submissions', 'teams', 'team_people'], load, undefined, view === 'main');
 
   async function setResult(entryId: string, result: string) {
+    const p = pick;
     setBusy(entryId + result);
-    const r = await call(path(pick), { method: 'POST', body: { entry_id: entryId, result: result || null } });
+    const r = await call(path(p), { method: 'POST', body: { entry_id: entryId, result: result || null } });
     setBusy('');
+    if (pickRef.current !== p) return; // another round was chosen meanwhile: keep that round on screen
     if (!r.ok) return setM({ text: upper(r.data.error), kind: 'err' });
     setM({ text: '✓ SAVED', kind: 'ok' });
     setD(r.data);
@@ -99,6 +103,18 @@ export function ResultsApp() {
     setM({ text: on ? '✓ PUBLISHED' : 'UNPUBLISHED', kind: 'ok' });
     setD(r.data);
   }
+
+  // Search and pages only change what is shown: every mark is saved at once, and the count and the limit cover all entries.
+  const s = q.trim().toLowerCase();
+  const entries = (d?.entries as Data[]) || [];
+  const shown = entries.filter(
+    (e) =>
+      !s ||
+      [e.team_name, e.team_id, e.submission?.project_title, ...(e.members as string[])].some((v) =>
+        String(v ?? '').toLowerCase().includes(s),
+      ),
+  );
+  const pager = usePager(shown, pick + '|' + s);
 
   if (view === 'loading')
     return (
@@ -135,6 +151,7 @@ export function ResultsApp() {
               pickRef.current = e.target.value;
               setPick(e.target.value);
               setD(null);
+              setQ('');
               load();
             }}
           >
@@ -164,6 +181,14 @@ export function ResultsApp() {
         <MsgLine m={m} />
       </div>
       <div className="box">
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          aria-label="Search teams"
+          placeholder="Search team, Team ID, player or project"
+          style={{ margin: '0 0 14px' }}
+        />
         <table className="list">
           <thead>
             <tr>
@@ -174,7 +199,7 @@ export function ResultsApp() {
             </tr>
           </thead>
           <tbody>
-            {(d?.entries || []).map((e: Data) => (
+            {pager.rows.map((e) => (
               <tr key={e.id}>
                 <td>
                   {e.team_name}
@@ -246,6 +271,8 @@ export function ResultsApp() {
             ))}
           </tbody>
         </table>
+        <Pager p={pager} label="Teams" />
+        {entries.length > 0 && !shown.length && <p className="hint">NO TEAM MATCHES.</p>}
         {d && !d.entries.length && (
           <p className="hint">No entries yet. For a desk round, entries appear here after they are checked in on the scanner.</p>
         )}

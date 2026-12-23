@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, type MouseEvent } from 'react';
+import '@/styles/pager.css';
 
-/** Rows shown on one page of an admin list. */
+/** Rows shown on one page of a staff list. */
 export const PAGE_SIZE = 10;
 
 /**
