@@ -11,6 +11,7 @@ import { roomOf } from '@/content/rooms';
 import { StepBar, type StepKey, type StepState } from '@/components/register/StepBar';
 import { track } from '@/lib/analytics';
 import { OfferLine, Was } from '@/components/passes/Offer';
+import { WhatsAppPopup } from '@/components/passes/WhatsAppPopup';
 import type { OfferInfo } from '@/lib/offer';
 
 type View = 'loading' | 'signedOut' | 'team' | 'broken';
@@ -683,6 +684,10 @@ export function TeamApp() {
   return (
     <>
       {header}
+      {/* same rule as the passes page: the Workshop group only for members who hold the Workshop Pass */}
+      <WhatsAppPopup
+        passIds={(v.passes as Data[]).filter((p) => !p.individual || p.holders?.includes(myEmail)).map((p) => p.id as string)}
+      />
       <main className={'wide-main reg step-' + step}>
         <StepBar current={step} state={stepState} onGo={goStep} />
         <p className={sb[0] + ' no-print'}>{sb[1]}</p>
