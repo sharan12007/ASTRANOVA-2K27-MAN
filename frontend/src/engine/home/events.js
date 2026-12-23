@@ -43,6 +43,7 @@ export function initEvents(ctx) {
         ${e.note ? `<p class="reg-msg evd-note">${e.note}</p>` : ''}
         ${meta.length ? `<div class="sum">${meta.map(([k, v]) => `<div><span>${k}</span><b>${v.split(' | ').join('<br>')}</b></div>`).join('')}</div>` : ''}
         ${sec('BRIEFING', e.about.map(p => `<p>${p}</p>`).join(''))}
+        ${e.domains ? sec('TRACKS & DOMAINS', list(e.domains)) : ''}
         ${e.rounds ? sec('ROUNDS', `<div class="evd-rounds">${e.rounds.map(r => `<div class="evd-round"><time>${r.when}</time><h6>${r.n}</h6>${r.p ? `<p>${r.p}</p>` : ''}</div>`).join('')}</div>`) : ''}
         ${e.rules ? sec(e.rulesTitle || 'HOW IT WORKS', list(e.rules)) : ''}
         ${e.example ? sec('EXAMPLE', `<p class="evd-team"><b>HOST:</b> ${e.example[0]}<br><b>PLAYER:</b> ${e.example[1]}</p>`) : ''}

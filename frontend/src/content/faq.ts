@@ -1,3 +1,5 @@
+import { HACK_DOMAINS } from './events';
+
 /** Frequently asked questions. Each answer is a list of lines (rendered with <br>). Also used for FAQPage structured data. */
 export interface Faq {
   q: string;
@@ -40,6 +42,7 @@ export const FAQS: Faq[] = [
     q: 'HOW DOES THE HACKATHON WORK?',
     a: [
       'Round 1 is online on 3 January: pick a problem statement from our sponsors and the organising team and build a working prototype. The top 10 teams come to campus on 9 January for the final, where they get a new problem statement, mentors to guide them, and a jury to present to.',
+      'Domains: ' + HACK_DOMAINS.join(', ') + '.',
     ],
   },
   {

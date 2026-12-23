@@ -2,6 +2,7 @@ import { pageMetadata } from '@/lib/seo';
 import { SimpleHeader } from '@/components/shared/SimpleHeader';
 import { PageFx } from '@/components/shared/PageFx';
 import { ABOUT } from '@/content/about';
+import { HACK_DOMAINS } from '@/content/events';
 import '@/styles/about.css';
 
 export const metadata = pageMetadata({
@@ -116,6 +117,7 @@ export default function AboutPage() {
                 <li>Round 1 online, 3 January</li>
                 <li>Top 10 teams: final on campus, 9 January</li>
                 <li>Teams of 3 or 4</li>
+                <li>Domains: {HACK_DOMAINS.join(', ')}</li>
               </ul>
             </div>
             <div className="track t-ws">
