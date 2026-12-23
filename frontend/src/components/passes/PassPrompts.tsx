@@ -64,8 +64,7 @@ export function PassPrompts({ views }: { views: Data[] | null }) {
           <p className="kicker">{'// NEXT STEP'}</p>
           <h2 id="wapop-title">Register for your events</h2>
           <p className="wapop-text">
-            Your {ask.rows.length > 1 ? 'passes are' : 'pass is'} approved, but you are not registered for any event in{' '}
-            {ask.rows.length > 1 ? 'them' : 'it'} yet.
+            Your pass only gets you in. To play, you must also register for the event you want. You have not registered yet.
           </p>
           <ul className="wagroups">
             {ask.rows.map((r) => (
