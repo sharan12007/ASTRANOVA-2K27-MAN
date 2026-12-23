@@ -5,6 +5,7 @@ import { getConfig } from '@/lib/config';
 import { getClient, onUserChange } from '@/lib/auth';
 import { useLive } from '@/lib/live';
 import { WhatsAppGroups } from './WhatsAppGroups';
+import { WhatsAppPopup } from './WhatsAppPopup';
 import '@/styles/tickets.css';
 
 /**
@@ -41,7 +42,9 @@ async function call(path: string) {
   return data;
 }
 
-export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
+/** askGroups: show the one-time WhatsApp popup here too (the profile page, where a sign-in lands; the pass desk has its own). */
+export function MyTickets({ title = 'MY TICKETS', askGroups = false }: { title?: string; askGroups?: boolean }) {
+  const [passIds, setPassIds] = useState<string[]>([]);
   const [list, setList] = useState<TeamView[] | null>(null);
   const [signedIn, setSignedIn] = useState(false);
   const [err, setErr] = useState('');
@@ -52,6 +55,7 @@ export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
       const s = (await getClient()?.auth.getSession())?.data.session;
       setMyEmail(String(s?.user?.email || '').toLowerCase());
       const mine = await call('/api/me/teams');
+      setPassIds(((mine?.teams || []) as { pass_ids?: string[] }[]).flatMap((t) => t.pass_ids || []));
       const views = await Promise.all(
         ((mine?.teams || []) as { id: string }[]).map((t) => call('/api/teams/' + encodeURIComponent(t.id))),
       );
@@ -79,6 +83,7 @@ export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
   if (!signedIn) return null;
   return (
     <section className="tickets-mine" aria-label="My tickets">
+      {askGroups && <WhatsAppPopup passIds={passIds} />}
       <p className="kicker">{'// ' + title}</p>
       {err && <p className="msg err">{err}</p>}
       {!list && !err && <p className="note">LOADING YOUR TICKETS…</p>}
