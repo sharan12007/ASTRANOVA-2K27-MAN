@@ -102,7 +102,7 @@ export interface Group {
 export const GROUPS = {
   tech: { label: 'TECH EVENTS', url: 'https://chat.whatsapp.com/IkBcaRulXZRA7UXuWRlejm' },
   paper: { label: 'PAPER PRESENTATION', url: 'https://chat.whatsapp.com/LpKt1F02WbbLoUouALtpUn' },
-  nontech: { label: 'NON-TECH EVENTS', url: 'https://chat.whatsapp.com/LpKt1F02WbbLoUouALtpUn' },
+  nontech: { label: 'NON-TECH EVENTS', url: 'https://chat.whatsapp.com/CSHg9K3y3nVHqWpVQvUfFO' },
   workshop: { label: 'WORKSHOP', url: 'https://chat.whatsapp.com/Fqf7QJTQ0kSGo3HP3RcvL1' },
   hackathon: { label: 'HACKATHON', url: 'https://chat.whatsapp.com/BwZMNjWCjO52ImHT7LvKmQ' },
   flagship: { label: 'FLAGSHIP', url: 'https://chat.whatsapp.com/KO8ym1iBof9JMg3e7mqBYL' },
