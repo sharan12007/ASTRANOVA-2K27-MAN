@@ -102,23 +102,29 @@ async function passCatalog(c) {
       where p.active order by p.sort_order, p.id`)).rows;
 }
 
+const SOME_TAKEN = 'some members already have a workshop, and each person can join only one: choose it for the others under WORKSHOP PER MEMBER';
+const ALL_TAKEN = 'both workshops run at the same time, so each person can join only one';
+
 // For the team page: every pass with its price and whether it can be added now.
 async function passOptions(teamId) {
-  const [held, all, membersRes, holders] = await Promise.all([
+  const [held, all, membersRes, canBuy] = await Promise.all([
     teams.teamPassIds(teamId),
     passCatalog(),
     db.query(`select count(*)::int as n from team_people where team_id = $1 and status = 'accepted'`, [teamId]),
-    teams.individualHolders(teamId)
+    teams.individualCanBuy(teamId)
   ]);
   const members = membersRes.rows[0].n;
   return all.map(p => {
-    // an individual pass some members already hold: the captain buys it only for the others
-    const someHold = teams.isIndividual(p.id) && !!(holders.get(p.id) || new Set()).size;
+    // a workshop: one per person. For the whole team only while nobody has one yet; else for the members left
+    const ind = teams.isIndividual(p.id);
+    const taken = ind && canBuy.length < members;
     return {
       id: p.id, title: p.title, price: pricing.priceNow(p.amount), list_price: Number(p.amount), sale_until: p.sale_until, solo_ok: p.solo_ok,
       min_team: p.min_team, max_team: p.max_team,
-      held: held.includes(p.id) || someHold,
-      blocked: blockReason(p.id, held, [], p, members) || (someHold ? 'some members already hold it' : null)
+      individual: ind,
+      can_buy_for: ind ? canBuy : null, // the members without a workshop (a payment under review counts)
+      held: held.includes(p.id),
+      blocked: blockReason(p.id, held, [], p, members) || (taken ? (canBuy.length ? SOME_TAKEN : ALL_TAKEN) : null)
     };
   });
 }
@@ -153,8 +159,8 @@ async function lockTeamForPay(c, teamId, user) {
 
 // body: { passes: [ids] }  → a new payment for every member (the team buys these passes)
 //       { members: true }  → the team's passes for the members who have not paid yet
-//       { individual: 'workshop', emails: [..] } → an individual pass the team already has, for the
-//         members ticked who do not hold it (e.g. they joined after the team bought it)
+//       { individual: 'workshop-ai', emails: [..] } → one workshop, for the members ticked
+//         (each person holds at most one workshop; members of one team may take different ones)
 async function createPayment(teamId, user, body) {
   const upi = await upiSettings();
   if (!upi.upi_id) throw new HttpError(503, 'payments open soon: the organisers are still setting up UPI');
@@ -172,22 +178,18 @@ async function createPayment(teamId, user, body) {
       const pass = catalog.find(p => p.id === passId);
       if (!pass || !teams.isIndividual(passId)) throw new HttpError(400, 'individual: not a per-person pass');
       if (pass.sale_until && Date.now() >= new Date(pass.sale_until).getTime()) throw new HttpError(409, `${pass.title} registration is closed`);
-      const holdersNow = (await teams.individualHolders(teamId, c)).get(passId);
-      if (!held.includes(passId) && !(holdersNow && holdersNow.size)) {
-        throw new HttpError(409, `your team does not have the ${pass.title} yet: choose it in the pass list`);
-      }
-      const can = new Set(await teams.individualCanBuy(teamId, passId, c));
+      const can = new Set(await teams.individualCanBuy(teamId, c));
       emails = [...new Set((Array.isArray(body.emails) ? body.emails : []).map(x => String(x).trim().toLowerCase()))];
       if (!emails.length) throw new HttpError(400, 'emails: tick at least one member');
       const bad = emails.find(e => !can.has(e));
-      if (bad) throw new HttpError(409, `${bad} already holds the ${pass.title} (or a payment for it is under review), or is not in your team`);
+      if (bad) throw new HttpError(409, `${bad} already has a workshop (or a payment for one is under review), or is not in your team. Each person can join only one workshop`);
       emails = people.map(p => p.email).filter(e => emails.includes(e)); // in team order
       passIds = [passId];
     } else if (body && body.members) {
       kind = 'members';
-      // an individual pass (the Workshop Pass) is per person: members who join later need not buy it
+      // an individual pass (a workshop) is per person: members who join later need not buy it
       passIds = held.filter(id => !teams.isIndividual(id));
-      if (!passIds.length) throw new HttpError(409, held.length ? 'nothing to pay: the Workshop Pass is per person, so new members do not need it' : 'your team has no passes yet: choose passes first');
+      if (!passIds.length) throw new HttpError(409, held.length ? 'nothing to pay: a workshop is per person, so new members do not need it' : 'your team has no passes yet: choose passes first');
       const unpaid = people.filter(p => !p.covered).map(p => p.email);
       if (!unpaid.length) throw new HttpError(409, 'every member has already paid');
       // Each member pays only for the passes they do not hold yet (someone may have bought the Tech Pass alone
@@ -214,9 +216,12 @@ async function createPayment(teamId, user, body) {
         if (!pass) throw new HttpError(400, `passes: unknown pass "${id}"`);
         const why = blockReason(id, held, want.filter(x => x !== id), pass, people.length);
         if (why) throw new HttpError(409, `${pass.title}: ${why}`);
-        if (teams.isIndividual(id) && ((await teams.individualHolders(teamId, c)).get(id) || new Set()).size) {
-          throw new HttpError(409, `${pass.title}: some members already hold it. Buy it only for the others (WORKSHOP PASS FOR MEMBERS on your team page)`);
-        }
+      }
+      const shops = want.filter(teams.isIndividual);
+      if (shops.length > 1) throw new HttpError(409, `choose one workshop: ${ALL_TAKEN}`);
+      if (shops.length) {
+        const can = await teams.individualCanBuy(teamId, c);
+        if (can.length < people.length) throw new HttpError(409, can.length ? SOME_TAKEN : ALL_TAKEN);
       }
       const unpaid = people.filter(p => !p.covered);
       if (held.some(id => !teams.isIndividual(id)) && unpaid.length) {
@@ -293,13 +298,19 @@ async function submitPayment(teamId, user, paymentId, body) {
       if (p.pass_ids.some(id => held.includes(id))) throw new HttpError(409, 'the team already has one of these passes. Cancel this payment and make a new one');
       if (emails.some(e => !p.emails.includes(e))) throw new HttpError(409, 'someone joined the team after this payment was made. Cancel it and make a new payment');
     }
+    // one workshop per person, checked again: another payment may have been sent since this one was opened
+    if (p.pass_ids.some(teams.isIndividual)) {
+      const taken = await teams.individualTaken(p.emails, c);
+      if (taken.size) throw new HttpError(409, `${[...taken].join(', ')} already has a workshop, and each person can join only one. If you have already paid this, contact the organisers with your UTR`);
+    }
     await c.query(
       `update payments set status = 'review', utr = $2, screenshot = $3, screenshot_type = $4, screenshot_hash = $5,
               submitted_at = now()
         where id = $1`, [paymentId, utr, buf, m[1], hash]);
     if (p.kind === 'passes' || p.kind === 'individual') {
-      const catalog = await passCatalog(c);
-      const listOf = id => Number(catalog.find(x => x.id === id).amount);
+      // every pass, also one taken off sale after this payment was opened: its money may already be sent
+      const amounts = new Map((await c.query('select id, amount from pass_types where id = any($1)', [p.pass_ids])).rows.map(x => [x.id, Number(x.amount)]));
+      const listOf = id => amounts.get(id);
       // the orders carry the price this payment was opened with, not today's
       const early = pricing.isOffer(p.per_person, p.pass_ids.map(listOf));
       for (const passId of p.pass_ids) {
@@ -378,7 +389,9 @@ async function teamPayments(teamId) {
     // opened while the team was smaller than its passes need now: no more QR to pay it, only its UTR is taken
     // (it may have been paid already)
     p.too_small = catalog.filter(x => p.pass_ids.includes(x.id)).map(x => { const w = teamTooSmall(x, members); return w && `${x.title} ${w}`; }).find(Boolean) || null;
-    if (upi.upi_id && !p.expired && !p.too_small) {
+    // opened for a pass that is no longer sold (the older single Workshop Pass): no more QR, only its UTR is taken
+    p.replaced = p.pass_ids.some(id => !catalog.some(x => x.id === id));
+    if (upi.upi_id && !p.expired && !p.too_small && !p.replaced) {
       p.upi_link = upiLink(upi, p);
       p.upi_qr = await QRCode.toDataURL(p.upi_link, { errorCorrectionLevel: 'M', margin: 2, width: 320 });
     }
@@ -436,7 +449,7 @@ async function approve(actor, id) {
     await c.query(`update payments set status = 'approved', decided_by = $2, decided_at = now(), reason = null where id = $1`, [id, actor]);
     await c.query(`update orders set status = 'paid', paid_at = now() where payment_id = $1 and status = 'review'`, [id]);
     // the members this payment covers can now play, and the team QR appears
-    // (an individual pass, e.g. the Workshop Pass for some members: only they hold it; it pays for no team pass)
+    // (an individual pass, e.g. a workshop for some members: only they hold it; it pays for no team pass)
     if (p.kind !== 'individual') {
       await c.query(`update team_people set paid = true where team_id = $1 and email = any($2) and status = 'accepted'`, [p.team_id, p.emails]);
     }
@@ -475,18 +488,21 @@ async function settleTeam(c, teamId) {
   const shrunk = (await c.query(
     `delete from entry_members em using team_people tp
       where em.team_id = $1 and tp.team_id = em.team_id and tp.email = em.email and not tp.paid
+        and em.event_id not in (select event_id from pass_events where pass_id = any($2)) -- workshops: settled below, by who holds them
         and not exists (select 1 from entry_rounds er where er.entry_id = em.entry_id and er.checked_in_at is not null)
-      returning em.entry_id`, [teamId])).rows.map(r => r.entry_id);
-  // an individual pass's events (the Workshop): players who no longer hold that pass leave the line-up
+      returning em.entry_id`, [teamId, teams.INDIVIDUAL])).rows.map(r => r.entry_id);
+  // an individual pass's events (the workshops): players who no longer hold a pass for it leave the line-up
   const holders = await teams.individualHolders(teamId, c);
-  for (const passId of teams.INDIVIDUAL) {
+  const indEvents = (await c.query(
+    `select event_id, array_agg(pass_id) as passes from pass_events where pass_id = any($1) group by event_id`, [teams.INDIVIDUAL])).rows;
+  for (const ev of indEvents) {
     const out = await c.query(
       `delete from entry_members em
-        where em.team_id = $1 and em.event_id in (select event_id from pass_events where pass_id = $2)
+        where em.team_id = $1 and em.event_id = $2
           and not (em.email = any($3::text[]))
           and not exists (select 1 from entry_rounds er where er.entry_id = em.entry_id and er.checked_in_at is not null)
         returning em.entry_id`,
-      [teamId, passId, [...(holders.get(passId) || [])]]);
+      [teamId, ev.event_id, ev.passes.flatMap(id => [...(holders.get(id) || [])])]);
     shrunk.push(...out.rows.map(r => r.entry_id));
   }
   // entries that became smaller than their event allows (only those that lost a player just now: a line-up
@@ -534,9 +550,8 @@ async function reopen(actor, id) {
         `select id from payments where upper(utr) = upper($1) and id <> $2 and status in ('review', 'approved') limit 1`, [p.utr, id]);
       if (used.rows.length) throw new HttpError(409, `its UTR has been used for payment ${used.rows[0].id} since; leave this one rejected`);
     }
-    if (p.kind === 'individual') {
-      const holders = (await teams.individualHolders(p.team_id, c)).get(p.pass_ids[0]) || new Set();
-      if (p.emails.some(e => holders.has(e))) throw new HttpError(409, 'one of these members holds this pass again since; leave this one rejected');
+    if (p.pass_ids.some(teams.isIndividual) && (await teams.individualTaken(p.emails, c)).size) {
+      throw new HttpError(409, 'one of these members has a workshop again since; leave this one rejected');
     }
     if (p.kind === 'passes') {
       const held = await teams.teamPassIds(p.team_id, c);

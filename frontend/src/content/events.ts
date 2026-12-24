@@ -49,6 +49,7 @@ export const PRIZE_POOL = 100000;
 export const rupees = (n: number) => '₹' + n.toLocaleString('en-IN');
 
 const FEWER = 'A team may play with fewer members on the day, but not with new ones.';
+const WORKSHOP_RULES = ['Both workshops run at the same time, so each person can join only one.', 'Each workshop has its own pass, per person. It opens only that workshop.', 'In a team, different members can take different workshops.'];
 /** Hackathon tracks, as on the AstraHack poster. Shown on the event card, in the briefing, the About page and the FAQ. */
 export const HACK_DOMAINS = ['AI & Machine Learning', 'Web3 & Blockchain', 'Full Stack & Cloud', 'Cybersecurity', 'FinTech'];
 export const EVENTS: AstraEvent[] = [
@@ -83,11 +84,17 @@ export const EVENTS: AstraEvent[] = [
    judge:'Round 1: the 6 teams with the most oxygen left at the end of the game reach the final. Final: the Imposter wins by surviving the tribunal; otherwise the Guardian team with the highest score is champion.',
    split:FEWER},
 
-  {id:'workshop', c:'ws', feat:'ws', i:'bulb', t:'WORKSHOP',
-   d:'A hands‑on session with an industry or academic expert on a current technology.',
+  {id:'workshop-docker', c:'ws', feat:'ws', i:'bulb', t:'DOCKER & KUBERNETES WORKSHOP',
+   d:'Containerization and Deployment: a hands‑on workshop on Docker and Kubernetes.',
    foot:'HANDS-ON', when:'DAY 2 · 09 JAN 2027 · 2:30-4:00 PM',
-   about:['A hands‑on technical session led by an industry or academic expert, designed to give students practical exposure to a current technology.'],
-   rules:['The workshop topic and resource person will be announced in due course.']},
+   about:['Docker & Kubernetes – Containerization and Deployment.', 'A hands‑on workshop on packaging applications in containers with Docker and deploying them with Kubernetes.'],
+   rules:WORKSHOP_RULES},
+
+  {id:'workshop-ai', c:'ws', feat:'ws', i:'bulb', t:'LLMS & AGENTIC AI WORKSHOP',
+   d:'All About LLMs & Introduction to Agentic AI: build a basic AI‑powered chatbot and see how AI agents work.',
+   foot:'HANDS-ON', when:'DAY 2 · 09 JAN 2027 · 2:30-4:00 PM',
+   about:['All About LLMs & Introduction to Agentic AI.', 'Explore the fundamentals of Large Language Models (LLMs), understanding what they are, how they work, and how they power modern AI applications.', 'The session will include a hands‑on demonstration of integrating an LLM into an application and building a basic AI‑powered chatbot. It will then introduce the concepts of Agentic AI, exploring how AI agents work, interact with tools, and perform tasks autonomously.', 'The workshop aims to provide participants with a practical foundation in LLMs and an introductory understanding of building intelligent, AI‑driven applications.'],
+   rules:WORKSHOP_RULES},
 
   {id:'paper-presentation', prize:[1500, 500], c:'tech', feat:'paper', i:'doc', t:'PAPER PRESENTATION',
    d:'Present original research and technical ideas to a panel of evaluators, then take their questions.',

@@ -341,6 +341,7 @@ function screenshotFolder_(passIds) {
 
 // The Drive folder of the first screenshot uploaded through this pass's form, or null.
 function formFolder_(passId) {
+  if (/^workshop-/.test(passId)) passId = 'workshop'; // both workshops: the Workshop form's folder
   const tab = Object.keys(SITE_PASS).filter(function (k) { return SITE_PASS[k] === passId; })[0];
   const sh = tab && getSpreadsheet_().getSheetByName(tab);
   if (!sh || sh.getLastRow() < 2) return null;

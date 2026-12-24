@@ -608,6 +608,53 @@ const MIGRATIONS = [
           group by 1, 2 order by 1, 2`);
       console.log('[db] teams under 3 people that already have the pass: ' + (rows.map(r => `${r.pass_id} ${r.status} ${r.n}`).join(', ') || 'none'));
     }
+  },
+  {
+    version: 23,
+    name: 'two workshops at the same time, Rs 150 each, one per person: Docker & Kubernetes, and LLMs & Agentic AI',
+    async run(c) {
+      const old = (await c.query(`select sort_order from events where id = 'workshop'`)).rows[0];
+      const sort = old ? old.sort_order : 0;
+      // room for a second workshop in the lists
+      await c.query('update events set sort_order = sort_order + 1 where sort_order > $1', [sort]);
+      await c.query('update pass_types set sort_order = sort_order + 1 where sort_order > 4');
+      for (const [i, [id, title]] of [
+        ['workshop-docker', 'DOCKER & KUBERNETES WORKSHOP'],
+        ['workshop-ai', 'LLMS & AGENTIC AI WORKSHOP']
+      ].entries()) {
+        await c.query(
+          `insert into events (id, title, category, min_size, max_size, max_entries, capacity, sort_order)
+           values ($1, $2, 'tech', 1, 4, 4, null, $3) on conflict (id) do nothing`, [id, title, sort + i]);
+        await c.query(
+          `insert into event_rounds (event_id, round_no, name, starts_at, ends_at, max_qualifiers, online)
+           values ($1, 1, 'WORKSHOP', $2, $3, null, false) on conflict do nothing`, [id, T('09', '14:30'), T('09', '16:00')]);
+        await c.query(
+          `insert into pass_types (id, title, amount, active, sort_order) values ($1, $2, 150, true, $3)
+           on conflict (id) do nothing`, [id, title + ' PASS', 4 + i]);
+        // the older single Workshop Pass opens either workshop: its holder is registered for one of them
+        await c.query(`insert into pass_events (pass_id, event_id) values ($1, $1), ('workshop', $1) on conflict do nothing`, [id]);
+      }
+      // The single Workshop Pass is no longer sold. Payments and orders for it stay valid.
+      await c.query(`update pass_types set active = false where id = 'workshop'`);
+      const { rows } = await c.query(
+        `select status, count(*)::int as n from payments where 'workshop' = any(pass_ids) and status <> 'cancelled' group by 1 order by 1`);
+      console.log('[db] payments for the single Workshop Pass: ' + (rows.map(r => `${r.status} ${r.n}`).join(', ') || 'none'));
+
+      // The single workshop event goes: desk staff of it get both, and a line-up for it is taken out
+      // (its players keep their pass and register for one of the two). A checked-in one would stay.
+      await c.query(
+        `update staff set events = array_remove(events, 'workshop') || array['workshop-docker', 'workshop-ai'] where 'workshop' = any(events)`);
+      const gone = await c.query(
+        `delete from entries e where e.event_id = 'workshop'
+            and not exists (select 1 from entry_rounds r where r.entry_id = e.id and r.checked_in_at is not null)
+          returning e.team_id`);
+      if (gone.rowCount) {
+        await c.query(`insert into audit_log (actor, action, details) values ('migration 23', 'workshop entries to register again', $1)`,
+          [JSON.stringify({ team_ids: gone.rows.map(r => r.team_id) })]);
+      }
+      console.log(`[db] line-ups of the single workshop to register again: ${gone.rowCount}`);
+      await c.query(`delete from events where id = 'workshop' and not exists (select 1 from entries where event_id = 'workshop')`);
+    }
   }
 
 ];

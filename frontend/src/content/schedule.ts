@@ -184,7 +184,18 @@ export const SCHEDULE: ScheduleDay[] = [
           'imposter-the-code',
           true,
         ),
-        n('2:30-4:00 PM', 'WORKSHOP', 'Hands-on session. Details to be shared.', 'workshop'),
+        n(
+          '2:30-4:00 PM',
+          'WORKSHOP · DOCKER & KUBERNETES',
+          'Containerization and Deployment. Runs at the same time as the other workshop: pick one.',
+          'workshop-docker',
+        ),
+        n(
+          '2:30-4:00 PM',
+          'WORKSHOP · LLMS & AGENTIC AI',
+          'All About LLMs & Introduction to Agentic AI. Runs at the same time as the other workshop: pick one.',
+          'workshop-ai',
+        ),
         n('4:15 PM', 'VALEDICTORY', 'Prize distribution for all events.', undefined, true),
       ],
       non: [

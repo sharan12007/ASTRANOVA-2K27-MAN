@@ -46,9 +46,12 @@ export const FAQS: Faq[] = [
     ],
   },
   {
-    q: 'WHAT IS THE WORKSHOP ABOUT?',
+    q: 'WHAT ARE THE WORKSHOPS ABOUT?',
     a: [
-      'A hands‑on session on Day 2, led by an industry or academic expert, on a current technology. The topic and resource person will be announced in due course.',
+      'There are two workshops on Day 2 (9 January), 2:30 to 4:00 PM, both at the same time:',
+      '1. Docker & Kubernetes – Containerization and Deployment.',
+      '2. All About LLMs & Introduction to Agentic AI, with a hands‑on demonstration of building a basic AI‑powered chatbot.',
+      'Each workshop has its own pass, ₹150 per person, and each person can join only one. In a team, different members can take different workshops.',
     ],
   },
 ];

@@ -5,7 +5,7 @@ export const ABOUT = {
     'ASTRANOVA 2K27 is a two-day IT technical symposium at Coimbatore Institute of Technology, ' +
     'welcoming UG and PG students from all disciplines and from colleges across Tamil Nadu. ' +
     'Compete, collaborate and learn through technical competitions, game-based coding challenges, a hackathon, ' +
-    'a paper presentation and a hands-on workshop, plus non-technical events and our flagship event.',
+    'a paper presentation and two hands-on workshops, plus non-technical events and our flagship event.',
   /** Quick facts shown as tiles under the text. */
   facts: [
     { k: 'WHEN', v: '08–09 JAN 2027', s: 'Check-in opens 8:30 AM on Day 1' },

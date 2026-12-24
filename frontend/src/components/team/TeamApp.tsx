@@ -80,7 +80,7 @@ interface TeamDraft {
   invite?: string;
   rename?: string;
   utr?: string;
-  indPick?: string[];
+  shopPick?: Record<string, string>;
 }
 
 /**
@@ -92,8 +92,8 @@ interface TeamDraft {
 export function TeamApp() {
   const [view, setView] = useState<View>('loading');
   const [broken, setBroken] = useState('Please try again later.');
-  // the Workshop Pass for members who joined without it (ticked by the captain)
-  const [indPick, setIndPick] = useState<Set<string>>(new Set());
+  // one workshop per person: member → the workshop pass the captain picked for them
+  const [shopPick, setShopPick] = useState<Record<string, string>>({});
   const [signInHref, setSignInHref] = useState('/register');
   const [T, setT] = useState<Data | null>(null);
   const [myEmail, setMyEmail] = useState('');
@@ -190,10 +190,10 @@ export function TeamApp() {
       invite,
       rename: renameDirty.current ? rename : undefined,
       utr,
-      indPick: [...indPick],
+      shopPick,
     };
     writeDraft('team:' + teamId.current, d);
-  }, [draftReady, step, picked, ticks, invite, rename, utr, indPick]);
+  }, [draftReady, step, picked, ticks, invite, rename, utr, shopPick]);
   useEffect(() => {
     if (!draftReady || !teamId.current) return;
     if (shot) writeDraft('teamshot:' + teamId.current, shot); // big: kept apart, so a full storage never loses the rest
@@ -205,14 +205,17 @@ export function TeamApp() {
   const canEdit = () => isCaptain() && !T!.team.locked;
   const accepted = (v = T) => ((v?.people as Data[]) || []).filter((x) => x.status === 'accepted');
   const invited = (v = T) => ((v?.people as Data[]) || []).filter((x) => x.status === 'invited');
-  // the Workshop Pass is per person: only the team's shared passes leave someone unpaid
+  // a workshop is per person: only the team's shared passes leave someone unpaid
   const unpaid = (v = T) => ((v?.due_per_person?.count || 0) > 0 ? accepted(v).filter((x) => !x.paid && !x.in_review) : []);
   const awaiting = (v = T) => ((v?.payments as Data[]) || []).find((p) => p.status === 'awaiting');
   const person = (email: string) => (T?.people as Data[]).find((x) => x.email === email);
   const nameOf = (email: string) => person(email)?.name || email;
   const first = (email: string) => firstName(person(email)?.name, email);
   const passTitle = (id: string) =>
-    (T?.pass_options as Data[])?.find((p) => p.id === id)?.title || allPasses.find((p) => p.id === id)?.title || id;
+    (T?.pass_options as Data[])?.find((p) => p.id === id)?.title ||
+    allPasses.find((p) => p.id === id)?.title ||
+    (T?.passes as Data[])?.find((p) => p.id === id)?.title ||
+    (id === 'workshop' ? 'WORKSHOP PASS' : id);
   const me = () => accepted().find((x) => x.email === myEmail) || null;
   const nextCaptain = () => accepted().find((x) => x.email !== myEmail) || null;
   const pendingNames = (v = T) => invited(v).map((x) => firstName(x.name, x.email));
@@ -277,7 +280,7 @@ export function TeamApp() {
     const what = title ? `To play ${title} you need ` : 'You need ';
     let text = missing.length ? what + andList(missing) + '.' : '';
     if (!opts.length) text = (title ? title + ': ' : '') + 'this event is not in any pass on sale right now.';
-    else if (!captain) text += ` Ask your captain to add the ${(pick || opts[0]).title}. Every member gets the same passes.`;
+    else if (!captain) text += ` Ask your captain to add the ${(pick || opts[0]).title}.${opts[0].individual ? '' : ' Every member gets the same passes.'}`;
     else if (v.team.locked) text += ' Registration is closed.';
     else if (awaiting(v)) text += ' Finish or cancel the payment that is waiting first.';
     else if (!pick && short > 0 && !opts[0].held)
@@ -345,7 +348,7 @@ export function TeamApp() {
           setRename(d.rename);
         }
         if (d.utr) setUtr(d.utr);
-        if (d.indPick) setIndPick(new Set(d.indPick));
+        if (d.shopPick) setShopPick(d.shopPick);
       }
       const s = readDraft<string>('teamshot:' + teamId.current);
       if (typeof s === 'string' && s.startsWith('data:image/')) setShot(s);
@@ -630,7 +633,9 @@ export function TeamApp() {
   const uNow = u.filter((x) => missesOf(x) === missesOf(u[0]));
   const uEach = Number(uNow[0]?.passes_due?.amount) || 0;
   const indiv = (v.passes as Data[]).filter((p) => p.individual && p.status === 'paid');
-  const indBuy = (v.passes as Data[]).filter((p) => p.individual && (p.can_buy_for as string[] | undefined)?.length);
+  // the workshops, and the members who have none yet (at most one per person)
+  const shops = ((v.pass_options as Data[]) || []).filter((o) => o.individual);
+  const shopFor = (shops[0]?.can_buy_for as string[] | undefined) || [];
   const qrPasses = (v.passes as Data[])
     .filter((p) => p.status === 'paid' && (!p.individual || p.holders?.length))
     .map((p) => ({ title: p.title as string, who: p.individual && !t.solo ? (p.holders as string[]).map(nameOf).join(', ') : '' }));
@@ -659,6 +664,7 @@ export function TeamApp() {
   let sb: [string, string];
   if (t.locked) sb = ['okbar', 'Registration is closed. This is your final team and line-up.'];
   else if (aw?.too_small && isCaptain()) sb = ['warnbar', 'The payment you opened is for a team that is too small now: see step 4.'];
+  else if (aw?.replaced && isCaptain()) sb = ['warnbar', 'The payment you opened is for the old Workshop Pass: see step 4.'];
   else if (aw && isCaptain()) sb = ['warnbar', 'Next: pay ' + rupees(aw.amount) + ' by UPI, then send the UTR and the screenshot (step 4).'];
   else if (!hasPasses)
     sb = [
@@ -935,6 +941,8 @@ export function TeamApp() {
         return 'Tech and Non-Tech cannot be combined: choose the Tech + Non-Tech Pass.';
       if (id === 'tech-non-tech' && (other.includes('tech') || other.includes('non-tech'))) return 'It already covers Tech and Non-Tech.';
       if ((id === 'tech' || id === 'non-tech') && other.includes('tech-non-tech')) return 'Already in the Tech + Non-Tech Pass.';
+      if (o.individual && other.some((x) => opts.find((y) => y.id === x)?.individual))
+        return 'Both workshops run at the same time: one per person.' + (n > 1 ? ' For different members, use WORKSHOP PER MEMBER below.' : '');
       return '';
     };
     const evsOf = (id: string) => (allPasses.find((p) => p.id === id)?.events || []).map((e: Data) => e.title);
@@ -950,6 +958,7 @@ export function TeamApp() {
           <p className="hint">
             {hasPasses ? 'Add more passes:' : 'Tick one or more passes.'}{' '}
             {t.solo ? 'You pay for yourself.' : 'Everyone in the team gets the same passes: price × ' + pl(n, 'member', 'members') + '.'}
+            {n > 1 && shops.length > 0 ? ' Workshops can also be picked per member, below.' : ''}
             {n < 2 ? ' Alone, only passes with an event one person can play are open.' : ''}
           </p>
           {offer && <OfferLine offer={offer} />}
@@ -990,6 +999,7 @@ export function TeamApp() {
               );
             })}
           </div>
+          {!t.solo && n > 1 && shopPicker()}
         </>
       );
     const canNext = isCaptain() && pickedNow.length > 0;
@@ -1036,6 +1046,68 @@ export function TeamApp() {
     );
   }
 
+  /** A team: the captain picks a workshop for each member (or none). One payment per workshop. */
+  function shopPicker(): ReactNode {
+    if (!shops.length || !shopFor.length) return null;
+    const pick = (email: string, id: string) =>
+      setShopPick((s) => {
+        const nx = { ...s };
+        if (nx[email] === id) delete nx[email];
+        else nx[email] = id;
+        return nx;
+      });
+    return (
+      <div className="shoppick">
+        <p className="section-title">{'// WORKSHOP PER MEMBER'}</p>
+        <p className="hint">
+          Different members can take different workshops. Tap who joins which one: both run at the same time, so it is one per
+          person. Each workshop is its own payment.
+        </p>
+        {shops.map((o) => {
+          const who = shopFor.filter((e) => shopPick[e] === o.id);
+          const closed = o.sale_until && new Date(o.sale_until).getTime() <= Date.now();
+          if (closed) return null;
+          return (
+            <div className="shop" key={o.id}>
+              <p>
+                <b>{o.title}</b>
+                <span className="pp">
+                  <Was price={wasOf(o)} />
+                  {rupees(o.price)} / person
+                </span>
+              </p>
+              <div className="avs pickrow">
+                {shopFor.map((e) => (
+                  <button
+                    type="button"
+                    className={'avchip' + (shopPick[e] === o.id ? ' on' : '')}
+                    aria-pressed={shopPick[e] === o.id}
+                    key={e}
+                    onClick={() => pick(e, o.id)}
+                  >
+                    <Avatar name={nameOf(e)} />
+                    {first(e)}
+                  </button>
+                ))}
+              </div>
+              <button
+                className="pbtn mint wide"
+                type="button"
+                disabled={!who.length || busy === 'payInd'}
+                onClick={() => startPayment({ individual: o.id, emails: who }, 'payInd')}
+                data-track="pay_click"
+                data-track-label="PAY FOR WORKSHOP"
+              >
+                {who.length ? 'PAY ' + rupees(o.price * who.length) + ' FOR ' + pl(who.length, 'MEMBER', 'MEMBERS') : 'TAP WHO JOINS'}
+              </button>
+            </div>
+          );
+        })}
+        <Line m={payMsg} />
+      </div>
+    );
+  }
+
   /* ================= STEP 4 · PAY ================= */
   function payStep() {
     const n = accepted().length;
@@ -1046,7 +1118,6 @@ export function TeamApp() {
     const hist = (v.payments as Data[]).filter((p) => p.status !== 'awaiting');
     const wait = waitLine();
     const showMembers = canEdit() && hasPasses && u.length > 0 && !aw;
-    const showInd = canEdit() && !t.solo && !aw && indBuy.length > 0;
     let cta: ReactNode = null;
 
     let main: ReactNode;
@@ -1130,7 +1201,7 @@ export function TeamApp() {
           {busy === 'pay' ? 'PREPARING…' : '▶ PAY ' + rupees(total)}
         </button>
       );
-    } else if (!showMembers && !showInd) {
+    } else if (!showMembers) {
       main = (
         <p className="hint">
           {review
@@ -1173,53 +1244,6 @@ export function TeamApp() {
               </button>
             </div>
           )}
-          {showInd &&
-            indBuy.map((p) => {
-              const opt = (v.pass_options as Data[]).find((o) => o.id === p.id);
-              const price = opt?.price || 0;
-              const forWho = p.can_buy_for as string[];
-              const ticked = forWho.filter((e) => indPick.has(e));
-              return (
-                <div className="no-print indbuy" key={p.id}>
-                  <p className="warnbar" style={{ margin: '14px 0 10px' }}>
-                    {p.title} is per person, and {andList(forWho.map(first))} {forWho.length === 1 ? 'does' : 'do'} not
-                    hold it yet. Tick who should get it: <Was price={wasOf(opt)} />
-                    {rupees(price)} each.
-                  </p>
-                  <div className="avs pickrow">
-                    {forWho.map((e) => (
-                      <button
-                        type="button"
-                        className={'avchip' + (indPick.has(e) ? ' on' : '')}
-                        aria-pressed={indPick.has(e)}
-                        key={e}
-                        onClick={() =>
-                          setIndPick((s) => {
-                            const nx = new Set(s);
-                            if (nx.has(e)) nx.delete(e);
-                            else nx.add(e);
-                            return nx;
-                          })
-                        }
-                      >
-                        <Avatar name={nameOf(e)} />
-                        {first(e)}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    className="pbtn mint"
-                    type="button"
-                    disabled={!ticked.length || busy === 'payInd'}
-                    onClick={() => startPayment({ individual: p.id, emails: ticked }, 'payInd')}
-                    data-track="pay_click"
-                    data-track-label="PAY FOR INDIVIDUAL PASS"
-                  >
-                    {ticked.length ? 'PAY ' + p.title + ' FOR ' + pl(ticked.length, 'MEMBER', 'MEMBERS') + ' · ' + rupees(price * ticked.length) : 'TICK WHO GETS THE ' + p.title}
-                  </button>
-                </div>
-              );
-            })}
           <Line m={payMsg} />
           {hist.length > 0 && (
             <div className="no-print">
@@ -1281,7 +1305,13 @@ export function TeamApp() {
           {'// PAY BY UPI · ' + p.id}
         </p>
         <div className="amt">{rupees(p.amount)}</div>
-        {p.too_small ? (
+        {p.replaced ? (
+          <p className="warnbar" style={{ margin: 0 }}>
+            {what}. This pass is now two separate workshops, so this payment is closed. Not paid yet? Do not pay this:
+            cancel it below and choose your workshop. Already paid it? Send the UTR and the screenshot below: once it is
+            approved, you register for either workshop at no extra cost.
+          </p>
+        ) : p.too_small ? (
           <p className="warnbar" style={{ margin: 0 }}>
             {what}. {plain(p.too_small)} Not paid yet? Do not pay this: cancel it below, add your members, then pay for
             everyone. Already paid it? Send the UTR and the screenshot below, then add your members.
@@ -1297,14 +1327,14 @@ export function TeamApp() {
             {p.early_bird && p.hold_until ? ' Early bird price: pay before ' + dateTime(p.hold_until) + '.' : ''}
           </p>
         )}
-        {lower && !p.too_small && (
+        {lower && !p.too_small && !p.replaced && (
           <p className="warnbar" style={{ margin: 0 }}>
             Early bird offer: this now costs {rupees(p.price_now * p.emails.length)} instead of{' '}
             {rupees(p.per_person * p.emails.length)}. If you have not paid yet, switch to the offer price. If you
             already paid, send the UTR and the screenshot below.
           </p>
         )}
-        {(lower || p.expired) && !p.too_small && (
+        {(lower || p.expired) && !p.too_small && !p.replaced && (
           <button
             className="pbtn mint wide"
             type="button"
@@ -1318,7 +1348,7 @@ export function TeamApp() {
         )}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {p.upi_qr && <img src={p.upi_qr} alt={'UPI QR code for ' + rupees(p.amount)} />}
-        {!p.expired && !p.too_small && (
+        {!p.expired && !p.too_small && !p.replaced && (
           <>
             <p className="upi">
               UPI ID <b>{v.upi.id}</b> · NOTE <b>{p.id}</b>
@@ -1382,7 +1412,7 @@ export function TeamApp() {
           .map((en) => ({ e, en, at: evStart(e) })),
       )
       .sort((a, b) => (a.at ? new Date(a.at).getTime() : 9e15) - (b.at ? new Date(b.at).getTime() : 9e15));
-    const paidMembers = accepted().filter((x) => x.paid);
+    const paidMembers = accepted().filter((x) => x.paid || (x.individual_passes as string[] | undefined)?.length);
     let planNote = !hasPasses
       ? 'Every event is below. Get its pass (step 3) to register for it.'
       : canEdit()
@@ -1433,7 +1463,7 @@ export function TeamApp() {
               {t.solo
                 ? 'Show this QR at the gate and at each event desk, with your college ID.'
                 : 'One QR for the whole team: every member sees the same one. Show it at the gate and at each event desk, with your college ID.' +
-                  (indiv.length ? ' The Workshop Pass is per person: the QR names who holds it.' : '')}
+                  (indiv.length ? ' A workshop pass is per person: the QR names who holds it.' : '')}
             </p>
             <div className="row no-print" style={{ justifyContent: 'center' }}>
               <button className="pbtn mint" type="button" onClick={() => window.print()}>

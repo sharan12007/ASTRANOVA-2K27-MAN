@@ -121,11 +121,12 @@ export default function AboutPage() {
               </ul>
             </div>
             <div className="track t-ws">
-              <h3>WORKSHOP</h3>
+              <h3>WORKSHOPS</h3>
               <p>Learn by building, with an expert.</p>
               <ul>
-                <li>Hands-on, Day 2, 2:30 to 4:00 PM</li>
-                <li>Topic and resource person announced soon</li>
+                <li>Docker &amp; Kubernetes – Containerization and Deployment</li>
+                <li>All About LLMs &amp; Introduction to Agentic AI</li>
+                <li>Day 2, 2:30 to 4:00 PM, both at the same time: pick one</li>
               </ul>
             </div>
             <div className="track t-flag">
@@ -164,7 +165,7 @@ export default function AboutPage() {
             <div className="day">
               <b>DAY 02 · 09 JAN</b>
               <span>
-                Competitive Programming Round 2, Capture The Flag, Imposter: Code, Comic Code, the Workshop, Escape Room,
+                Competitive Programming Round 2, Capture The Flag, Imposter: Code, Comic Code, the Workshops, Escape Room,
                 Guess The Object, Blindfold Maze, the Hackathon final and the valedictory at 4:15 PM.
               </span>
             </div>

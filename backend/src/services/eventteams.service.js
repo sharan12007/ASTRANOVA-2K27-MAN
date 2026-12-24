@@ -18,6 +18,7 @@
    ================================================================== */
 const db = require('../db');
 const { cached } = require('./cache');
+const { INDIVIDUAL } = require('./teams.service');
 
 const SKIP_PASSES = ['hackathon'];
 
@@ -32,22 +33,36 @@ async function lists() {
 
   // one row per (event, team) with an approved pass covering the event
   const rows = (await db.query(
-    `with approved as (
+    `with bought as (
+       select o.pass_id, o.team_id, o.payment_id, o.registration_id, o.paid_at
+         from orders o where o.status = 'paid' and o.team_id is not null
+       union -- a workshop someone bought while playing alone comes with them into the team they joined
+       select o.pass_id, tp.team_id, o.payment_id, o.registration_id, o.paid_at
+         from orders o join payments p on p.id = o.payment_id and p.status = 'approved'
+         join team_people tp on tp.email = any(p.emails) and tp.status = 'accepted'
+        where o.status = 'paid' and o.pass_id = any($1)),
+     approved as (
        select pe.event_id, o.team_id,
               string_agg(distinct pt.title, ' + ') as pass_title,
               max(coalesce(p.decided_at, r.decided_at, o.paid_at)) as verified_at,
               string_agg(distinct coalesce(p.decided_by, r.decided_by), ', ') as verified_by
-         from orders o
+         from bought o
          join pass_events pe on pe.pass_id = o.pass_id
          join pass_types pt on pt.id = o.pass_id
          left join payments p on p.id = o.payment_id
          left join registrations r on r.id = o.registration_id
-        where o.status = 'paid' and o.team_id is not null
         group by pe.event_id, o.team_id)
      select a.event_id, a.pass_title, a.verified_at, a.verified_by,
             t.id as team_id, t.form_team_id, t.name as team_name,
             (select count(*)::int from team_people x where x.team_id = t.id and x.status = 'accepted') as members,
-            (select count(*)::int from team_people x where x.team_id = t.id and x.status = 'accepted' and x.paid) as paid_members,
+            -- a workshop is per person: only the members who hold a pass for it count as paid
+            (select count(*)::int from team_people x where x.team_id = t.id and x.status = 'accepted'
+                and case when a.event_id in (select event_id from pass_events where pass_id = any($1))
+                    then exists (select 1 from payments p join pass_events y on y.pass_id = any(p.pass_ids) and y.event_id = a.event_id
+                                  where p.status = 'approved' and x.email = any(p.emails))
+                      or (x.paid and exists (select 1 from orders o join pass_events y on y.pass_id = o.pass_id and y.event_id = a.event_id
+                                  where o.team_id = t.id and o.status = 'paid' and o.payment_id is null))
+                    else x.paid end) as paid_members,
             (select json_build_object('name', coalesce(tp.full_name, pa.full_name), 'email', tp.email,
                                       'phone', coalesce(tp.phone, pa.phone), 'college', coalesce(tp.college, pa.college))
                from team_people tp left join participants pa on pa.user_id = tp.user_id
@@ -61,7 +76,7 @@ async function lists() {
                         from entries e where e.team_id = t.id and e.event_id = a.event_id), '[]') as entries
        from approved a join teams t on t.id = a.team_id
       where exists (select 1 from team_people x where x.team_id = t.id and x.status = 'accepted')
-      order by lower(coalesce(nullif(t.name, ''), t.id)), t.id`)).rows;
+      order by lower(coalesce(nullif(t.name, ''), t.id)), t.id`, [INDIVIDUAL])).rows;
 
   // teams that only have a payment under review for the event: counted, not listed
   const waiting = (await db.query(

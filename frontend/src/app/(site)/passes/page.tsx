@@ -16,7 +16,7 @@ export const metadata = pageMetadata({
 
 const STEPS: [string, string][] = [
   ['MAKE YOUR TEAM', 'Sign in. The captain makes the team and sends requests; friends accept them in their INBOX. 1 to 4 people; Hackathon and Flagship need 3 or 4.'],
-  ['CHOOSE PASSES & PAY', 'The captain ticks one or more passes. Everyone gets the same passes: price per person × members. Pay by UPI.'],
+  ['CHOOSE PASSES & PAY', 'The captain ticks one or more passes. Everyone gets the same passes: price per person × members. Workshops can be picked per member. Pay by UPI.'],
   ['SEND UTR & SCREENSHOT', 'On the team page, type the 12-digit UTR and upload the payment screenshot. The organisers check every payment: fake screenshots disqualify the team.'],
   ['REGISTER FOR EVENTS', 'Once your payment is approved, your team gets its one QR and the events open: press REGISTER and tick who plays.'],
 ];

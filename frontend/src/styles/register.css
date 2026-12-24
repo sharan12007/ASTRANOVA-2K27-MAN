@@ -64,6 +64,11 @@
 .passpick.big label{padding:14px;gap:6px;min-height:64px}
 .passpick.big .pp{font:12px var(--px);color:var(--mint);font-weight:400}
 .passpick small.x{color:#ffd27a}
+.shoppick{border-top:2px dashed var(--line);margin-top:18px;padding-top:16px;display:grid;gap:14px}
+.shoppick > *{margin:0}
+.shop{border:2px solid var(--line);padding:14px}
+.shop p{margin:0 0 10px;display:grid;gap:6px;font:19px var(--vt);color:var(--ink)}
+.shop .pp{font:12px var(--px);color:var(--mint)}
 
 /* ---------- step 4 · pay: one summary ---------- */
 .summary{border:3px solid var(--mint3);background:var(--panel2);padding:16px}

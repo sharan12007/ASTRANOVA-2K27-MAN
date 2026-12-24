@@ -121,7 +121,7 @@ async function teamListDb() {
 
 // Who is in each team → Map(team_id → [{ email, name, phone, college, captain, waiting, passes, review_passes }]),
 // captain first, then by when they were invited. waiting = has not accepted the request yet.
-// passes: the team's approved passes for a paid member, but an individual pass (the Workshop Pass)
+// passes: the team's approved passes for a paid member, but an individual pass (a workshop pass)
 // only for the members who hold it (the same rule as teams.service individualHolders).
 async function teamMembersDb() {
   const { rows } = await db.query(

@@ -42,7 +42,7 @@ async function findTeam({ code, team_id }) {
 // What the scanner shows for any team QR: the team, its people, and for the scanned pass
 // (or every approved pass) each event with the line-ups the captain registered.
 async function teamCard(team, people) {
-  // the team's approved passes, plus individual passes (the Workshop Pass) its members hold
+  // the team's approved passes, plus individual passes (a workshop pass) its members hold
   const held = [...new Set(people.flatMap(p => p.holds || []))];
   const passes = (await db.query(
     `select pt.id, pt.title from pass_types pt
@@ -93,7 +93,7 @@ async function getRound(eventId, roundNo) {
   return rows[0];
 }
 
-// The team's people. holds: the individual passes (the Workshop Pass) each one holds;
+// The team's people. holds: the individual passes (a workshop pass) each one holds;
 // entry: may enter at the gate (paid for the team's passes, or holds an individual pass).
 async function accepted(teamId) {
   const [{ rows }, holders, titles] = await Promise.all([db.query(
@@ -142,7 +142,7 @@ async function lookup(staffCtx, body) {
   await teams.applyDefaultsIfLocked(team.id);
   const people = await accepted(team.id);
   const card = await teamCard(team, people);
-  // pass titles; an individual pass (the Workshop Pass) names who holds it
+  // pass titles; an individual pass (a workshop pass) names who holds it
   const passes = card.passes.map(p => (p.holders && p.holders.length ? p.title + ' (' + p.holders.join(', ') + ')' : p.title));
   if (team.pass_id) {
     // a per-pass QR: the scanned pass only; the other approved passes are still listed
@@ -199,7 +199,7 @@ async function lookup(staffCtx, body) {
     const solo = ev.max_size === 1;
     const planned = new Set(list.flatMap(e => e.members));
     const checked = new Set(list.filter(e => e.rounds.some(r => r.round_no === 1 && r.checked_in_at)).flatMap(e => e.members));
-    // only paid members may play (an individual pass's event, e.g. the Workshop: only its holders)
+    // only paid members may play (an individual pass's event, e.g. a workshop: only its holders)
     const players = new Set(await teams.playersFor(null, team.id, round.event_id));
     const paidCount = players.size;
     pick = {
@@ -314,7 +314,7 @@ async function createEntryAndCheckIn(staffCtx, body) {
     const ev = await teams.eventConfig(round.event_id, c);
     const rows = (await c.query(
       `select email, paid from team_people where team_id = $1 and status = 'accepted'`, [team.id])).rows;
-    // only paid members may play (an individual pass's event, e.g. the Workshop: only its holders)
+    // only paid members may play (an individual pass's event, e.g. a workshop: only its holders)
     const people = await teams.playersFor(c, team.id, ev.id);
     const stranger = emails.find(e => !rows.some(r => r.email === e));
     if (stranger) throw new HttpError(400, `${stranger} is not in this team`);

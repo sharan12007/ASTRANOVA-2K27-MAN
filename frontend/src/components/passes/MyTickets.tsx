@@ -96,7 +96,7 @@ export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
       {list?.map((v) => {
         const solo = !!v.team.solo;
         const nameOf = (e: string) => v.people.find((p) => p.email === e)?.name || e;
-        // the Workshop Pass is per person: in a team it names the members who hold it
+        // a workshop pass is per person: in a team it names the members who hold it
         const passLine = (p: TeamView['passes'][number]) =>
           p.individual && !solo ? p.title + ' (' + (p.holders || []).map(nameOf).join(', ') + ')' : p.title;
         return (
@@ -131,7 +131,7 @@ export function MyTickets({ title = 'MY TICKETS' }: { title?: string }) {
                   </li>
                 ))}
             </ul>
-            {/* the Workshop group only for members who hold the Workshop Pass */}
+            {/* the Workshop group only for members who hold a workshop pass */}
             <WhatsAppGroups
               passIds={v.passes.filter((p) => !p.individual || (p.holders || []).includes(myEmail)).map((p) => p.id)}
             />

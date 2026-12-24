@@ -6,7 +6,7 @@ import { getClient, onUserChange } from '@/lib/auth';
 import { useLive } from '@/lib/live';
 import { takeOffer, useOffer } from '@/lib/offer';
 import { OfferBar, PassPrice } from './Offer';
-import { PASSES, PASS_RULES, type Pass } from '@/content/passes';
+import { PASSES, PASS_RULES, isWorkshop, type Pass } from '@/content/passes';
 
 const vars = (i: number) => ({ '--i': i }) as CSSProperties;
 // the team page opens with this pass ticked
@@ -19,7 +19,12 @@ interface Mine {
 }
 
 /** Why the signed-in player's team cannot add this pass (it already has it, or a pass that covers it), or ''. */
-function heldReason(id: string, held: string[]): string {
+function heldReason(id: string, held: string[], members: number): string {
+  // workshops are per person, one each: a captain with a team may still buy one for the other members
+  if (isWorkshop(id)) {
+    if (members > 1 || !held.some(isWorkshop)) return '';
+    return held.includes(id) ? '✓ YOU HAVE THIS PASS' : 'ONE WORKSHOP PER PERSON: YOU HAVE ONE';
+  }
   if (held.includes(id)) return '✓ YOUR TEAM HAS THIS PASS';
   if ((id === 'tech' || id === 'non-tech') && held.includes('tech-non-tech')) return '✓ IN YOUR TECH + NON-TECH PASS';
   if ((id === 'tech' && held.includes('non-tech')) || (id === 'non-tech' && held.includes('tech')))
@@ -118,7 +123,7 @@ export function PassCards() {
           const [min, max] = sizes?.get(p.id) || [0, 0]; // 0: not known yet
           const short = mine && min > 1 ? min - mine.members : 0;
           const why = mine
-            ? heldReason(p.id, mine.held) ||
+            ? heldReason(p.id, mine.held, mine.members) ||
               (short > 0 ? `ADD ${short} MORE: TEAM OF ${min}–${max}` : '')
             : '';
           return (
@@ -133,7 +138,7 @@ export function PassCards() {
                 <div className="t-top">
                   <span>ADMIT ONE TEAM</span>
                   <span>
-                    {p.id === 'hackathon' ? '3 + 9 JAN 2027' : p.id === 'workshop' ? '9 JAN 2027' : '8–9 JAN 2027'}
+                    {p.id === 'hackathon' ? '3 + 9 JAN 2027' : isWorkshop(p.id) ? '9 JAN 2027' : '8–9 JAN 2027'}
                   </span>
                 </div>
                 <h2>{p.title}</h2>

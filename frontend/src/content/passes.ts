@@ -1,5 +1,5 @@
 /**
- * The six passes and their Google Forms (manual registration: UPI payment + form, checked by the organisers).
+ * The passes and their Google Forms (manual registration: UPI payment + form, checked by the organisers).
  *
  * EDIT HERE ONLY:
  *   price    the ORIGINAL fee PER PERSON (the early bird offer comes off it by itself: src/lib/offer.ts) (also change perPerson in the forms script and the
@@ -11,7 +11,7 @@
  */
 import { EVENTS, type EventCategory } from './events';
 
-export type PassId = 'tech' | 'non-tech' | 'tech-non-tech' | 'workshop' | 'hackathon' | 'flagship';
+export type PassId = 'tech' | 'non-tech' | 'tech-non-tech' | 'workshop-docker' | 'workshop-ai' | 'hackathon' | 'flagship';
 
 export interface Pass {
   id: PassId;
@@ -56,13 +56,23 @@ export const PASSES: Pass[] = [
     events: [...titlesOf('tech'), ...titlesOf('non')],
   },
   {
-    id: 'workshop',
-    title: 'WORKSHOP PASS',
-    code: 'WS',
-    price: '₹149',
-    formId: '1Vratp9rc8R0ILu-O-UxPkxvIWoQzd-j3jsomnno6riM',
-    blurb: 'The hands-on workshop on 9 January, 2:30–4:00 PM.',
-    events: titlesOf('ws'),
+    // the two workshops run at the same time: one per person. Pass id = event id.
+    id: 'workshop-docker',
+    title: 'DOCKER & KUBERNETES WORKSHOP PASS',
+    code: 'WS1',
+    price: '₹150',
+    formId: '',
+    blurb: 'Docker & Kubernetes – Containerization and Deployment. 9 January, 2:30–4:00 PM. One workshop per person.',
+    events: ['DOCKER & KUBERNETES WORKSHOP'],
+  },
+  {
+    id: 'workshop-ai',
+    title: 'LLMS & AGENTIC AI WORKSHOP PASS',
+    code: 'WS2',
+    price: '₹150',
+    formId: '',
+    blurb: 'All About LLMs & Introduction to Agentic AI. 9 January, 2:30–4:00 PM. One workshop per person.',
+    events: ['LLMS & AGENTIC AI WORKSHOP'],
   },
   {
     id: 'hackathon',
@@ -83,6 +93,8 @@ export const PASSES: Pass[] = [
     events: ['SURVIVAL SYNDICATE · R1 THE OXYGEN RUSH', 'SURVIVAL SYNDICATE · R2 PREDATOR’S PURSUIT (TOP 6)'],
   },
 ];
+
+export const isWorkshop = (passId: string) => passId.startsWith('workshop');
 
 /** Team rules shown with the passes. */
 export const PASS_RULES = {
@@ -108,11 +120,13 @@ export const GROUPS = {
   flagship: { label: 'FLAGSHIP', url: 'https://chat.whatsapp.com/KO8ym1iBof9JMg3e7mqBYL' },
 } satisfies Record<string, Group>;
 
-const GROUPS_OF: Record<PassId, Group[]> = {
+const GROUPS_OF: Record<PassId | 'workshop', Group[]> = {
   tech: [GROUPS.tech, GROUPS.paper],
   'non-tech': [GROUPS.nontech],
   'tech-non-tech': [GROUPS.tech, GROUPS.paper, GROUPS.nontech],
-  workshop: [GROUPS.workshop],
+  'workshop-docker': [GROUPS.workshop],
+  'workshop-ai': [GROUPS.workshop],
+  workshop: [GROUPS.workshop], // the older single Workshop Pass (no longer sold)
   hackathon: [GROUPS.hackathon],
   flagship: [GROUPS.flagship],
 };
@@ -130,12 +144,12 @@ export const formUrl = (p: Pass) => `https://docs.google.com/forms/d/${p.formId}
 
 export const passById = (id: string | null | undefined) => PASSES.find((p) => p.id === id) || null;
 
-const PASS_OF: Partial<Record<EventCategory, PassId>> = { tech: 'tech', non: 'non-tech', ws: 'workshop', hack: 'hackathon', flag: 'flagship' };
+const PASS_OF: Partial<Record<EventCategory, PassId>> = { tech: 'tech', non: 'non-tech', hack: 'hackathon', flag: 'flagship' };
 const slug = (s: string) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** The pass an event needs (by id or title), or null (a general REGISTER button). */
 export function passForEvent(name: string | null | undefined): Pass | null {
   if (!name) return null;
   const e = EVENTS.find((x) => x.t === name || x.id === name || x.id === slug(name));
-  return e ? passById(PASS_OF[e.c]) : null;
+  return e ? passById(e.c === 'ws' ? e.id : PASS_OF[e.c]) : null;
 }
