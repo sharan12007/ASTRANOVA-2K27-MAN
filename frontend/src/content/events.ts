@@ -96,7 +96,7 @@ export const EVENTS: AstraEvent[] = [
    about:['All About LLMs & Introduction to Agentic AI.', 'Explore the fundamentals of Large Language Models (LLMs), understanding what they are, how they work, and how they power modern AI applications.', 'The session will include a hands‑on demonstration of integrating an LLM into an application and building a basic AI‑powered chatbot. It will then introduce the concepts of Agentic AI, exploring how AI agents work, interact with tools, and perform tasks autonomously.', 'The workshop aims to provide participants with a practical foundation in LLMs and an introductory understanding of building intelligent, AI‑driven applications.'],
    rules:WORKSHOP_RULES},
 
-  {id:'paper-presentation', prize:[1500, 500], c:'tech', feat:'paper', i:'doc', t:'PAPER PRESENTATION',
+  {id:'paper-presentation', prize:[2500, 1000], c:'tech', feat:'paper', i:'doc', t:'PAPER PRESENTATION',
    d:'Present original research and technical ideas to a panel of evaluators, then take their questions.',
    team:'TEAM 1–4', when:'DAY 1 · 08 JAN 2027 · FROM 10:00 AM',
    about:['A platform for students to present original research and technical ideas across emerging areas of engineering and technology.', 'Each team presents its paper before a panel of evaluators, followed by a short question‑and‑answer session. Presentations continue until every registered participant has presented.'],
@@ -115,7 +115,7 @@ export const EVENTS: AstraEvent[] = [
    judge:'Total HackerRank score, then the time of the last score-improving submission. Round 2 starts from zero and decides 1st and 2nd.',
    split:'Individual event: every member of your team enters on their own.'},
 
-  {id:'craziest-website-wins', prize:[1500, 1000], c:'tech', i:'web', t:'CRAZIEST WEBSITE WINS',
+  {id:'craziest-website-wins', prize:[2000, 1000], c:'tech', i:'web', t:'CRAZIEST WEBSITE WINS',
    d:'Build the most unusual website you can, where everyday interactions behave in unexpected ways.',
    team:'TEAM 2–3', when:'DAY 1 · 08 JAN 2027 · 10:00 AM-12:05 PM',
    about:['A creative web development event that rewards imagination over convention: everyday interactions behave in unexpected ways, for example a Submit button that scrolls the page instead of submitting.', 'The site must still let a user finish its task, so the event tests real front-end skill, not only humour.'],
@@ -126,7 +126,7 @@ export const EVENTS: AstraEvent[] = [
    rules:['HTML, CSS and JavaScript; any library loaded from a CDN.', 'The site must be built during the event. No starter templates.', 'Both twist cards must work, and a user must still be able to complete the task.', 'Submit a live link and a GitHub repo through the Google Form before the deadline.'],
    judge:'Creativity 30, originality 20, usability despite the chaos 20, technical execution 20, demo 10.'},
 
-  {id:'imposter-the-code', prize:[2000, 1000], c:'tech', i:'mask', t:'IMPOSTER: CODE',
+  {id:'imposter-the-code', prize:[2500, 1500], c:'tech', i:'mask', t:'IMPOSTER: CODE',
    d:'A silent deduction game: solve the same code, then vote out the secret Imposter teams whose numbers don’t add up.',
    team:'TEAM 4', when:'DAY 2 · 09 JAN 2027 · 11:40 AM-3:05 PM', platform:'EVENT PORTAL',
    about:['Every team solves the same short code each round. A few teams are secretly made Imposters and shown on the board with a fake answer, and the rest vote out the teams whose numbers do not add up.', 'Imposters are redrawn every round, so every team plays both sides.'],
@@ -135,7 +135,7 @@ export const EVENTS: AstraEvent[] = [
    judge:'Finalists with the most points across all rounds win.',
    split:FEWER},
 
-  {id:'syntax-speedway', prize:[2500, 1000], c:'tech', i:'car', t:'SYNTAX SPEEDWAY',
+  {id:'syntax-speedway', prize:[3000, 1500], c:'tech', i:'car', t:'SYNTAX SPEEDWAY',
    d:'The Day 1 main event. Your team is a race car: solve code puzzles to clear checkpoints and play power-up cards.',
    team:'TEAM 2–4', when:'DAY 1 · 08 JAN 2027 · 12:35-3:45 PM',
    about:['A coding race: each team is a car, clears checkpoints by answering short code puzzles, and earns power-up cards that speed it up or slow rivals down.', 'No other tech event runs during the Qualifying Lap, so every Day 1 participant can race.'],
@@ -146,7 +146,7 @@ export const EVENTS: AstraEvent[] = [
    rules:['Solve checkpoints in order and type your answer into the race form.', 'Correct answer: next checkpoint and 1 card. Wrong answer: a 30-second pit stop.', 'Cards: Boost, Double, Shield, Reverse, Freeze, Oil Slick and Steal, and every card has a cost.', 'Hold at most 2 cards and play at most 1 between checkpoints.'],
    judge:'10 points a checkpoint, bonus points for the first three to finish a lap. Round 1 points carry into the Grand Final.'},
 
-  {id:'bomb-diffuse', prize:[1500, 1000], c:'tech', i:'bomb', t:'BOMB DIFFUSE',
+  {id:'bomb-diffuse', prize:[2000, 1000], c:'tech', i:'bomb', t:'BOMB DIFFUSE',
    d:'Defuse a virtual bomb before the countdown ends. Every correct answer reveals the next wire to cut.',
    team:'TEAM 3', when:'DAY 1 · 08 JAN 2027 · 2:15-3:45 PM',
    about:['A technical quiz dressed as a bomb defusal: teams answer Computer Networks, Operating Systems, DBMS and aptitude questions, and each answer names the next wire to cut before a 6-minute countdown ends.'],
@@ -155,7 +155,7 @@ export const EVENTS: AstraEvent[] = [
    judge:'Defused: 100 + 10 per second left. Exploded: 10 per wire cut.',
    split:FEWER},
 
-  {id:'capture-the-flag', prize:[2500, 1000], c:'tech', i:'flag', t:'CAPTURE THE FLAG',
+  {id:'capture-the-flag', prize:[3000, 1500], c:'tech', i:'flag', t:'CAPTURE THE FLAG',
    d:'Solve security puzzles in reverse engineering, forensics and binary exploitation to uncover hidden flags.',
    team:'TEAM OF 2 ONLY', when:'DAY 2 · 09 JAN 2027 · 10:00 AM-1:10 PM', platform:'CTFd',
    about:['A jeopardy-style cybersecurity contest: teams solve security puzzles to uncover hidden flags in reverse engineering, data forensics and binary exploitation.', 'It runs on a campus CTFd server, in a safe and controlled environment.'],
@@ -164,7 +164,7 @@ export const EVENTS: AstraEvent[] = [
    judge:'Ranked on points, with ties broken by the time of the last correct flag. Round 2 starts from zero.',
    split:'Teams of exactly 2 people only. A team of 3 or 4 must pick 2 players for the CTF.'},
 
-  {id:'comic-codex', prize:[1500, 1000], c:'tech', i:'book', t:'COMIC CODE',
+  {id:'comic-codex', prize:[2000, 1000], c:'tech', i:'book', t:'COMIC CODE',
    d:'A technical treasure hunt told through a comic book. The answers hide in the dialogue, panels and background.',
    team:'TEAM 3', when:'DAY 2 · 09 JAN 2027 · 2:15-3:45 PM',
    about:['A technical treasure hunt told through an original comic book. Each team gets the story chapter by chapter, and the answers to the technical questions are hidden in the panels: in dialogue, code fragments drawn into the art, background details and visual clues.', '5 chapters, 3 questions each, on C, Python, data structures, networks, DBMS and logic. No phones or internet.'],
