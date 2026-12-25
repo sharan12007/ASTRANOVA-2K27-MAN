@@ -163,10 +163,10 @@ export const SCHEDULE: ScheduleDay[] = [
         n(
           '10:00-11:30 AM',
           'CAPTURE THE FLAG · ROUND 1',
-          'Reverse engineering, forensics and binary exploitation.',
+          'All teams. Security puzzles across 12 categories.',
           'capture-the-flag',
         ),
-        n('11:40 AM-1:10 PM', 'CAPTURE THE FLAG · ROUND 2', 'Top 10 teams, then results.', 'capture-the-flag', true),
+        n('11:40 AM-1:10 PM', 'CAPTURE THE FLAG · ROUND 2', 'Top 20 teams, then results.', 'capture-the-flag', true),
         n('11:40-11:55 AM', 'IMPOSTER: CODE · BRIEFING', 'Briefing and practice round.', 'imposter-the-code'),
         n('11:55 AM-1:10 PM', 'IMPOSTER: CODE · ROUNDS 1-3', '25 minutes each.', 'imposter-the-code'),
         n('1:10-1:40 PM', 'LUNCH BREAK', '30 minutes.'),

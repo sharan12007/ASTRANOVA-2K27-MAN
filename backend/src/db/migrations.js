@@ -655,6 +655,13 @@ const MIGRATIONS = [
       console.log(`[db] line-ups of the single workshop to register again: ${gone.rowCount}`);
       await c.query(`delete from events where id = 'workshop' and not exists (select 1 from entries where event_id = 'workshop')`);
     }
+  },
+  {
+    version: 24,
+    name: 'Capture The Flag: the top 20 teams of Round 1 play Round 2 (it was 10)',
+    async run(c) {
+      await c.query(`update event_rounds set max_qualifiers = 20 where event_id = 'capture-the-flag' and round_no = 1`);
+    }
   }
 
 ];

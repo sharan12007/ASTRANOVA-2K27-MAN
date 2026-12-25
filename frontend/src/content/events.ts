@@ -156,11 +156,11 @@ export const EVENTS: AstraEvent[] = [
    split:FEWER},
 
   {id:'capture-the-flag', prize:[3000, 1500], c:'tech', i:'flag', t:'CAPTURE THE FLAG',
-   d:'Solve security puzzles in reverse engineering, forensics and binary exploitation to uncover hidden flags.',
+   d:'Solve security puzzles across 12 categories, from web and cryptography to forensics and reverse engineering, to uncover hidden flags.',
    team:'TEAM OF 2 ONLY', when:'DAY 2 · 09 JAN 2027 · 10:00 AM-1:10 PM', platform:'CTFd',
-   about:['A jeopardy-style cybersecurity contest: teams solve security puzzles to uncover hidden flags in reverse engineering, data forensics and binary exploitation.', 'It runs on a campus CTFd server, in a safe and controlled environment.'],
-   rounds:[{n:'ROUND 1 · 1.5 HOURS', when:'10:00-11:30 AM · ALL TEAMS'}, {n:'ROUND 2 · 1.5 HOURS', when:'11:40 AM-1:10 PM · TOP 10 TEAMS'}],
-   rules:[['Team size', 'Only teams of exactly 2 people are allowed.'], ['Categories', 'Reverse Engineering, Data Forensics and Binary Exploitation.'], 'Flag format: ASTRA{...}. Each challenge has one hint, costing 20% of its points.', 'Attack only the challenge files and servers. Do not share flags or hints.', 'Internet allowed for documentation and tools; AI chatbots are not.'],
+   about:['A jeopardy-style cybersecurity contest: teams solve security puzzles across 12 categories to uncover hidden flags.', 'It runs on a campus CTFd server, in a safe and controlled environment.'],
+   rounds:[{n:'ROUND 1 · 1.5 HOURS', when:'10:00-11:30 AM · ALL TEAMS'}, {n:'ROUND 2 · 1.5 HOURS', when:'11:40 AM-1:10 PM · TOP 20 TEAMS'}],
+   rules:[['Team size', 'Only teams of exactly 2 people are allowed.'], ['Categories', 'Web, Cryptography, Forensics, Steganography, Network, Reverse Engineering, Binary Exploitation, OSINT, Linux, Programming, Mobile and Miscellaneous.'], 'The top 20 teams from Round 1 play Round 2.', 'Flag format: ASTRA{...}. No hints are given in either round.', 'Attack only the challenge files and servers. Do not share flags or solutions.', 'No AI of any kind is allowed: no chatbots, coding assistants or other AI tools. The internet is allowed for documentation and for tools that do not use AI.'],
    judge:'Ranked on points, with ties broken by the time of the last correct flag. Round 2 starts from zero.',
    split:'Teams of exactly 2 people only. A team of 3 or 4 must pick 2 players for the CTF.'},
 
