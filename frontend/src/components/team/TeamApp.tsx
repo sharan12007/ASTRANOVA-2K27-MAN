@@ -11,6 +11,7 @@ import { roomOf } from '@/content/rooms';
 import { StepBar, type StepKey, type StepState } from '@/components/register/StepBar';
 import { track } from '@/lib/analytics';
 import { OfferLine, Was } from '@/components/passes/Offer';
+import { PayOnce, PayOnceNote } from '@/components/shared/PayOnce';
 import { PassPrompts } from '@/components/passes/PassPrompts';
 import type { OfferInfo } from '@/lib/offer';
 
@@ -1005,6 +1006,7 @@ export function TeamApp() {
     const canNext = isCaptain() && pickedNow.length > 0;
     return (
       <>
+        {!t.locked && <PayOnce slim solo={!!t.solo} />}
         <div className="box">
           <p className="kicker">{'// STEP 3 · PASS'}</p>
           <h1>Choose your pass{t.solo ? '' : 'es'}</h1>
@@ -1232,6 +1234,7 @@ export function TeamApp() {
         <div className="box">
           <p className="kicker">{'// STEP 4 · PAY'}</p>
           <h1>{aw ? 'Pay by UPI' : 'Check and pay'}</h1>
+          {(aw ? !aw.replaced && !aw.too_small && !aw.expired : pickedNow.length > 0) && <PayOnceNote solo={!!t.solo} />}
           {main}
           {showMembers && (
             <div className="no-print">

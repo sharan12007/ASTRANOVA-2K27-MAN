@@ -1,4 +1,4 @@
-/* "Pay once, then pick who plays" panel on the pass desk.
+/* "Pay once, then pick who plays" panel: pass desk, PASS step (.slim) and PAY step (.po-note).
    Uses the page's tokens (--px, --vt, --mint…) and the prize pool's gold. */
 .po{--gold:#ffd27a;--gold2:#7a6233;position:relative;margin:0 0 40px;border:3px solid var(--line);background:rgba(12,22,25,.94);box-shadow:8px 8px 0 var(--mint4)}
 .po-title{margin:0;padding:20px clamp(18px,3vw,30px);font:400 clamp(13px,1.9vw,19px)/1.6 var(--px);letter-spacing:.04em;color:var(--silver);border-bottom:3px solid var(--line)}
@@ -26,4 +26,26 @@
   .po-step.pick{border-left:0;border-top:3px solid var(--line);padding:36px clamp(18px,3vw,30px) 26px}
   .po-step.pick::before{left:clamp(24px,calc(3vw + 6px),36px);top:-21px;margin:0;transform:rotate(90deg)}
 }
+/* PASS step of the registration: the same panel, lower, so the passes stay in reach */
+.po.slim{margin-bottom:24px}
+.po.slim .po-title{padding:13px clamp(16px,3vw,24px);font-size:clamp(11px,1.6vw,14px)}
+.po.slim .po-step{grid-template-columns:44px minmax(0,1fr);gap:16px;padding:16px clamp(16px,3vw,24px)}
+.po.slim .po-step.pick{padding-left:clamp(32px,4vw,38px)}
+.po.slim .po-step .icon{width:44px;height:44px}
+.po.slim .po-tag{font-size:18px}
+.po.slim .po-step b{margin:4px 0 5px;font-size:11px}
+.po.slim .po-step p{font-size:15px;line-height:1.4}
+.po.slim .po-foot{padding:10px clamp(16px,3vw,24px)}
+.po.slim .po-foot p{font-size:19px}
+@media (max-width:860px){
+  .po.slim .po-step{grid-template-columns:36px minmax(0,1fr);gap:14px;padding:14px 16px}
+  .po.slim .po-step .icon{width:36px;height:36px}
+  .po.slim .po-step.pick{padding:22px 16px 14px}
+  .po.slim .po-step.pick::before{left:20px;top:-15px;width:28px;height:28px;font-size:9px}
+}
+/* PAY step */
+.po-note{display:grid;grid-template-columns:36px minmax(0,1fr);gap:14px;align-items:center;margin:0 0 18px;padding:12px 14px;border:2px solid #7a6233;background:rgba(255,210,122,.07)}
+.po-note .icon{display:block;width:36px;height:36px}
+.po-note p{margin:0;font:19px/1.25 var(--vt);color:var(--silver2)}
+.po-note b{font-weight:400;color:#ffd27a}
 @media (prefers-reduced-motion:reduce){.po-step.pay .icon{animation:none}}
