@@ -61,10 +61,10 @@ export function PassPrompts({ views }: { views: Data[] | null }) {
     <dialog className="wapop no-print" ref={box} aria-labelledby="wapop-title" onClose={closed}>
       {ask.kind === 'register' ? (
         <>
-          <p className="kicker">{'// NEXT STEP'}</p>
-          <h2 id="wapop-title">Register for your events</h2>
+          <p className="kicker">{'// ONE STEP LEFT'}</p>
+          <h2 id="wapop-title">Choose your players</h2>
           <p className="wapop-text">
-            Your pass only gets you in. To play, you must also register for the event you want. You have not registered yet.
+            Your pass is paid, and its events have no extra fee. Now register: select each event you want and tick which teammates play. You are not in an event yet.
           </p>
           <ul className="wagroups">
             {ask.rows.map((r) => (

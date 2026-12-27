@@ -19,7 +19,9 @@ export const ICONS = {
   q:['..............','....ssssss....','..ssssssssss..','..ss......ss..','..ss......ss..','..........ss..','.........s....','.......ss.....','......ss......','......ss......','..............','......mm......','......mm......','..............'],
   eye:['..............','..............','..............','....ssssss....','..ss......ss..','.s....mm....s.','s....mmmm....s','s....mmmm....s','.s....mm....s.','..ss......ss..','....ssssss....','..............','..............','..............'],
   crown:['..............','......ss......','......ss......','.s....mm....s.','.m...mmmm...m.','.mm..mmmm..mm.','.mmmmmmmmmmmm.','.mmmmmmmmmmmm.','.mmsmmmsmmmsm.','.mmmmmmmmmmmm.','..............','.ssssssssssss.','.ssssssssssss.','..............'],
-  bulb:['..............','.....ssss.....','...ss....ss...','...s.m.mm.s...','..s.mmmmmm.s..','..s.mmmmmm.s..','..s.mmmmmm.s..','..s.mmmmmm.s..','...s.mmmm.s...','...ss....ss...','.....ssss.....','.....ssss.....','......ss......','..............']
+  bulb:['..............','.....ssss.....','...ss....ss...','...s.m.mm.s...','..s.mmmmmm.s..','..s.mmmmmm.s..','..s.mmmmmm.s..','..s.mmmmmm.s..','...s.mmmm.s...','...ss....ss...','.....ssss.....','.....ssss.....','......ss......','..............'],
+  coin:['..............','....gggggg....','..gghhhhhhgg..','..ghggggggdg..','.ghggddddggdg.','.ghgggddgggdg.','.ghgggddgggdg.','.ghgggddgggdg.','.ghgggddgggdg.','.ghggddddggdg.','..ghggggggdg..','..ggddddddgg..','....gggggg....','..............'],
+  team:['..............','...ss.........','..ssss....mm..','..ssss...mmmm.','...ss....mmmm.','..........mm..','.ssssss.......','ssssssss.mmmm.','ssssssss.mmmmm','ssssssss.mmmmm','ssssssss.mmmmm','ss.ss.ss.mm.mm','..............','..............']
 } satisfies Record<string, string[]>;
 
 /** Every icon is a square grid of this many cells. */
@@ -27,12 +29,15 @@ export const ICON_SIZE = 14;
 
 export interface PixelRect { x: number; y: number; fill: string }
 
+/** m = mint, s = silver; g, h, d = gold, its highlight and its shade (the coin). */
+const FILL: Record<string, string> = { m: '#4ef0b4', s: '#dfe5e8', g: '#ffd27a', h: '#fff3d6', d: '#a37b2c' };
+
 /** The filled cells of an icon, for rendering as <rect>s. */
 export function iconRects(name: IconName): PixelRect[] {
   const rects: PixelRect[] = [];
   ICONS[name].forEach((row, y) =>
     [...row].forEach((c, x) => {
-      if (c !== '.') rects.push({ x, y, fill: c === 'm' ? '#4ef0b4' : '#dfe5e8' });
+      if (c !== '.') rects.push({ x, y, fill: FILL[c] || '#dfe5e8' });
     }),
   );
   return rects;

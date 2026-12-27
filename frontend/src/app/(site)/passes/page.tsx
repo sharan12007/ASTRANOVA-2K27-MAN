@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { pageMetadata } from '@/lib/seo';
 import { SimpleHeader } from '@/components/shared/SimpleHeader';
+import { PayOnce } from '@/components/shared/PayOnce';
 import { PassHighlight } from '@/components/passes/PassHighlight';
 import { MyStatus } from '@/components/passes/MyStatus';
 import { MyTickets } from '@/components/passes/MyTickets';
@@ -47,6 +48,8 @@ export default function PassesPage() {
           </a>
           <span>Profile · Team · Pass · Pay · Events, in one guided flow.</span>
         </p>
+
+        <PayOnce />
 
         <MyTickets />
         <MyStatus />

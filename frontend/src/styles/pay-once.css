@@ -1,0 +1,29 @@
+/* "Pay once, then pick who plays" panel on the pass desk.
+   Uses the page's tokens (--px, --vt, --mint…) and the prize pool's gold. */
+.po{--gold:#ffd27a;--gold2:#7a6233;position:relative;margin:0 0 40px;border:3px solid var(--line);background:rgba(12,22,25,.94);box-shadow:8px 8px 0 var(--mint4)}
+.po-title{margin:0;padding:20px clamp(18px,3vw,30px);font:400 clamp(13px,1.9vw,19px)/1.6 var(--px);letter-spacing:.04em;color:var(--silver);border-bottom:3px solid var(--line)}
+.po-title em{font-style:normal;color:var(--mint)}
+.po-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.po-step{--c:var(--mint);position:relative;display:grid;grid-template-columns:72px minmax(0,1fr);gap:clamp(16px,2vw,26px);align-items:start;padding:26px clamp(18px,3vw,30px)}
+.po-step.pay{--c:var(--gold);background:linear-gradient(180deg,rgba(255,210,122,.08),rgba(255,210,122,.015))}
+.po-step.pick{border-left:3px solid var(--line);padding-left:clamp(34px,4vw,46px);background:linear-gradient(180deg,rgba(78,240,180,.08),rgba(78,240,180,.015))}
+/* the pixel arrow from step 1 to step 2 */
+.po-step.pick::before{content:"▶";position:absolute;left:-21px;top:50%;width:39px;height:39px;margin-top:-20px;display:grid;place-items:center;
+  font:12px/1 var(--px);color:var(--bg);background:var(--mint);box-shadow:0 0 0 4px var(--bg)}
+.po-step .icon{display:block;width:72px;height:72px;margin:0}
+.po-step.pay .icon{animation:poCoin 2.4s steps(1) infinite}
+@keyframes poCoin{0%,72%,100%{transform:none}76%,92%{transform:translateY(-4px)}84%{transform:translateY(-8px)}}
+.po-tag{display:block;font:20px/1.1 var(--vt);letter-spacing:.06em;color:var(--c)}
+.po-step b{display:block;margin:8px 0 10px;font:400 clamp(12px,1.35vw,15px)/1.6 var(--px);letter-spacing:.04em;color:var(--silver)}
+.po-step p{margin:0;font:400 17px/1.5 var(--sans);color:var(--silver2)}
+.po-foot{padding:14px clamp(18px,3vw,30px);border-top:3px solid var(--line)}
+.po-foot p{display:flex;align-items:center;gap:12px;margin:0;font:21px/1.2 var(--vt);color:var(--gold)}
+.po-foot p span{flex:none;display:grid;place-items:center;width:24px;height:24px;font:11px/1 var(--px);color:var(--bg);background:var(--gold)}
+@media (max-width:860px){
+  .po-steps{grid-template-columns:1fr}
+  .po-step{grid-template-columns:52px minmax(0,1fr)}
+  .po-step .icon{width:52px;height:52px}
+  .po-step.pick{border-left:0;border-top:3px solid var(--line);padding:36px clamp(18px,3vw,30px) 26px}
+  .po-step.pick::before{left:clamp(24px,calc(3vw + 6px),36px);top:-21px;margin:0;transform:rotate(90deg)}
+}
+@media (prefers-reduced-motion:reduce){.po-step.pay .icon{animation:none}}

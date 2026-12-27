@@ -20,6 +20,21 @@ export const FAQS: Faq[] = [
     ],
   },
   {
+    q: 'I BOUGHT A PASS. DO I PAY AGAIN FOR EACH EVENT?',
+    a: [
+      'No. You pay only once, for the pass. There is no separate fee for any event in it.',
+      'Tech Pass: every technical event. Non-Tech Pass: every non-technical event. Tech + Non-Tech Pass: both. Hackathon Pass: the Hackathon.',
+      'Some events run at the same time, so check the schedule before you choose.',
+    ],
+  },
+  {
+    q: 'I PAID FOR MY PASS. AM I REGISTERED FOR THE EVENTS?',
+    a: [
+      'Not yet. One free but compulsory step is left: choosing your players.',
+      'Once your payment is approved, the captain opens the team page, selects each event you want and ticks which teammates play. Until then, you are not in the event.',
+    ],
+  },
+  {
     q: 'WHAT TEAM SIZES ARE ALLOWED?',
     a: [
       'Paper Presentation: 1 to 4.',
