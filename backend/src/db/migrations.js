@@ -662,8 +662,115 @@ const MIGRATIONS = [
     async run(c) {
       await c.query(`update event_rounds set max_qualifiers = 20 where event_id = 'capture-the-flag' and round_no = 1`);
     }
-  }
+  },
+  {
+    version: 25,
+    name: 'Syntax Speedway is for teams of 2 to 4 (it was 3 or 4); no other event changes',
+    async run(c) {
+      await c.query(`update events set min_size = 2, max_size = 4 where id = 'syntax-speedway'`);
+    }
+  },
+  {
+    version: 26,
+    name: 'Syntax Speedway race site: race state, cars, questions (samples only) and the race log',
+    async run(c) {
+      await c.query(`
+        create table if not exists speedway_race (
+          id          int primary key default 1 check (id = 1),
+          heat        int not null default 0,          -- goes up each time a round is opened
+          round_no    int not null default 0,          -- 0 practice, 1 Qualifying Lap, 2 Grand Final Lap
+          status      text not null default 'closed' check (status in ('closed', 'lobby', 'running', 'paused', 'finished')),
+          minutes     int not null default 70,
+          starts_at   timestamptz,
+          ends_at     timestamptz,
+          paused_at   timestamptz,
+          cut_done    boolean not null default false,  -- the Grand Final teams are chosen
+          shop_open   boolean not null default false,
+          rehearsal   boolean not null default false,  -- this round runs on sample questions
+          sales       jsonb not null default '[]',     -- the flash sales of this lap: [{ at, end, on }]
+          test        boolean not null default true,   -- a team test: only the testers race, registered teams wait
+          testers     jsonb not null default '[]'      -- [{ id: 'TEST-1', name, emails }]
+        );
+        insert into speedway_race (id) values (1) on conflict do nothing;
 
+        create table if not exists speedway_cars (
+          entry_id       text primary key,              -- the entry, or TEST-1, TEST-2… for a car of the team test
+          real_entry     text generated always as (case when entry_id like 'TEST-%' then null else entry_id end) stored
+                           references entries (id) on delete cascade,
+          no             int not null unique,           -- the car number everyone sees
+          seen_heat      int not null default -1,       -- the last heat its team opened the page in: in the pits when it is the heat of now
+          grid           int,                           -- place on the Grand Final grid; null = the box with its number
+          cleared        int not null default 0,        -- checkpoints cleared in this lap
+          score          int not null default 0 check (score >= 0),
+          r1_score       int,
+          coins          int not null default 20 check (coins >= 0), -- buy cards and clues
+          r1_coins       int,
+          hand           text[] not null default '{}',  -- at most 2 cards
+          pit_until      timestamptz,
+          frozen_until   timestamptz,
+          reverse_until  timestamptz,
+          oil            boolean not null default false,
+          dbl            boolean not null default false,
+          played         boolean not null default false, -- a card was played since the last checkpoint
+          last_target    int,
+          last_ok_at     timestamptz,                   -- last correct answer: decides ties
+          finish_pos     int,
+          qualified      boolean,
+          dq             boolean not null default false,
+          shop_used      boolean not null default false,
+          question_at    timestamptz,                    -- when its question appeared; null = at the start of the lap
+          road           text check (road in ('detour', 'gamble')), -- the Crossroads: the road taken on this question
+          clue           boolean not null default false, -- the clue of this question was bought
+          detour_id      bigint,
+          detours        bigint[] not null default '{}', -- detours driven in this lap
+          choices        text[],                         -- the four answers of a gamble, in the order shown
+          lost           int not null default 0,         -- gambles lost in this lap
+          boosted        boolean not null default false, -- the last checkpoint was cleared by a Boost
+          thaw_until     timestamptz,                    -- can not be frozen again before this
+          bonus          int not null default 0,         -- finish bonus of this lap
+          created_at     timestamptz not null default now()
+        );
+
+        create table if not exists speedway_questions (
+          id          bigserial primary key,
+          round_no    int not null check (round_no between 0 and 2),
+          slot        int check (slot between 1 and 30), -- the checkpoint; null = spare
+          level       int not null default 2 check (level between 1 and 3), -- easy, medium, hard: decides the points
+          kind        text not null default 'output' check (kind in ('output', 'bug', 'logic', 'puzzle', 'numbers', 'picture', 'computer', 'network', 'data', 'ai', 'tech')),
+          title       text not null default '',
+          prompt      text not null,
+          figure      text not null default '',          -- a table as plain text, or an SVG picture
+          code_c      text not null default '',
+          code_py     text not null default '',
+          answers     text[] not null,                   -- never sent to a player
+          clue        text not null default '',
+          wrong       text[] not null default '{}',      -- three wrong answers for the Gamble
+          detour      boolean not null default false,    -- an easy question for the Detour; slot = the order they come in
+          exact       boolean not null default false,    -- capital letters matter
+          sample      boolean not null default false,
+          updated_at  timestamptz not null default now()
+        );
+        create unique index if not exists speedway_questions_slot on speedway_questions (round_no, detour, slot) where slot is not null;
+
+        create table if not exists speedway_log (
+          id        bigserial primary key,
+          at        timestamptz not null default now(),
+          heat      int not null,
+          round_no  int not null,
+          car_no    int,
+          kind      text not null,
+          public    boolean not null default true,       -- shown in the race feed
+          data      jsonb not null default '{}'
+        );
+        create index if not exists speedway_log_heat on speedway_log (heat, id);`);
+      for (const q of require('./speedway-samples')) {
+        await c.query(
+          `insert into speedway_questions (round_no, slot, level, kind, title, prompt, figure, code_c, code_py, answers, clue, wrong, detour, sample)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, true)`,
+          [q.round_no, q.slot, q.level, q.kind, q.title, q.prompt, q.figure || '', q.code_c || '', q.code_py || '', q.answers, q.clue || '', q.wrong || [], !!q.detour]);
+      }
+    }
+  }
 ];
 
 async function runMigrations(client) {

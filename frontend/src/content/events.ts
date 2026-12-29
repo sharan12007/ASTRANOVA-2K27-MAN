@@ -136,15 +136,15 @@ export const EVENTS: AstraEvent[] = [
    split:FEWER},
 
   {id:'syntax-speedway', prize:[3000, 1500], c:'tech', i:'car', t:'SYNTAX SPEEDWAY',
-   d:'The Day 1 main event. Your team is a race car: solve code puzzles to clear checkpoints and play power-up cards.',
+   d:'The Day 1 main event. Your team is a race car: answer 30 checkpoints a lap, earn coins and buy power-up cards.',
    team:'TEAM 2–4', when:'DAY 1 · 08 JAN 2027 · 12:35-3:45 PM',
-   about:['A coding race: each team is a car, clears checkpoints by answering short code puzzles, and earns power-up cards that speed it up or slow rivals down.', 'No other tech event runs during the Qualifying Lap, so every Day 1 participant can race.'],
+   about:['A coding race: each team is a car, clears checkpoints by answering short questions on code, logic, numbers and tech, and earns coins to buy cards that speed it up or slow rivals down.', 'No other tech event runs during the Qualifying Lap, so every Day 1 participant can race.'],
    rounds:[
-     {n:'QUALIFYING LAP', when:'12:35-2:05 PM · ALL TEAMS', p:'Predict the output of short snippets, then find the buggy line.'},
-     {n:'GRAND FINAL LAP', when:'2:15-3:45 PM · TOP TEAMS', p:'Debugging with two bugs, tricky output and logic puzzles.'}
+     {n:'QUALIFYING LAP', when:'12:35-2:05 PM · ALL TEAMS', p:'One 70-minute lap of 30 checkpoints: code, logic, numbers, pictures and tech.'},
+     {n:'GRAND FINAL LAP', when:'2:15-3:45 PM · TOP TEAMS', p:'A new 70-minute lap of 30 harder checkpoints for the best teams.'}
    ],
-   rules:['Solve checkpoints in order and type your answer into the race form.', 'Correct answer: next checkpoint and 1 card. Wrong answer: a 30-second pit stop.', 'Cards: Boost, Double, Shield, Reverse, Freeze, Oil Slick and Steal, and every card has a cost.', 'Hold at most 2 cards and play at most 1 between checkpoints.'],
-   judge:'10 points a checkpoint, bonus points for the first three to finish a lap. Round 1 points carry into the Grand Final.'},
+   rules:['All cars wait in the pits and start together after 3, 2, 1.', 'Right answer: 10, 20 or 30 points and as many coins. Wrong answer: a patrol car takes you to the pit shop for 30 seconds.', 'Buy cards with coins, 15 each: Boost, Double, Shield, Reverse, Freeze, Oil Slick and Steal. Every card also has its own cost.', 'Hold at most 2 cards and play at most 1 between checkpoints. You choose the team an attack hits.', 'Stuck for 90 seconds? The Crossroads offers a clue, an easier question or a gamble.'],
+   judge:'Points only; coins do not count at the end. The first three to finish a lap get 15, 10 and 5 bonus points. Qualifying Lap points carry into the Grand Final.'},
 
   {id:'bomb-diffuse', prize:[2000, 1000], c:'tech', i:'bomb', t:'BOMB DIFFUSE',
    d:'Defuse a virtual bomb before the countdown ends. Every correct answer reveals the next wire to cut.',

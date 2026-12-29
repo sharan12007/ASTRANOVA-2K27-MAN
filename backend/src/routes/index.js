@@ -8,6 +8,7 @@ const admin = require('../controllers/admin.controller');
 const arcade = require('../controllers/arcade.controller');
 const pays = require('../controllers/payments.controller');
 const live = require('../services/live.service');
+const speedway = require('../controllers/speedway.controller');
 
 const router = express.Router();
 
@@ -29,6 +30,17 @@ router.get('/me/registrations', regs.mine);
 // Arcade (home page game): leaderboard for pass holders
 router.get('/arcade/leaderboard', arcade.leaderboard);
 router.post('/arcade/score', arcade.score);
+
+// Syntax Speedway race: players registered for the event, and its organisers
+router.get('/speedway/open', speedway.open);
+router.get('/speedway/state', speedway.state);
+router.get('/speedway/live', speedway.live);
+router.post('/speedway/answer', speedway.answer);
+router.post('/speedway/road', speedway.road);
+router.post('/speedway/card', speedway.card);
+router.get('/speedway/control', speedway.control);
+router.post('/speedway/control', speedway.act);
+router.post('/speedway/questions', speedway.saveQuestion);
 
 // Teams: one team QR; captain invites up to 3; planner per event
 router.post('/me/hello', teams.hello);

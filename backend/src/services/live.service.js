@@ -27,6 +27,7 @@ const staffSvc = require('./staff.service');
 const cache = require('./cache');
 const sheetPush = require('./sheetpush.service');
 
+const speedway = () => require('./speedway.service'); // loaded on first use
 const CHANNEL = 'astra_live';
 const FLUSH_MS = 250;             // changes inside this window go out as one message
 const PING_MS = 20 * 1000;        // keeps proxies from closing a quiet connection
@@ -57,6 +58,7 @@ function start() {
       if (msg.channel !== CHANNEL) return;
       let n;
       try { n = JSON.parse(msg.payload); } catch (e) { return; }
+      if (n && n.t === 'speedway') return speedway().changed(); // the race has its own stream
       queue.push(n);
       noteChanged(n && n.t);
       sheetPush.noteChanged(n && n.t); // the Google Sheet updates within seconds
@@ -69,6 +71,7 @@ function start() {
       try { c.end(); } catch (e) { /* already closed */ }
       // pages missed changes while it was down: tell them all to load again (and drop cached answers)
       broadcastAll();
+      speedway().changed();
       cache.bump(['*']);
       setTimeout(start, retryMs);
       retryMs = Math.min(retryMs * 2, 30000);

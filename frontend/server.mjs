@@ -10,6 +10,9 @@
  *   /privacy-policy/  → privacy-policy.html (/privacy-policy, /privacy-policy.html, /privacy.html → 301 /privacy-policy/)
  *   /index.html       → 301 /
  * Old links that end in .html keep working: they are sent (301, query kept) to the address without it.
+ * syntaxspeedway.astranova2k27.com is the race of Syntax Speedway and nothing else: / is /speedway, with /speedway-board and
+ *   /speedway-control beside it. Its other pages are sent to the main site. /speedway… also works on the main site, and is
+ *   sent to the race address only once SPEEDWAY_REDIRECT=on is set: set it after that address and its sign-in were tried.
  * Anything else is served from out/ if it exists, otherwise out/404.html with status 404.
  *
  * Run: `npm run build && npm start` (PORT defaults to 3000; Railway sets it for you).
@@ -96,6 +99,20 @@ const OTHER_HOSTS = new Set(
   (process.env.REDIRECT_HOSTS || 'astranova2k27-production.up.railway.app,www.astranova2k27.com')
     .split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
 );
+const RACE_HOST = 'syntaxspeedway.astranova2k27.com';
+const RACE_PAGES = { '/': 'speedway.html', '/speedway-board': 'speedway-board.html', '/speedway-control': 'speedway-control.html' };
+/** → the page file to send, or the address to go to; null = as on the main site */
+function race(host, path, search) {
+  const name = path.replace(/\.html$/, '');
+  const page = name === '/speedway' ? '/' : RACE_PAGES[name] ? name : null;
+  if (host !== RACE_HOST) {
+    const moved = page && name !== '/' && host === new URL(SITE).hostname && process.env.SPEEDWAY_REDIRECT === 'on';
+    return moved ? { to: `https://${RACE_HOST}${page}${search}` } : null;
+  }
+  if (page) return page === path ? { file: join(ROOT, RACE_PAGES[page]) } : { to: page + search };
+  return extname(path) && !path.endsWith('.html') ? null : { to: SITE + path + search }; // scripts, fonts and pictures stay
+}
+
 createServer((req, res) => {
   const host = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
   if (OTHER_HOSTS.has(host)) {
@@ -109,6 +126,12 @@ createServer((req, res) => {
   const url = new URL(req.url || '/', 'http://localhost');
   const path = url.pathname;
 
+  const at = race(host, path, url.search);
+  if (at) {
+    if (at.file) return send(res, req, 200, at.file);
+    res.writeHead(302, { ...SECURITY_HEADERS, Location: at.to });
+    return res.end();
+  }
   if (REDIRECTS[path]) {
     res.writeHead(301, { ...SECURITY_HEADERS, Location: REDIRECTS[path] + url.search });
     return res.end();

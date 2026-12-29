@@ -168,6 +168,18 @@ export function TeamApp() {
     return (r.ok && r.data.passes) || [];
   }, []);
 
+  // Syntax Speedway: the button to the race shows once the organisers have opened it
+  const [raceOpen, setRaceOpen] = useState(false);
+  const races = ((T?.events as Data[]) || []).some((e) => e.id === 'syntax-speedway' && e.entries.length > 0);
+  useEffect(() => {
+    if (!races) return;
+    let off = false;
+    const look = () => call<Data>('/api/speedway/open', { auth: false }).then((r) => { if (!off && r.ok) setRaceOpen(!!r.data.open); });
+    look();
+    const id = setInterval(look, 60000);
+    return () => { off = true; clearInterval(id); };
+  }, [races]);
+
   // Live: a friend accepts, the payment is approved, a desk checks you in, results are published…
   useLive(null, load, undefined, view === 'team');
   // Live: seats taken by other teams, a pass's sale closing
@@ -1561,6 +1573,11 @@ export function TeamApp() {
                     </button>
                   )}
                 </div>
+                {raceOpen && ev.id === 'syntax-speedway' && (
+                  <a className="pbtn mint wide no-print" href="/speedway">
+                    ▶ ENTER THE RACE
+                  </a>
+                )}
                 {resultsLine(ev, e)}
               </Fragment>
             );

@@ -1,0 +1,58 @@
+/* Race control: calm and dense, for the organisers' laptop. */
+.rc{--p:#1b0d2b;--c:#27153c;--l:#4a3363;--i:#f7f0ff;--y:#ffd60a;min-height:100dvh;background:var(--p);color:var(--i);font:15px/1.5 'Lexend',system-ui,sans-serif;padding:20px clamp(14px,3vw,36px) 60px}
+.rc *{box-sizing:border-box}
+.rc h1,.rc h2,.rc p,.rc ul,.rc dl,.rc dd{margin:0;padding:0}.rc ul{list-style:none}
+.rc h1{font:400 28px/1.1 'Bungee',sans-serif}.rc h2{font:400 18px/1.2 'Bungee',sans-serif;margin-bottom:12px}
+.rc a{color:var(--y)}
+.rc button,.rc select,.rc input,.rc textarea{font:inherit;color:inherit}
+.rc button{background:var(--l);border:0;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600}
+.rc button:hover:not(:disabled){filter:brightness(1.2)}
+.rc button:disabled{opacity:.5;cursor:default}
+.rc button.go{background:var(--y);color:#241400}.rc button.danger{background:#a61e3c}
+.rc :focus-visible{outline:3px solid #4ff0d2;outline-offset:2px}
+.rc input,.rc select,.rc textarea{background:#120720;border:2px solid var(--l);border-radius:10px;padding:8px 10px;min-width:0}
+.rc input{width:110px}.rc label{display:grid;gap:4px;font-size:14px}
+.rc-no{display:grid;place-content:center;justify-items:center;gap:16px;text-align:center}
+.rc header{display:flex;flex-wrap:wrap;align-items:center;gap:16px 36px;margin-bottom:18px}
+.rc header p{color:var(--y);font-weight:500}
+.rc-clock{font:400 46px/1 'Bungee',sans-serif;font-variant-numeric:tabular-nums}
+.rc dl{display:flex;gap:26px}.rc dt{font-size:13px;opacity:.85}.rc dd{font:400 22px/1.1 'Bungee',sans-serif}
+.rc nav{margin-left:auto;display:flex;gap:8px;align-items:center}.rc nav [aria-pressed=true]{background:var(--i);color:var(--p)}
+.rc .rc-warn,.rc .rc-msg,.rc .rc-ask{border-radius:12px;padding:11px 16px;margin:0 0 14px!important}
+.rc-warn{background:#4d3900;color:#ffe9a0}.rc-msg{background:#0d4a35}.rc-msg.bad{background:#6d1530}
+.rc-ask{background:var(--i);color:var(--p);display:flex;flex-wrap:wrap;gap:12px;align-items:center}.rc-ask p{flex:1 1 300px;font-weight:600}.rc-ask button:not(.go){color:#fff}
+.rc-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.rc-row+.rc-row{margin-top:10px}
+.rc section{background:var(--c);border-radius:18px;padding:18px;min-width:0}
+.rc-race{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(280px,1fr);gap:16px;align-items:start}
+.rc-now{grid-column:1/-1}
+.rc details{margin-top:14px}.rc summary{cursor:pointer;font-size:14px}.rc details .rc-row{margin-top:10px}
+.rc-cars{overflow-x:auto}
+.rc table{width:100%;border-collapse:collapse}.rc th{text-align:left;font-size:13px;font-weight:500;opacity:.85}
+.rc td,.rc th{padding:7px 8px;border-top:1px solid var(--l)}.rc thead th{border:0}
+.rc td{font-variant-numeric:tabular-nums}.rc .off td{opacity:.55}.rc .more td{background:#1f1030;border:0}
+.who{display:flex;gap:10px;align-items:center;font-weight:600}.who i{display:block;font:600 12px/1.2 'Lexend';color:var(--y)}
+.rc .ss-no{display:inline-grid;place-items:center;flex:none;min-width:30px;height:30px;padding:0 5px;border-radius:15px;border:2px solid #fff;color:#fff;-webkit-text-stroke:.3em #14041d;paint-order:stroke fill;font:14px/1 'Bungee',sans-serif}
+.rc-row .rc-start{font:400 22px/1.1 'Bungee',sans-serif;padding:16px 26px}.rc-start.early{background:#f7f0ff!important;color:var(--p)!important}
+.rc-count{align-self:center;flex:1 1 220px;font-size:17px}
+.rc-pits{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:16px!important}
+.rc-pits li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;border:2px dashed #ffb84d;border-radius:12px;padding:7px 10px;font-weight:600}
+.rc-pits li.in{border:2px solid var(--l)}.rc-pits span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-pits i{font-style:normal;font-size:13px;color:#ffcf87}.rc-pits .in i{color:#8df0c4}
+.rc-ask>div{flex:1 1 300px}.rc-ask p{flex:none}.rc .rc-away{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0}.rc-away li{display:flex;align-items:center;gap:8px;font-weight:600}.rc-ask .small{font-weight:500;font-size:14px}
+.rc-tries ul{display:grid;gap:4px;max-height:70vh;overflow:auto}
+.rc-tries li{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;padding:4px 0}
+.rc code{font-family:'JetBrains Mono',monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#120720;border-radius:6px;padding:2px 8px}
+.rc-tries b{color:#ff9aa8}.rc-tries .ok b{color:#6df5b4}
+.rc-qs{display:grid;gap:16px}
+.rc-load{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}.rc-load p{margin:0}.rc-load label{background:var(--y);color:#241400;font-weight:600;border-radius:10px;padding:10px 16px;cursor:pointer}.rc-load label.off{opacity:.5}.rc-load input{position:absolute;width:1px;height:1px;opacity:0}.rc-load label:focus-within{outline:3px solid #fff;outline-offset:2px}.rc-load [role=alert]{color:#ffb3bf}
+.rc-qs li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--l)}
+.rc-qs ul{margin-bottom:12px}.rc-qs .slot{font:400 18px 'Bungee',sans-serif;color:var(--y)}.rc-qs li .slot:not(:empty){font-size:16px}
+.rc-qs em{font-style:normal;font-size:12px;font-weight:600;background:#4d3900;color:#ffe9a0;border-radius:99px;padding:2px 9px;margin-left:8px}.rc-qs small{display:block;font-size:13px;opacity:.85;overflow-wrap:anywhere}
+.rc-edit{display:grid;gap:14px;background:var(--c);border-radius:18px;padding:20px;max-width:1100px}
+.rc-edit textarea{width:100%;resize:vertical}.rc-edit .mono{font-family:'JetBrains Mono',monospace;font-size:14px;white-space:pre;overflow:auto}
+.rc-edit .grow{flex:1 1 220px}.rc-edit .grow input{width:100%}.rc-edit .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rc-edit .check{display:flex;align-items:center;gap:8px}.rc-edit .check input{width:20px;height:20px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (max-width:860px){.rc-race,.rc-edit .two{grid-template-columns:minmax(0,1fr)}.rc nav{margin-left:0}.rc-qs li{grid-template-columns:52px minmax(0,1fr)}.rc-qs li .rc-row{grid-column:2}}
+.rc-teams{display:block}.rc-teams textarea{display:block;width:100%;margin-top:6px;resize:vertical}.rc-teams+.rc-row{margin-top:10px}

@@ -3,9 +3,12 @@
  * Google sends the visitor back to https://astranova2k27.com/profile.html, which must be listed under
  * Supabase → Authentication → URL Configuration → Redirect URLs. The profile page then sends them on
  * to the page that asked for the sign-in, or (for staff accounts) to the scanner / admin page.
+ *
+ * syntaxspeedway.astranova2k27.com has its own sign-in and comes back to the same page: list
+ * https://syntaxspeedway.astranova2k27.com/** there too.
  */
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
-import { getConfig, siteOrigin } from './config';
+import { getConfig, onRaceSite, siteOrigin } from './config';
 
 let client: SupabaseClient | null | undefined;
 
@@ -63,7 +66,7 @@ export async function signIn(next?: string): Promise<void> {
   else store.del('localStorage', 'astra_next');
   const r = await c.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: profileUrl(), queryParams: { prompt: 'select_account' } },
+    options: { redirectTo: onRaceSite() ? window.location.origin + window.location.pathname : profileUrl(), queryParams: { prompt: 'select_account' } },
   });
   if (r.error) throw r.error;
 }

@@ -21,7 +21,7 @@ function read(name) {
 
 // The website's own address is always allowed, so a missing or old ALLOWED_ORIGINS
 // value can never lock the real site out of the API.
-const SITE_ORIGINS = ['https://astranova2k27.com', 'https://www.astranova2k27.com'];
+const SITE_ORIGINS = ['https://astranova2k27.com', 'https://www.astranova2k27.com', 'https://syntaxspeedway.astranova2k27.com'];
 
 function allowedOrigins() {
   const list = read('ALLOWED_ORIGINS');
