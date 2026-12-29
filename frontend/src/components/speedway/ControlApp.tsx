@@ -68,7 +68,7 @@ export function ControlApp() {
   const race = d.race;
   const running = race.status === 'running';
   const left = race.status === 'paused' ? race.ends - race.paused : race.ends - (now || serverNow());
-  const samples = d.questions.filter((q) => q.slot && !q.detour && q.sample && q.round_no > 0).length;
+  const samples = d.questions.filter((q) => q.slot && !q.detour && q.sample).length;
   return (
     <div className="rc">
       <header>
@@ -132,8 +132,7 @@ function RaceTab({ d, act, busy, now }: { d: Control; act: Act; busy: boolean; n
         <h2>Next step</h2>
         {!going && race.status !== 'lobby' && !(race.round === 1 && race.status === 'finished') && race.round !== 2 && (
           <div className="rc-row">
-            {btn('Open practice lap', 'open', { round: 0 }, race.status === 'closed')}
-            {btn('Open Qualifying Lap', 'open', { round: 1 }, race.status === 'finished')}
+            {btn('Open Qualifying Lap', 'open', { round: 1 }, true)}
           </div>
         )}
         {race.status === 'lobby' && (
@@ -159,7 +158,7 @@ function RaceTab({ d, act, busy, now }: { d: Control; act: Act; busy: boolean; n
             {btn('End lap now', 'end')}
           </div>
         )}
-        {race.status === 'running' && !counting && race.round > 0 && (
+        {race.status === 'running' && !counting && (
           <div className="rc-row sales">
             {race.sale > now ? btn(`End the flash sale (${clock(race.sale - now)})`, 'sale', { on: false }) : btn('Start a flash sale now', 'sale', { on: true })}
             <p>{next ? `The next one starts by itself in ${clock(next.at - now)}. Teams do not see this.` : 'No other sale is planned.'}</p>
@@ -293,7 +292,7 @@ function Questions({ d, post, busy }: { d: Control; post: (p: 'questions', b: Da
         <label className={busy ? 'off' : ''}>Load question file<input type="file" accept=".json,application/json" disabled={busy} onChange={(e) => { loadFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
         <p>{bad ? <span role="alert">{bad}</span> : 'Puts every question of the file in place for its lap.'}</p>
       </div>
-      {[0, 1, 2].map((r) => {
+      {[1, 2].map((r) => {
         const qs = d.questions.filter((q) => q.round_no === r);
         return (
           <section key={r}>
@@ -304,7 +303,7 @@ function Questions({ d, post, busy }: { d: Control; post: (p: 'questions', b: Da
                   <span className="slot">{q.slot ? (q.detour ? 'D' : '') + q.slot : 'Spare'}</span>
                   <span><b>{q.title || q.prompt.slice(0, 50)}</b>{q.detour && <em>Detour</em>}{q.sample && <em>Sample</em>}<small>{LEVEL[q.level]}, {KIND[q.kind as keyof typeof KIND]}. Answer: {q.answers[0]}</small></span>
                   <span className="rc-row">
-                    {r > 0 && !q.detour && (
+                    {!q.detour && (
                       <select aria-label="Checkpoint" value={q.slot || ''} disabled={busy} onChange={(e) => post('questions', { id: q.id, slot: Number(e.target.value) || null }, 'Moved.')}>
                         <option value="">Spare</option>{PLACES}
                       </select>
@@ -314,7 +313,7 @@ function Questions({ d, post, busy }: { d: Control; post: (p: 'questions', b: Da
                 </li>
               ))}
             </ul>
-            <button type="button" onClick={() => setEdit({ ...EMPTY, round_no: r, slot: r === 0 ? 1 : null })}>Add a question</button>
+            <button type="button" onClick={() => setEdit({ ...EMPTY, round_no: r, slot: null })}>Add a question</button>
           </section>
         );
       })}
@@ -333,7 +332,7 @@ function Editor({ q, save, close, busy }: { q: Q; save: (b: Data, done: string) 
     <form className="rc-edit" onSubmit={submit}>
       <h2>{q.id ? 'Edit question' : 'New question'}</h2>
       <div className="rc-row">
-        <label>Lap<select value={v.round_no} onChange={(e) => up({ round_no: Number(e.target.value) })}>{ROUND_NAME.map((n, i) => <option key={i} value={i}>{n}</option>)}</select></label>
+        <label>Lap<select value={v.round_no} onChange={(e) => up({ round_no: Number(e.target.value) })}>{[1, 2].map((r) => <option key={r} value={r}>{ROUND_NAME[r]}</option>)}</select></label>
         <label>Place<select value={v.slot || ''} onChange={(e) => up({ slot: Number(e.target.value) || null })}><option value="">Spare</option>{PLACES}</select></label>
         <label>Kind<select value={v.kind} onChange={(e) => up({ kind: e.target.value })}>{Object.entries(KIND).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
         <label>Level<select value={v.level} onChange={(e) => up({ level: Number(e.target.value) })}>{[1, 2, 3].map((n) => <option key={n} value={n}>{LEVEL[n]}</option>)}</select></label>

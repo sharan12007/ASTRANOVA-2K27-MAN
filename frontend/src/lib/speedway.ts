@@ -10,9 +10,9 @@ import { getConfig } from './config';
 
 export type Card = 'boost' | 'double' | 'shield' | 'reverse' | 'freeze' | 'oil' | 'steal';
 export interface Race {
-  heat: number; round: 0 | 1 | 2; status: 'closed' | 'lobby' | 'running' | 'paused' | 'finished'; minutes: number;
+  heat: number; /** 0 before the first lap was opened */ round: 0 | 1 | 2; status: 'closed' | 'lobby' | 'running' | 'paused' | 'finished'; minutes: number;
   starts: number; ends: number; paused: number; cut: boolean; shop: boolean; rehearsal: boolean; checkpoints: number;
-  /** what each card costs in the shop, in coins */
+  /** what each card costs the first time, in coins */
   prices: Record<Card, number>;
   /** a right answer: easy, medium, hard. And what the first cars home get on top */
   points: number[]; bonus: number[];
@@ -44,7 +44,7 @@ export interface Question {
   /** a table as plain text, or an SVG picture */ figure: string; c: string; py: string;
 }
 export interface Me {
-  no: number; coins: number; hand: Card[]; dbl: boolean; played: boolean; /** the last checkpoint was a Boost */ boosted: boolean; last_target: number | null; /** the same team can be hit again from then on */ again: number; /** the next right answer brings half the coins */ half: boolean;
+  no: number; coins: number; /** what each card costs this team now */ prices: Record<Card, number>; hand: Card[]; dbl: boolean; played: boolean; /** the last checkpoint was a Boost */ boosted: boolean; last_target: number | null; /** the same team can be hit again from then on */ again: number; /** the next right answer brings half the coins */ half: boolean;
   in_round: boolean; shop: boolean; question: Question | null;
   /** the Crossroads of this question: when it opens, the road taken, and what is on offer. `clue` and `choices` only once chosen. */
   cross: { at: number; road: 'detour' | 'gamble' | null; clue: string | null; choices: string[] | null; has_clue: boolean; has_detour: boolean; detours: number } | null;
@@ -69,7 +69,7 @@ export const inRound = (race: Race, c: Car) => called(race, c) && c.here;
 /** ms left of a flash sale; 0 = the normal prices */
 export const saleLeft = (race: Race, now: number) => (race.status === 'running' ? Math.max(0, race.sale - now) : race.status === 'paused' ? Math.max(0, race.sale - race.paused) : 0);
 export const halfPrice = (coins: number) => Math.ceil(coins / 2);
-export const ROUND_NAME = ['Practice Lap', 'Qualifying Lap', 'Grand Final Lap'];
+export const ROUND_NAME = ['Syntax Speedway', 'Qualifying Lap', 'Grand Final Lap'];
 
 export const clock = (msLeft: number) => {
   const s = Math.max(0, Math.ceil(msLeft / 1000));

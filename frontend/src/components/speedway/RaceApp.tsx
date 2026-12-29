@@ -191,7 +191,7 @@ function Track({ s, send }: { s: RaceState; send: Send }) {
   const order = useMemo(() => s.cars.filter((c) => inRound(race, c)).sort(byPlace), [s.cars, race]);
   const place = car ? order.findIndex((c) => c.no === car.no) + 1 : 0;
   const seat = mineIn ? car : order[0] || null; // from the stands you ride with the leader
-  const world = !seat || race.status === 'lobby' || race.status === 'closed' ? 0 : worldOf(race.round === 0 ? (seat.fin ? 4 : 0) : seat.cleared, race.round === 0 ? WORLDS.length : race.checkpoints);
+  const world = !seat || race.status === 'lobby' || race.status === 'closed' ? 0 : worldOf(seat.cleared, race.checkpoints);
 
   const mood: Mood = !seat || !running ? (seat?.fin && race.status !== 'lobby' && race.status !== 'closed' ? 'finish' : 'idle')
     : seat.fin ? 'finish' : seat.frozen > now ? 'frozen' : Math.max(seat.pit, seat.slip) > now ? 'pit' : 'race';
@@ -223,7 +223,7 @@ function Track({ s, send }: { s: RaceState; send: Send }) {
     if (car.cleared > old.cleared) {
       api.current?.surge();
       const f = [...s.feed].reverse().find((x) => x.no === car.no && (x.kind === 'clear' || x.kind === 'finish'));
-      const w = race.round === 0 ? 4 : worldOf(car.cleared - 1, race.checkpoints);
+      const w = worldOf(car.cleared - 1, race.checkpoints);
       say({
         word: WORLDS[w].shout, kind: car.fin ? 'win' : 'yes',
         sub: car.fin ? `${ordinal(car.fin)} across the line${f?.bonus ? `, +${f.bonus} bonus` : ''}` : `Checkpoint ${car.cleared} cleared${f?.points ? `, +${f.points}` : ''}`,
@@ -237,14 +237,14 @@ function Track({ s, send }: { s: RaceState; send: Send }) {
       return;
     }
     if (s.feed.some((x) => x.id > old.feed && x.kind === 'sale') && !car.fin) {
-      say({ word: 'FLASH SALE', sub: `Every card costs ${halfPrice(race.prices.boost)} coins for 2 minutes`, kind: 'win' }, 3200);
+      say({ word: 'FLASH SALE', sub: 'Every card at half price for 2 minutes', kind: 'win' }, 3200);
       return;
     }
     const attack = s.feed.filter((x) => x.id > old.feed && x.kind === 'card' && x.target === car.no).pop();
     const mineHit = s.feed.filter((x) => x.id > old.feed && x.kind === 'card' && x.no === car.no && x.target).pop();
     if (attack) say({ word: attack.effect === 'hit' ? CARD[attack.card!].name.toUpperCase() : attack.effect === 'blocked' ? 'BLOCKED' : 'BOUNCED', sub: feedText(attack, (n) => names.get(n!) || 'A team'), kind: 'hit' }, attack.card === 'oil' && attack.effect === 'hit' ? 1300 : 2600); // the slide itself is worth seeing
     else if (mineHit) say({ word: mineHit.effect === 'hit' ? 'DIRECT HIT' : mineHit.effect === 'blocked' ? 'BLOCKED' : 'BOUNCED', sub: feedText(mineHit, (n) => names.get(n!) || 'A team'), kind: 'yes' }, 2200);
-  }, [car, race.heat, race.round, race.checkpoints, race.prices, s.feed, names, say, api]);
+  }, [car, race.heat, race.round, race.checkpoints, s.feed, names, say, api]);
 
   const [tab, setTab] = useState<'race' | 'scores'>('race');
   const question = me?.question && running && mineIn ? me.question : null;
@@ -268,7 +268,7 @@ function Track({ s, send }: { s: RaceState; send: Send }) {
           <div className="hud-score">
             <div><span>Place</span><b>{place && race.status !== 'lobby' && race.status !== 'closed' && now >= race.starts ? 'P' + place : '–'}</b></div>
             <div><span>Points</span><b><Roll value={car.score} /></b></div>
-            {me && race.round > 0 && <div className="coins"><span>Coins</span><b><Roll value={me.coins} /></b></div>}
+            {me && <div className="coins"><span>Coins</span><b><Roll value={me.coins} /></b></div>}
           </div>
         )}
       </header>
@@ -288,7 +288,7 @@ function Track({ s, send }: { s: RaceState; send: Send }) {
       </main>
 
       <section className="stage" data-stage>
-        <p className="place-name">{car && running ? <><span>{race.round === 0 ? 'Practice' : car.fin ? 'Finished' : `Checkpoint ${car.cleared + 1} of ${race.checkpoints}`}</span>{WORLDS[world].name}</> : null}</p>
+        <p className="place-name">{car && running ? <><span>{car.fin ? 'Finished' : `Checkpoint ${car.cleared + 1} of ${race.checkpoints}`}</span>{WORLDS[world].name}</> : null}</p>
         {race.status === 'running' && now >= race.starts && <Speedo api={api} />}
       </section>
       {me && mineIn && running && <Hand me={me} race={race} car={car!} cars={order} send={send} />}
@@ -449,7 +449,7 @@ function Ticket({ q, race, car, me, now, send }: { q: Question; race: Race; car:
   }
   return (
     <section className="ticket">
-      <p className="kind">{KIND[q.kind]}<span className={'lv l' + q.level}>{LEVEL[q.level]}{race.round > 0 && `, ${(race.points[q.level - 1] * (me.dbl ? 2 : 1)) / (me.cross?.road ? 2 : 1)} points`}</span>{me.cross?.road === 'detour' && <b>Detour</b>}{me.dbl && <b>Double is on</b>}{me.half && race.round > 0 && <b>Half coins</b>}</p>
+      <p className="kind">{KIND[q.kind]}<span className={'lv l' + q.level}>{LEVEL[q.level]}{`, ${(race.points[q.level - 1] * (me.dbl ? 2 : 1)) / (me.cross?.road ? 2 : 1)} points`}</span>{me.cross?.road === 'detour' && <b>Detour</b>}{me.dbl && <b>Double is on</b>}{me.half && <b>Half coins</b>}</p>
       {q.title && <h1>{q.title}</h1>}
       <p className="prompt">{q.prompt}</p>
       <Figure text={q.figure} />
@@ -468,7 +468,7 @@ function Ticket({ q, race, car, me, now, send }: { q: Question; race: Race; car:
             </div>
           )}
         </div>
-        <p className="note" role="status">{note}</p>
+        <p className="note" role="status">{note}{held && !me.played && `${note ? ' ' : ''}A Reverse card gets you out at once.`}</p>
       </form>}
       {me.cross && !me.cross.choices && <Crossroads q={q} race={race} me={me} cross={me.cross} held={held} now={now} send={send} />}
     </section>
@@ -483,25 +483,24 @@ function Crossroads({ q, race, me, cross, held, now, send }: { q: Question; race
   const take = useRef<HTMLDivElement>(null);
   useEffect(() => { if (road) take.current?.scrollIntoView({ block: 'nearest' }); }, [road]);
   const wait = cross.at - now;
-  const scored = race.round > 0;
   const half = (race.points[q.level - 1] / 2) * (me.dbl ? 2 : 1);
-  const last = q.slot === race.checkpoints && scored;
+  const last = q.slot === race.checkpoints;
   if (wait > 0) return <div className="cross wait"><p>Stuck? The Crossroads opens in <b>{clock(wait)}</b></p></div>;
 
   const poor = me.coins < race.road.clue;
   const secs = race.road.pit / 1000;
   const roads = [
     !cross.road && cross.has_clue && !cross.clue && {
-      id: 'clue' as const, name: 'Clue', price: scored ? `${race.road.clue} coins` : 'Free', no: poor ? `You have ${me.coins} coins` : '',
-      does: `A hint for this question. It keeps its full worth${scored ? `: ${half * 2} points` : ''}.`, act: 'Buy the clue',
+      id: 'clue' as const, name: 'Clue', price: `${race.road.clue} coins`, no: poor ? `You have ${me.coins} coins` : '',
+      does: `A hint for this question. It keeps its full worth: ${half * 2} points.`, act: 'Buy the clue',
     },
     !cross.road && {
-      id: 'detour' as const, name: 'Detour', price: scored ? `${half} points` : 'Easier', no: !cross.detours ? 'No detours left' : !cross.has_detour ? 'Closed here' : '',
-      does: `An easy question on something else${scored ? `, for ${half} points and ${race.points[q.level - 1] / 2} coins` : ''}. This one is gone, you can only gamble on it. ${cross.detours} left in this lap.`, act: 'Take the detour',
+      id: 'detour' as const, name: 'Detour', price: `${half} points`, no: !cross.detours ? 'No detours left' : !cross.has_detour ? 'Closed here' : '',
+      does: `An easy question on something else, for ${half} points and ${race.points[q.level - 1] / 2} coins. This one is gone, you can only gamble on it. ${cross.detours} left in this lap.`, act: 'Take the detour',
     },
     {
-      id: 'gamble' as const, name: 'Gamble', price: scored ? `${half} or 0` : 'One try', no: '',
-      does: `Four answers${cross.road ? ' to the question you left' : ''}, one try. Right: ${scored ? `${half} points` : 'on you go'}. Wrong: ${scored ? '0 points, ' : ''}${secs} seconds in the pit, and the question is lost.`, act: 'Show me four answers',
+      id: 'gamble' as const, name: 'Gamble', price: `${half} or 0`, no: '',
+      does: `Four answers${cross.road ? ' to the question you left' : ''}, one try. Right: ${half} points. Wrong: 0 points, ${secs} seconds in the pit, and the question is lost.`, act: 'Show me four answers',
     },
   ].filter((x) => !!x);
   const chosen = roads.find((x) => x.id === road && !x.no);
@@ -575,13 +574,13 @@ function Panel({ title, close, children }: { title: string; close: () => void; c
 }
 
 /** The seven cards with their prices. A card that cannot be bought says why. */
-function Shelf({ race, me, sale = false, note, buy }: { race: Race; me: Me; sale?: boolean; /** what to know before buying */ note?: (c: Card) => string; buy: (c: Card, price: number) => Promise<void> }) {
+function Shelf({ me, sale = false, note, buy }: { me: Me; sale?: boolean; /** what to know before buying */ note?: (c: Card) => string; buy: (c: Card, price: number) => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const full = me.hand.length >= 2;
   return (
     <ul className="shelf">
       {(Object.keys(CARD) as Card[]).map((c) => {
-        const price = sale ? halfPrice(race.prices[c]) : race.prices[c], short = price - me.coins;
+        const price = sale ? halfPrice(me.prices[c]) : me.prices[c], short = price - me.coins;
         return (
           <li key={c} className={full || short > 0 ? 'no' : ''}>
             <CardFace card={c} price={price} />
@@ -598,8 +597,8 @@ function Shelf({ race, me, sale = false, note, buy }: { race: Race; me: Me; sale
 }
 
 /** Why this card cannot hit that car now, and when that ends (0 = nobody knows). */
-function blocked(card: Card, c: Car, me: Me, practice: boolean, now: number): [string, number] {
-  if (c.fin && !practice) return ['Finished', 0];
+function blocked(card: Card, c: Car, me: Me, now: number): [string, number] {
+  if (c.fin) return ['Finished', 0];
   const waits: [string, number][] = [];
   if (me.last_target === c.no && me.again > now) waits.push(['You hit them last time. Again in', me.again]);
   if (card === 'freeze' && c.thaw > now) waits.push([c.frozen > now ? 'Frozen now. Again in' : 'Safe from Freeze for', c.thaw]);
@@ -612,20 +611,20 @@ function blocked(card: Card, c: Car, me: Me, practice: boolean, now: number): [s
 }
 
 /** An attack with nobody to hit: says so, and when the first rival can be hit again. */
-function nobody(card: Card, me: Me, car: Car, cars: Car[], practice: boolean, now: number): string {
+function nobody(card: Card, me: Me, car: Car, cars: Car[], now: number): string {
   if (!CARD[card].attack) return '';
-  const all = cars.filter((c) => c.no !== car.no).map((c) => blocked(card, c, me, practice, now));
+  const all = cars.filter((c) => c.no !== car.no).map((c) => blocked(card, c, me, now));
   if (all.some(([why]) => !why)) return '';
   const next = Math.min(...all.map(([, t]) => t || Infinity));
   return next < Infinity ? `Nobody to hit for ${clock(next - now)}` : all.length ? 'Nobody to hit right now' : 'No rival is on the road';
 }
 
 /** Every team of the race. Nothing is chosen until you choose it, and nothing happens before the button. */
-function Targets({ card, me, car, cars, practice, now, busy, hit }: { card: Card; me: Me; car: Car; cars: Car[]; practice: boolean; now: number; busy: boolean; hit: (no: number) => void }) {
+function Targets({ card, me, car, cars, now, busy, hit }: { card: Card; me: Me; car: Car; cars: Car[]; now: number; busy: boolean; hit: (no: number) => void }) {
   const [no, setNo] = useState(0);
   const [find, setFind] = useState('');
   const rows = cars.map((c, i) => ({ c, place: i + 1 })).filter(({ c }) => c.no !== car.no).sort((a, b) => a.c.no - b.c.no); // by car number: the list must not move under a finger
-  const cannot = (c: Car) => blocked(card, c, me, practice, now)[0];
+  const cannot = (c: Car) => blocked(card, c, me, now)[0];
   const shown = rows.filter(({ c }) => !find.trim() || c.name.toLowerCase().includes(find.trim().toLowerCase()) || String(c.no) === find.trim());
   const picked = rows.find(({ c }) => c.no === no && !cannot(c))?.c;
   const verb = { freeze: 'Freeze', oil: 'Oil', steal: 'Steal from' }[card as string];
@@ -633,7 +632,7 @@ function Targets({ card, me, car, cars, practice, now, busy, hit }: { card: Card
     <>
       {rows.length > 12 && <input className="find" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a team by name or number" aria-label="Find a team" />}
       <div className="targets" role="radiogroup" aria-label="Team to hit">
-        {nobody(card, me, car, cars, practice, now) && <p className="why" role="status">{nobody(card, me, car, cars, practice, now)}. Your card stays in your hand.</p>}
+        {nobody(card, me, car, cars, now) && <p className="why" role="status">{nobody(card, me, car, cars, now)}. Your card stays in your hand.</p>}
         {shown.map(({ c, place }) => (
           <button key={c.no} type="button" role="radio" aria-checked={picked === c} disabled={!!cannot(c)} onClick={() => setNo(c.no)}>
             <No no={c.no} />
@@ -652,18 +651,17 @@ function Hand({ me, race, car, cars, send }: { me: Me; race: Race; car: Car; car
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const now = useNow(500);
-  const practice = race.round === 0;
   const card = open && open !== 'shop' && me.hand.includes(open) ? open : null;
   const sale = saleLeft(race, now);
-  if (car.fin && !practice) return null;
+  if (car.fin) return null;
 
   const why = (c: Card): string => {
     if (c === 'shield') return 'Shield works by itself: keep it in your hand.';
-    if (me.played && !practice) return `You played a card on this checkpoint. Clear checkpoint ${car.cleared + 1}, then you can play again.`;
-    if (c === 'boost' && !practice && car.cleared >= race.checkpoints - 1) return 'Boost cannot be used on the last checkpoint.';
+    if (me.played) return `You played a card on this checkpoint. Clear checkpoint ${car.cleared + 1}, then you can play again.`;
+    if (c === 'boost' && car.cleared >= race.checkpoints - 1) return 'Boost cannot be used on the last checkpoint.';
     if (c === 'boost' && me.boosted) return 'No Boost right after a Boost. Answer this one first.';
     if (CARD[c].attack && me.hand.includes('shield')) return 'You cannot attack while you hold a Shield. Throw it away, or keep it and wait.';
-    if (c === 'oil' && !practice && me.coins < 5) return `Oil Slick costs 5 coins when you play it, and you have ${me.coins}.`;
+    if (c === 'oil' && me.coins < 5) return `Oil Slick costs 5 coins when you play it, and you have ${me.coins}.`;
     return '';
   };
   async function go(body: unknown, then: Card | null = null) {
@@ -677,10 +675,10 @@ function Hand({ me, race, car, cars, send }: { me: Me; race: Race; car: Car; car
   // the same in a few words, on the card itself: a dim card always says why
   const tag = (c: Card): string => {
     if (c === 'shield') return 'Works by itself';
-    if (me.played && !practice) return `After checkpoint ${car.cleared + 1}`;
+    if (me.played) return `After checkpoint ${car.cleared + 1}`;
     if (c === 'boost' && why(c)) return me.boosted ? 'After this answer' : 'Not on the last';
     if (CARD[c].attack && me.hand.includes('shield')) return 'Not with a Shield';
-    return why(c) ? '5 coins needed' : nobody(c, me, car, cars, practice, now);
+    return why(c) ? '5 coins needed' : nobody(c, me, car, cars, now);
   };
   const show = (x: Card | 'shop' | null) => { setNote(''); setOpen(x); };
   const said = note && <p className="hand-note" role="alert">{note}</p>;
@@ -694,12 +692,12 @@ function Hand({ me, race, car, cars, send }: { me: Me; race: Race; car: Car; car
           </button>
         ))}
       </div>
-      <button type="button" className={'shop-open' + (sale ? ' sale' : '')} onClick={() => show('shop')} aria-haspopup="dialog">Card shop <b>{practice ? 'Free' : sale ? `Half price ${clock(sale)}` : `${me.coins} coins`}</b></button>
+      <button type="button" className={'shop-open' + (sale ? ' sale' : '')} onClick={() => show('shop')} aria-haspopup="dialog">Card shop <b>{sale ? `Half price ${clock(sale)}` : `${me.coins} coins`}</b></button>
       {open === 'shop' && (
         <Panel title="Card shop" close={() => show(null)}>
-          <p>{practice ? 'Every card is free in practice.' : <>You pay with coins, your points stay. You have <b>{me.coins} coins</b>.{sale > 0 && <> <b>Half price for {clock(sale)}.</b></>}</>} You can hold 2 cards.</p>
+          <p>You pay with coins, your points stay. You have <b>{me.coins} coins</b>.{sale > 0 && <> <b>Half price for {clock(sale)}.</b></>} You can hold 2 cards. Each time you buy the same card again, it costs you 5 coins more.</p>
           {said}
-          <Shelf race={race} me={me} sale={sale > 0} note={(c) => nobody(c, me, car, cars, practice, now)} buy={(c, price) => go({ do: 'buy', card: c, price, seen: me.hand }, c)} />
+          <Shelf me={me} sale={sale > 0} note={(c) => nobody(c, me, car, cars, now)} buy={(c, price) => go({ do: 'buy', card: c, price, seen: me.hand }, c)} />
         </Panel>
       )}
       {card && (
@@ -707,7 +705,7 @@ function Hand({ me, race, car, cars, send }: { me: Me; race: Race; car: Car; car
           <p>{CARD[card].does} <span>Cost: {CARD[card].cost[0].toLowerCase() + CARD[card].cost.slice(1)}.</span></p>
           {said}
           {why(card) ? <p className="why">{why(card)}</p> : CARD[card].attack
-            ? <Targets card={card} me={me} car={car} cars={cars} practice={practice} now={now} busy={busy} hit={(no) => go({ do: 'play', card, target: no })} />
+            ? <Targets card={card} me={me} car={car} cars={cars} now={now} busy={busy} hit={(no) => go({ do: 'play', card, target: no })} />
             : <button type="button" className="ss-go" disabled={busy} onClick={() => go({ do: 'play', card, question: me.question?.id })}>Play {CARD[card].name}</button>}
           <div className="under">
             <button type="button" className="drop" onClick={() => show(null)}>Keep it for later</button>
@@ -726,13 +724,12 @@ function Notice({ race, car, me, now, place, cars, send, admin }: { race: Race; 
   if (race.status === 'closed') { head = 'The track is not open yet'; body = 'Stay on this page. Your car rolls into its pit box when the organisers open it.'; }
   else if (car?.dq) { head = 'Your car is out'; body = 'Please talk to the organisers.'; }
   else if (car && race.round === 2 && !me?.in_round) { head = 'You are in the stands'; body = 'The Grand Final cars are racing. Follow them on the live scores.'; }
-  else if (race.status === 'lobby') { head = race.round === 0 ? 'Practice first' : race.round === 1 ? 'In the pits' : 'You made the Grand Final'; body = race.round === 0 ? 'One easy question, no points. Try the answer box, the card shop and an attack.' : `${race.checkpoints} checkpoints, ${race.minutes} minutes. All cars start together after 3, 2, 1, and the first question appears at GO.${race.round === 2 ? ' The best of the Qualifying Lap stand in front.' : ''}`; if (!car) head = ROUND_NAME[race.round]; }
+  else if (race.status === 'lobby') { head = race.round === 1 ? 'In the pits' : 'You made the Grand Final'; body = `${race.checkpoints} checkpoints, ${race.minutes} minutes. All cars start together after 3, 2, 1, and the first question appears at GO.${race.round === 2 ? ' The best of the Qualifying Lap stand in front.' : ''}`; if (!car) head = ROUND_NAME[race.round]; }
   else if (race.status === 'paused') { head = 'Race paused'; body = 'Every clock has stopped. Your question comes back when the race goes on.'; }
   else if (race.status === 'running' && now < race.starts) return null; // the countdown has the screen
-  else if (race.status === 'running' && car?.fin) { head = race.round === 0 ? 'You are ready' : `You finished ${ordinal(car.fin).toLowerCase()}`; body = race.round === 0 ? 'That is how it works. Take free cards from the shop and try them on a rival, as often as you like.' : 'Your race is done and nobody can touch you now. Watch the rest come home.'; }
+  else if (race.status === 'running' && car?.fin) { head = `You finished ${ordinal(car.fin).toLowerCase()}`; body = 'Your race is done and nobody can touch you now. Watch the rest come home.'; }
   else if (race.status === 'finished') {
     if (race.round === 2) { head = place === 1 ? 'You won Syntax Speedway' : car ? `You finished P${place}` : 'Chequered flag'; body = 'The organisers confirm the prizes.'; }
-    else if (race.round === 0) { head = 'Practice over'; body = 'The Qualifying Lap is next.'; }
     else if (!race.cut) { head = car ? `Provisional P${place}` : 'Chequered flag'; body = 'The organisers are choosing the Grand Final cars.'; }
     else if (car?.q) { head = 'You are in the Grand Final'; body = `You take ${car.score} points and ${me?.coins ?? 0} coins with you.`; }
     else { head = car ? 'Your race ends here' : 'The Grand Final cars are chosen'; body = car ? `You placed P${place}. Stay for the final, it is live here.` : ''; }
@@ -743,7 +740,7 @@ function Notice({ race, car, me, now, place, cars, send, admin }: { race: Race; 
       <p className="prompt">{body}</p>
       {(race.status === 'lobby' || race.status === 'closed') && <Pits race={race} cars={cars} me={car?.no} />}
       {race.status === 'finished' && race.round === 2 && <Podium race={race} cars={cars} />}
-      {race.shop && me?.shop && car && <PitShop race={race} me={me} send={send} />}
+      {race.shop && me?.shop && car && <PitShop me={me} send={send} />}
       {race.shop && car?.q && !me?.shop && <p className="prompt">Your Pit Shop card is in your hand for the final.</p>}
       {race.status === 'lobby' && car && me?.in_round && <Rules race={race} coins={me.coins} />}
       {!car && <p className="staff-links"><a href="/speedway-board">Big screen</a>{admin && <a href="/speedway-control">Race control</a>}</p>}
@@ -753,13 +750,13 @@ function Notice({ race, car, me, now, place, cars, send, admin }: { race: Race; 
 
 const Rules = ({ race, coins }: { race: Race; coins: number }) => (
   <ul className="rules">
-    <li><b>Right answer</b> {race.round ? `${race.points[0]}, ${race.points[1]} or ${race.points[2]} points for easy, medium and hard, and as many coins.` : 'The next checkpoint.'}</li>
+    <li><b>Right answer</b> {race.points[0]}, {race.points[1]} or {race.points[2]} points for easy, medium and hard, and as many coins.</li>
     <li><b>Wrong answer</b> 30 seconds in the pit.</li>
     <li><b>Stuck?</b> After {race.road.wait / 1000} seconds the Crossroads opens. Buy a clue, take a detour or gamble.</li>
-    <li><b>Card shop</b> {race.round ? `Cards cost ${race.prices.boost} coins. You have ${coins} to start.` : 'Cards are free here.'} Hold two, play one between checkpoints.</li>
-    {race.round > 0 && <li><b>Flash sales</b> Twice in a lap, every card at half price for 2 minutes.</li>}
-    <li><b>Attacks</b> You choose the team you hit. Every card has its own cost, also when it is blocked.</li>
-    {race.round > 0 && <li><b>First three home</b> +{race.bonus[0]}, +{race.bonus[1]} and +{race.bonus[2]} points. Coins do not count.</li>}
+    <li><b>Card shop</b> Cards cost {race.prices.boost} coins, and 5 more each time you buy the same one again. You have {coins} to start. Hold two, play one between checkpoints.</li>
+    <li><b>Flash sales</b> Twice in a lap, every card at half price for 2 minutes.</li>
+    <li><b>Attacks</b> You choose the team you hit. A hit brings 10 points; if it is stopped, that team gets 5. Every card has its own cost, also when it is blocked.</li>
+    <li><b>First three home</b> +{race.bonus[0]}, +{race.bonus[1]} and +{race.bonus[2]} points. Coins do not count.</li>
   </ul>
 );
 
@@ -774,13 +771,13 @@ export function Podium({ race, cars }: { race: Race; cars: Car[] }) {
   );
 }
 
-function PitShop({ race, me, send }: { race: Race; me: Me; send: Send }) {
+function PitShop({ me, send }: { me: Me; send: Send }) {
   const [note, setNote] = useState('');
   return (
     <div className="shop">
       <h2>Pit Shop</h2>
       <p>Buy one card for the final. You have <b>{me.coins} coins</b>.</p>
-      <Shelf race={race} me={me} buy={async (c, price) => { const r = await send('card', { do: 'buy', card: c, price, seen: me.hand }); setNote(r.ok ? '' : sentence(r.data.error)); }} />
+      <Shelf me={me} buy={async (c, price) => { const r = await send('card', { do: 'buy', card: c, price, seen: me.hand }); setNote(r.ok ? '' : sentence(r.data.error)); }} />
       {note && <p role="alert">{note}</p>}
     </div>
   );

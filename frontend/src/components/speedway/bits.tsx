@@ -34,11 +34,11 @@ export const No = ({ no }: { no: number }) => (
 export const CARD: Record<Card, { name: string; sign: string; does: string; cost: string; attack?: boolean }> = {
   boost: { name: 'Boost', sign: '++', does: 'Clears your next checkpoint at once.', cost: 'It brings only 5 points and no coins' },
   double: { name: 'Double', sign: '<<1', does: 'Your next right answer counts twice.', cost: 'A wrong answer loses 10' },
-  shield: { name: 'Shield', sign: '{ }', does: 'Blocks the next attack by itself.', cost: 'No attacks while you hold it' },
-  reverse: { name: 'Reverse', sign: '<--', does: 'Sends a Freeze or oil on you back. Then attacks bounce for 5 minutes, and each one brings you 10 coins.', cost: 'Your next right answer brings half the coins' },
-  freeze: { name: 'Freeze', sign: 'zzz', does: 'A rival cannot answer for 2 minutes.', cost: 'You freeze for 30 seconds', attack: true },
-  oil: { name: 'Oil Slick', sign: '~~~', does: 'A rival slides off for 45 seconds. Their next wrong answer costs 2 minutes.', cost: '5 coins more', attack: true },
-  steal: { name: 'Steal', sign: 'pop()', does: 'Takes up to 20 coins and one random card from a rival.', cost: '5 points', attack: true },
+  shield: { name: 'Shield', sign: '{ }', does: 'Blocks the next attack by itself and brings you 5 points.', cost: 'No attacks while you hold it' },
+  reverse: { name: 'Reverse', sign: '<--', does: 'Frees you at once from a Freeze, oil or a pit stop: 5 points. A Freeze or oil goes back to its sender. Attacks bounce for 2 minutes, 5 points each.', cost: 'Your next right answer brings half the coins' },
+  freeze: { name: 'Freeze', sign: 'zzz', does: '10 points if it hits. A rival cannot answer for 2 minutes.', cost: 'You freeze for 20 seconds', attack: true },
+  oil: { name: 'Oil Slick', sign: '~~~', does: '10 points if it hits. A rival slides off for 45 seconds, and their next wrong answer costs 2 minutes.', cost: '5 coins more', attack: true },
+  steal: { name: 'Steal', sign: 'pop()', does: '10 points if it hits. Takes up to 20 coins and one random card from a rival.', cost: '5 points', attack: true },
 };
 
 /** `price` puts a price tag on it, for the shop */
@@ -207,13 +207,13 @@ export function feedText(f: FeedItem, name: (no: number | null | undefined) => s
     case 'flag': return 'Chequered flag: the lap is over';
     case 'cut': return `Top ${f.count} go to the Grand Final`;
     case 'card': {
-      const c = CARD[f.card!];
-      if (f.card === 'reverse' && f.back?.length) return `${who} played Reverse: ${f.back.map((b) => `${CARD[b.card].name} goes back to ${name(b.no)}`).join(', ')}`;
-      if (!f.target) return `${who} played ${c.name}`;
+      const c = CARD[f.card!], plus = f.points ? ` (+${f.points})` : '';
+      if (f.card === 'reverse' && f.back?.length) return `${who} played Reverse: ${f.back.map((b) => `${CARD[b.card].name} goes back to ${name(b.no)}`).join(', ')}${plus}`;
+      if (!f.target) return f.card === 'reverse' && f.points ? `${who} got free with Reverse${plus}` : `${who} played ${c.name}`;
       const on = name(f.target);
-      if (f.effect === 'blocked') return `${on} blocked ${c.name} from ${who}`;
-      if (f.effect === 'bounced') return `${c.name} bounced off ${on}, back to ${who}`;
-      return { freeze: `${who} froze ${on}`, oil: `${who} oiled the road for ${on}`, steal: `${who} stole ${[f.loot ? `${f.loot} coins` : '', f.cards ? 'a card' : ''].filter(Boolean).join(' and ') || 'nothing'} from ${on}` }[f.card as string] || '';
+      if (f.effect === 'blocked') return `${on} blocked ${c.name} from ${who}${plus}`;
+      if (f.effect === 'bounced') return `${c.name} bounced off ${on}${f.points ? ` (+${f.points} for ${on})` : ''}, back to ${who}`;
+      return { freeze: `${who} froze ${on}${plus}`, oil: `${who} oiled the road for ${on}${plus}`, steal: `${who} stole ${[f.loot ? `${f.loot} coins` : '', f.cards ? 'a card' : ''].filter(Boolean).join(' and ') || 'nothing'} from ${on}${plus}` }[f.card as string] || '';
     }
     default: return '';
   }

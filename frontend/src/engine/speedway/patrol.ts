@@ -112,7 +112,7 @@ export function createStop(patrol: CarBody, bent: <M extends THREE.Material>(m: 
   g.visible = false;
 
   const p: Spot = { x: 0, z: 0, y: 0, a: 0, k: 0 }, n: Spot = { ...p };
-  let side = 1, lead = 24, from = 0, x0 = 0, last = 0;
+  let side = 1, lead = 24, from = 0, x0 = 0, last = 0, lastT = 0;
   const free = (s: number, sd: number) => { spot(s, p); return p.y < 0.4 && offRoad(p.x + Math.cos(p.a) * sd * 19, p.z - Math.sin(p.a) * sd * 19) > 17; };
   const road = (t: number, gone: number) => mix(0, lead, ease(t, 3, ARRIVED)) * (gone > 0 ? 1 - ease(gone, 0, LEAVE) : 1);
 
@@ -162,7 +162,8 @@ export function createStop(patrol: CarBody, bent: <M extends THREE.Material>(m: 
       spot(a.s + 3, n);
       patrol.g.position.set(p.x + Math.cos(p.a) * a.x, p.y, p.z - Math.sin(p.a) * a.x);
       patrol.g.rotation.set(Math.atan2(n.y - p.y, 3), p.a - Math.atan2(b.x - a.x, Math.max(0.35, b.s - a.s)) * 0.8, 0);
-      patrol.roll(last ? Math.max(0, Math.min(3, a.s - last)) : 0);
+      patrol.roll(last ? Math.max(0, Math.min(3, a.s - last)) : 0, Math.min(0.1, Math.max(0, time - lastT)));
+      lastT = time;
       patrol.brake(t > ARRIVED - 1.5 && !off);
       last = a.s;
       lamps.forEach((l, i) => {

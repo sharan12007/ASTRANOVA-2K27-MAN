@@ -594,6 +594,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
     c.g.rotation.set(Math.atan2(n.y - p.y, 3), p.a + yaw, roll);
   }
 
+  /** The front wheels point into the bend and into a change of lane, a little less while the tail slides, straight when parked. */
+  const steering = (k: number, v: number, aside: number, drifting: number) =>
+    THREE.MathUtils.clamp((k * 14 - drifting * 0.4) * Math.min(1, v / 12) - aside * 0.035, -0.42, 0.42);
+
   const pitEye = new THREE.Vector3(), pitAim = new THREE.Vector3();
   function step(dt: number) {
     time += dt;
@@ -681,8 +685,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
       setDown(o, there, o.x * (1 - THREE.MathUtils.smoothstep(o.roll, 0.05, 0.5)), slot + (halt?.yaw || 0) + there.k * 9 * Math.min(1, o.v / 25) - side * 0.03, -there.k * 3, Math.abs(Math.sin(time * 16 + o.no)) * 0.04 * Math.min(1, o.v / 20) + (grid && left < 9000 && s.race.status === 'running' ? Math.abs(Math.sin(time * 31 + o.no)) * 0.025 : 0));
       o.s = keepS;
       o.ice.visible = iced;
-      o.body.roll(o.roll ? 38 * o.roll * dt : m);
-      o.body.steer(there.k * 9);
+      o.body.roll(o.roll ? 38 * o.roll * dt : m, dt);
+      o.body.steer(steering(there.k, o.v, side, 0));
       o.body.brake(stopped || iced || (r.c.slip || 0) > now || (grid && s.race.status === 'running'));
       o.body.detail(light() ? (r.d < (level > 1 ? 12 : 25) ? 1 : 2) : r.d < 13 ? 0 : r.d < 62 ? 1 : 2);
       if (stopped && Math.random() < dt * 9) {
@@ -728,8 +732,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
     drift = ease(drift, here.k * 15 * rolling, 3.5, dt);
     const sp1 = spinning > 0 ? (1 - Math.pow(1 - spinning / 1.3, 3)) * Math.PI * 4 : 0;
     setDown(mine, here, mine.x, sp1 + (stop?.yaw || 0) + (inPits ? parked(gone) * boxSide(box) * NOSE : 0) + drift - slide * 0.035 - wob * 0.12, -here.k * 4.5 * rolling + 0, Math.abs(Math.sin(time * 17)) * 0.04 * rolling + (grid && left < 9000 && s.race.status === 'running' ? Math.abs(Math.sin(time * 33)) * 0.025 : 0));
-    mine.body.roll(move);
-    mine.body.steer(here.k * 9 - drift * 0.5 - slide * 0.02);
+    mine.body.roll(move, dt);
+    mine.body.steer(steering(here.k, speed, slide, drift));
     mine.body.brake((grid && s.race.status === 'running') || s.mood === 'pit' || s.mood === 'frozen');
     mine.ice.visible = frozenK > 0.03;
     mine.ice.scale.setScalar(Math.max(0.01, frozenK));

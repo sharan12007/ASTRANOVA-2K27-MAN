@@ -254,15 +254,5 @@ WHERE age > 19;`, answers: ['3'] },
 const lap = (round_no, list, detour) => list.map((q, i) => ({ round_no, slot: i + 1, detour, ...q }));
 
 module.exports = [
-  ...lap(0, [
-    { level: 1, kind: 'output', title: 'WARM-UP', prompt: 'What does this print?', code_c: `int fuel = 3;
-fuel = fuel * 2 + 1;
-printf("%d", fuel);`, code_py: `fuel = 3
-fuel = fuel * 2 + 1
-print(fuel)`, answers: ['7'], clue: 'First multiply, then add.', wrong: ['6', '8', '9'] }
-  ], false),
-  ...lap(0, [
-    { level: 1, kind: 'numbers', title: 'TWO DOZEN', prompt: 'What is two dozen minus 5?', answers: ['19'] }
-  ], true),
   ...[1, 2].flatMap(round => [...lap(round, LAP, false), ...lap(round, DETOURS, true)])
 ];

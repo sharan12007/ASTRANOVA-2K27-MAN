@@ -13,6 +13,10 @@ import { livery } from './worlds';
 type Part = keyof typeof data.parts;
 const PARTS: Part[] = ['paint', 'trim', 'dark', 'glass', 'chrome', 'light'];
 const SIZE = 1.36; // metres of the model to units of the road
+const RADIUS = 0.384 * SIZE; // of a wheel
+// A screen shows a wheel only 60 times a second. Turned further than half a spoke between two pictures it seems to
+// stand still or run backwards, so the spokes never turn faster than this, and at speed they melt into a disc.
+const MOST_TURN = 0.42;
 
 const bytes = (t: string) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
 
@@ -88,7 +92,8 @@ export interface CarBody {
   patrol(): void;
   /** 0 close, 1 on the road ahead, 2 far away */
   detail(level: 0 | 1 | 2): void;
-  roll(by: number): void;
+  /** the wheels turn by this much road, in this many seconds */
+  roll(by: number, dt: number): void;
   steer(angle: number): void;
   brake(on: boolean): void;
   dispose(): void;
@@ -123,6 +128,7 @@ export function carFactory(bent: <M extends THREE.Material>(m: M, more?: (sh: Sh
   const chrome = std({ metalness: 1, roughness: 0.06 });
   const rim = std({ metalness: 0.85, roughness: 0.27 });
   const tyre = std({ metalness: 0, roughness: 0.88 });
+  const caliper = std({ metalness: 0.15, roughness: 0.42 });
   const glass = bent(new THREE.MeshStandardMaterial({ color: '#07090d', metalness: 0.2, roughness: 0.04, transparent: true, opacity: 0.72, envMapIntensity: 1.5, side: THREE.DoubleSide }));
   const lights = [0, 1].map((on) => bent(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color().setScalar(on ? 2.4 : 1.15) })));
   const shadowT = draw(128, 256, (g) => {
@@ -133,11 +139,29 @@ export function carFactory(bent: <M extends THREE.Material>(m: M, more?: (sh: Sh
     g.fill();
   });
   const shade = bent(new THREE.MeshBasicMaterial({ map: shadowT, transparent: true, opacity: 0.8, depthWrite: false }));
+  // spokes at speed: what the eye sees of them, with a few soft streaks
+  const blurT = draw(128, 128, (g) => {
+    g.translate(64, 64);
+    const c = g.createRadialGradient(0, 0, 0, 0, 0, 64);
+    for (const [at, v, a] of [[0, 70, 1], [0.13, 78, 1], [0.24, 150, 1], [0.36, 138, 0.96], [0.6, 108, 0.9], [0.88, 96, 0.88], [0.95, 150, 0.92], [1, 150, 0]]) c.addColorStop(at, `rgba(${v},${v + 2},${v + 8},${a})`);
+    g.fillStyle = c;
+    g.beginPath();
+    g.arc(0, 0, 64, 0, 7);
+    g.fill();
+    const k = g.createConicGradient(0, 0, 0);
+    for (let i = 0; i <= 10; i++) k.addColorStop(i / 10, i % 2 ? 'rgba(255,255,255,.13)' : 'rgba(0,0,0,.18)');
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = k;
+    g.fillRect(-64, -64, 128, 128);
+  });
+  const blurG = new THREE.CircleGeometry(0.292 * SIZE, 32);
+  blurG.rotateY(-Math.PI / 2);
+  blurG.translate(-0.128 * SIZE, 0, 0);
   const shadowG = new THREE.PlaneGeometry(4.5, 8.1);
   shadowG.rotateX(-Math.PI / 2);
   const roofG = new THREE.PlaneGeometry(0.95, 0.95);
   const plateG = new THREE.PlaneGeometry(0.72, 0.27);
-  const shared: { dispose(): void }[] = [...Object.values(geo).flat(), trim, dark, chrome, rim, tyre, glass, ...lights, shadowT, shade, shadowG, roofG, plateG];
+  const shared: { dispose(): void }[] = [...Object.values(geo).flat(), trim, dark, chrome, rim, tyre, caliper, glass, blurT, blurG, ...lights, shadowT, shade, shadowG, roofG, plateG];
   const mats = { trim, dark, chrome, glass, light: lights[0] } as Partial<Record<Part, THREE.Material>>;
 
   function make(): CarBody {
@@ -155,6 +179,9 @@ export function carFactory(bent: <M extends THREE.Material>(m: M, more?: (sh: Sh
       return x;
     };
     const swap: [THREE.Mesh, Part][] = PARTS.map((k) => [add(geo[k][1], mats[k] || paint), k]);
+    const blur = bent(new THREE.MeshStandardMaterial({ map: blurT, transparent: true, opacity: 0, depthWrite: false, metalness: 0.5, roughness: 0.4 }));
+    blur.visible = false;
+    let turning = 0;
     const wheels = Object.entries(data.wheels).map(([name, at]) => {
       const hub = new THREE.Group(), w = new THREE.Group();
       hub.position.set(at[0] * SIZE, at[1] * SIZE, at[2] * SIZE);
@@ -165,6 +192,11 @@ export function carFactory(bent: <M extends THREE.Material>(m: M, more?: (sh: Sh
       if (flip) inner.rotation.y = Math.PI;
       w.add(inner);
       swap.push([add(geo.rim[1], rim, inner), 'rim'], [add(geo.tyre[1], tyre, inner), 'tyre']);
+      add(blurG, blur, inner);
+      // the brake steers with the wheel but does not turn with it, and sits behind the axle on both sides
+      const brake = add(geo.caliper[1], caliper, hub);
+      if (flip) brake.scale.x = -1;
+      swap.push([brake, 'caliper']);
       return { hub, w, front: name.startsWith('WheelFront') };
     });
     const sh = add(shadowG, shade);
@@ -208,10 +240,17 @@ export function carFactory(bent: <M extends THREE.Material>(m: M, more?: (sh: Sh
         lod = l;
         swap.forEach(([m, k]) => (m.geometry = geo[k][l]));
       },
-      roll: (by) => wheels.forEach((w) => (w.w.rotation.x -= by / (0.38 * SIZE))),
+      roll(by, dt) {
+        const turn = by / RADIUS;
+        turning += (Math.abs(turn) / Math.max(dt, 0.004) - turning) * Math.min(1, dt * 12);
+        blur.opacity = THREE.MathUtils.smoothstep(turning, 14, 44) * 0.92;
+        blur.visible = blur.opacity > 0.02;
+        const seen = Math.sign(turn) * Math.min(Math.abs(turn), MOST_TURN);
+        wheels.forEach((w) => { w.w.rotation.x = (w.w.rotation.x - seen) % (Math.PI * 2); });
+      },
       steer: (a) => wheels.forEach((w) => { if (w.front) w.hub.rotation.y = a; }),
       brake: (on) => { lamp.material = lights[on ? 1 : 0]; },
-      dispose() { paint.dispose(); roofM.map?.dispose(); plateM.map?.dispose(); roofM.dispose(); plateM.dispose(); },
+      dispose() { paint.dispose(); blur.dispose(); roofM.map?.dispose(); plateM.map?.dispose(); roofM.dispose(); plateM.dispose(); },
     };
   }
   return { make, dispose: () => shared.forEach((x) => x.dispose()) };

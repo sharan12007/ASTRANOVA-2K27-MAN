@@ -678,7 +678,7 @@ const MIGRATIONS = [
         create table if not exists speedway_race (
           id          int primary key default 1 check (id = 1),
           heat        int not null default 0,          -- goes up each time a round is opened
-          round_no    int not null default 0,          -- 0 practice, 1 Qualifying Lap, 2 Grand Final Lap
+          round_no    int not null default 0,          -- 0 none yet, 1 Qualifying Lap, 2 Grand Final Lap
           status      text not null default 'closed' check (status in ('closed', 'lobby', 'running', 'paused', 'finished')),
           minutes     int not null default 70,
           starts_at   timestamptz,
@@ -783,6 +783,15 @@ const MIGRATIONS = [
           add column if not exists frozen_by      int,                             -- car numbers: a Reverse sends it back
           add column if not exists oil_by         int,
           add column if not exists half           boolean not null default false   -- the next right answer brings half the coins`);
+    }
+  },
+  {
+    version: 28,
+    name: 'Syntax Speedway: a card costs more each time the same team buys it; no practice lap',
+    async run(c) {
+      await c.query(`alter table speedway_cars add column if not exists bought jsonb not null default '{}'`); // card → times bought in this lap
+      await c.query(`delete from speedway_questions where round_no = 0`);
+      await c.query(`update speedway_race set status = 'closed', starts_at = null, ends_at = null, paused_at = null, rehearsal = false where round_no = 0`);
     }
   }
 ];
