@@ -17,8 +17,8 @@ export interface Race {
   /** a right answer: easy, medium, hard. And what the first cars home get on top */
   points: number[]; bonus: number[];
   /** when the last flash sale (half price) ends */ sale: number;
-  /** the Crossroads: coins for a clue, detours a lap, ms until it opens, ms in the pit after a lost gamble */
-  road: { clue: number; detours: number; wait: number; pit: number };
+  /** the Crossroads: the coins each road costs, detours a lap, ms until it opens, ms in the pit after a lost gamble */
+  road: { clue: number; detour: number; gamble: number; detours: number; wait: number; pit: number };
   start_coins: number;
 }
 export interface Car {
@@ -44,7 +44,7 @@ export interface Question {
   /** a table as plain text, or an SVG picture */ figure: string; c: string; py: string;
 }
 export interface Me {
-  no: number; coins: number; /** what each card costs this team now */ prices: Record<Card, number>; hand: Card[]; dbl: boolean; played: boolean; /** the last checkpoint was a Boost */ boosted: boolean; last_target: number | null; /** the same team can be hit again from then on */ again: number; /** the next right answer brings half the coins */ half: boolean;
+  no: number; coins: number; /** what each card costs this team now */ prices: Record<Card, number>; hand: Card[]; dbl: boolean; played: boolean; /** the last checkpoint was a Boost */ boosted: boolean; last_target: number | null; /** the same team can be hit again from then on */ again: number; /** the next right answer brings no coins */ half: boolean;
   in_round: boolean; shop: boolean; question: Question | null;
   /** the Crossroads of this question: when it opens, the road taken, and what is on offer. `clue` and `choices` only once chosen. */
   cross: { at: number; road: 'detour' | 'gamble' | null; clue: string | null; choices: string[] | null; has_clue: boolean; has_detour: boolean; detours: number } | null;

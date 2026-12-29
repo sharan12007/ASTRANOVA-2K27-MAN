@@ -42,7 +42,8 @@ const FREEZE_SELF_MS = 20 * 1000;
 const REVERSE_MS = 2 * 60 * 1000;
 // Attacks and defence pay in points too, or a lap would be won with Boost and Double alone.
 const HIT_POINTS = 10;             // an attack that lands
-const STOP_POINTS = 5;             // an attack stopped by a Shield or a Reverse: for the team that was attacked
+const STOP_POINTS = { blocked: 10, bounced: 5 }; // an attack stopped by a Shield or by a Reverse: for the team that was attacked
+const REVERSE_POINTS = 5;          // Reverse does more than Shield, so it costs more: these points, and the coins of the next right answer
 const FREE_POINTS = 5;             // a Reverse that frees the car from a Freeze, oil or a pit stop
 const SLIDE_MS = 45 * 1000;        // oil: off the road at once, and the next wrong answer costs OIL_PIT_MS
 const OIL_COINS = 5;
@@ -66,12 +67,13 @@ const safeMs = n => (n <= 8 ? 90 : n <= 20 ? 180 : 360) * 1000;
 // The same team twice in a row: not within this time. It ends by itself, so a race of two or three teams goes on.
 const AGAIN_MS = 3 * 60 * 1000;
 // The Crossroads: for a team that is stuck. It opens ROAD_MS after the question appeared, with three roads:
-//   clue    for coins, the question keeps its full worth
+//   clue    the question keeps its full worth
 //   detour  another, easy question for half the points; DETOURS a lap
 //   gamble  four answers and one try for half the points; a wrong pick loses the question and costs a long stop
-// The gamble is free and always there, also after the other two, so no team can be stuck for good.
+// Each costs coins. The gamble is always there, also after the other two, and a team with fewer coins than it
+// costs pays what it has: no team can be stuck for good.
 const ROAD_MS = 90 * 1000;
-const CLUE_COINS = 10;
+const ROAD_COINS = { clue: 10, detour: 10, gamble: 5 };
 const DETOURS = 5;
 const GAMBLE_PIT_MS = 90 * 1000;
 const CARDS = Object.keys(PRICES);
@@ -329,7 +331,7 @@ async function toPit(c, race, car, time) {
 async function rightAnswer(c, race, cars, car, level, via) {
   const worth = via ? POINTS[level] / 2 : POINTS[level];
   const points = worth * (car.dbl ? 2 : 1);
-  const coins = car.half ? half(worth) : worth; // the price of a Reverse
+  const coins = car.half ? 0 : worth; // the price of a Reverse
   await setCar(c, car, { dbl: false, half: false });
   return { ok: true, ...(await clearCheckpoint(c, race, cars, car, { points, coins, via })) };
 }
@@ -378,24 +380,30 @@ async function road(req) {
     }
     if (roadFrom(race, car) > Date.now()) throw new HttpError(409, 'the Crossroads is not open yet');
     if (car.road === 'gamble') throw new HttpError(409, 'your team already chose the Gamble');
+    let paid = 0;
+    const pay = () => {
+      paid = ROAD_COINS[b.go];
+      if (car.coins < paid) throw new HttpError(409, `a ${b.go} costs ${paid} coins and you have ${car.coins}`);
+    };
     if (b.go === 'clue') {
       if (!main.clue || car.road) throw new HttpError(409, 'there is no clue here');
       if (car.clue) throw new HttpError(409, 'your team already has the clue');
-      const price = CLUE_COINS;
-      if (car.coins < price) throw new HttpError(409, `a clue costs ${price} coins and you have ${car.coins}`);
-      await setCar(c, car, { coins: car.coins - price, clue: true });
+      pay();
+      await setCar(c, car, { coins: car.coins - paid, clue: true });
     } else if (b.go === 'detour') {
       if (car.road) throw new HttpError(409, 'your team is already on a detour');
       if (car.detours.length >= DETOURS) throw new HttpError(409, `${DETOURS} detours a lap, and you have used them`);
       const all = (await c.query('select id, kind from speedway_questions where round_no = $1 and detour and slot is not null order by slot', [race.round_no])).rows;
       const next = nextDetour(all, car, main);
       if (!next) throw new HttpError(409, 'there is no detour here');
-      await setCar(c, car, { road: 'detour', detour_id: next.id, detours: [...car.detours, next.id] });
+      pay();
+      await setCar(c, car, { coins: car.coins - paid, road: 'detour', detour_id: next.id, detours: [...car.detours, next.id] });
     } else if (b.go === 'gamble') {
-      await setCar(c, car, { road: 'gamble', detour_id: null, choices: shuffled([main.answers[0], ...main.wrong]) });
+      paid = Math.min(ROAD_COINS.gamble, car.coins);
+      await setCar(c, car, { coins: car.coins - paid, road: 'gamble', detour_id: null, choices: shuffled([main.answers[0], ...main.wrong]) });
     } else throw new HttpError(400, 'go: unknown');
     await log(c, race, car.no, 'road', { cp: car.cleared + 1, road: b.go }, b.go !== 'clue');
-    return { road: b.go };
+    return { road: b.go, paid };
   });
   return { ...out, ...view(entry) };
 }
@@ -495,7 +503,7 @@ async function play(c, race, cars, car, name, targetNo) {
     const stuck = car.oil || [car.frozen_until, car.slip_until, car.pit_until].some(t => ms(t) > now);
     const back = await sendBack(c, race, cars, car, now);
     const points = stuck ? FREE_POINTS : 0;
-    await setCar(c, car, { pit_until: null, score: car.score + points });
+    await setCar(c, car, { pit_until: null, score: Math.max(0, car.score - REVERSE_POINTS) + points });
     await log(c, race, car.no, 'card', { card: name, back, points });
     return { played: name, back, points };
   } else if (target) {
@@ -516,7 +524,7 @@ async function play(c, race, cars, car, name, targetNo) {
       got = await hit(c, now, name, car, target, safe);
     }
     const winner = effect === 'hit' ? car : target;
-    const points = effect === 'hit' ? HIT_POINTS : STOP_POINTS;
+    const points = effect === 'hit' ? HIT_POINTS : STOP_POINTS[effect];
     if (name === 'steal') { // points, and coins for the points a team does not have yet
       const pays = Math.min(STEAL_POINTS, car.score);
       await setCar(c, car, { score: car.score - pays, coins: Math.max(0, car.coins - (STEAL_POINTS - pays)) });
@@ -587,7 +595,7 @@ function raceView(r) {
     heat: r.heat, round: r.round_no, status: r.status, minutes: r.minutes, starts: ms(r.starts_at), ends: ms(r.ends_at),
     paused: ms(r.paused_at), cut: r.cut_done, shop: r.shop_open, rehearsal: r.rehearsal, checkpoints: LAP, prices: PRICES,
     points: Object.values(POINTS), bonus: FINISH_BONUS, sale: Math.max(0, ...r.sales.filter(x => x.on).map(x => x.end)),
-    road: { clue: CLUE_COINS, detours: DETOURS, wait: ROAD_MS, pit: GAMBLE_PIT_MS }, start_coins: START_COINS
+    road: { ...ROAD_COINS, detours: DETOURS, wait: ROAD_MS, pit: GAMBLE_PIT_MS }, start_coins: START_COINS
   };
 }
 function carView(x, race) {

@@ -143,7 +143,7 @@ export const EVENTS: AstraEvent[] = [
      {n:'QUALIFYING LAP', when:'12:35-2:05 PM · ALL TEAMS', p:'One 70-minute lap of 30 checkpoints: code, logic, numbers, pictures and tech.'},
      {n:'GRAND FINAL LAP', when:'2:15-3:45 PM · TOP TEAMS', p:'A new 70-minute lap of 30 harder checkpoints for the best teams.'}
    ],
-   rules:['All cars wait in the pits and start together after 3, 2, 1.', 'Right answer: 10, 20 or 30 points and as many coins. Wrong answer: a patrol car takes you to the pit shop for 30 seconds.', 'Buy cards with coins, 15 each: Boost, Double, Shield, Reverse, Freeze, Oil Slick and Steal. Every card also has its own cost.', 'Hold at most 2 cards and play at most 1 between checkpoints. You choose the team an attack hits.', 'Stuck for 90 seconds? The Crossroads offers a clue, an easier question or a gamble.'],
+   rules:['All cars wait in the pits and start together after 3, 2, 1.', 'Right answer: 10, 20 or 30 points and as many coins. Wrong answer: a patrol car takes you to the pit shop for 30 seconds.', 'Buy cards with coins, 15 each: Boost, Double, Shield, Reverse, Freeze, Oil Slick and Steal. Every card also has its own cost.', 'Hold at most 2 cards and play at most 1 between checkpoints. You choose the team an attack hits.', 'Stuck for 90 seconds? The Crossroads sells a clue, an easier question or a gamble for coins.'],
    judge:'Points only; coins do not count at the end. The first three to finish a lap get 15, 10 and 5 bonus points. Qualifying Lap points carry into the Grand Final.'},
 
   {id:'bomb-diffuse', prize:[2000, 1000], c:'tech', i:'bomb', t:'BOMB DIFFUSE',

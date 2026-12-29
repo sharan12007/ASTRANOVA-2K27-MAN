@@ -246,6 +246,19 @@ function Track({ s, send }: { s: RaceState; send: Send }) {
     else if (mineHit) say({ word: mineHit.effect === 'hit' ? 'DIRECT HIT' : mineHit.effect === 'blocked' ? 'BLOCKED' : 'BOUNCED', sub: feedText(mineHit, (n) => names.get(n!) || 'A team'), kind: 'yes' }, 2200);
   }, [car, race.heat, race.round, race.checkpoints, s.feed, names, say, api]);
 
+  // what a road at the Crossroads took, told to every teammate
+  const [paid, setPaid] = useState('');
+  const before = useRef<{ at: string; road: string; coins: number } | null>(null);
+  const coins = me?.coins ?? 0, at = `${race.heat}/${car?.cleared}`, taken = me?.cross ? `${me.cross.clue ? 'Clue' : ''}/${me.cross.road ?? ''}`.replace(/^\/$/, '') : '';
+  useEffect(() => {
+    const old = before.current;
+    before.current = { at, road: taken, coins };
+    if (!old || old.at !== at) return setPaid('');
+    if (old.road === taken || !taken) return;
+    const name = taken.endsWith('/gamble') ? 'Gamble' : taken.endsWith('/detour') ? 'Detour' : 'Clue';
+    setPaid(old.coins > coins ? `${name}: ${old.coins - coins} coins paid.` : '');
+  }, [at, taken, coins]);
+
   const [tab, setTab] = useState<'race' | 'scores'>('race');
   const question = me?.question && running && mineIn ? me.question : null;
 
@@ -281,7 +294,7 @@ function Track({ s, send }: { s: RaceState; send: Send }) {
 
       <main className="desk">
         {question ? (
-          <Ticket key={question.id} q={question} race={race} car={car!} me={me!} now={now} send={send} />
+          <Ticket key={question.id} q={question} race={race} car={car!} me={me!} paid={paid} now={now} send={send} />
         ) : (
           <Notice race={race} car={car} me={me} now={now} place={place} cars={s.cars} send={send} admin={!!s.gate?.admin} />
         )}
@@ -417,7 +430,7 @@ function Figure({ text }: { text: string }) {
   return <img className="figure" src={'data:image/svg+xml,' + encodeURIComponent(text)} alt={alt} draggable={false} />;
 }
 
-function Ticket({ q, race, car, me, now, send }: { q: Question; race: Race; car: Car; me: Me; now: number; send: Send }) {
+function Ticket({ q, race, car, me, paid, now, send }: { q: Question; race: Race; car: Car; me: Me; paid: string; now: number; send: Send }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -449,8 +462,9 @@ function Ticket({ q, race, car, me, now, send }: { q: Question; race: Race; car:
   }
   return (
     <section className="ticket">
-      <p className="kind">{KIND[q.kind]}<span className={'lv l' + q.level}>{LEVEL[q.level]}{`, ${(race.points[q.level - 1] * (me.dbl ? 2 : 1)) / (me.cross?.road ? 2 : 1)} points`}</span>{me.cross?.road === 'detour' && <b>Detour</b>}{me.dbl && <b>Double is on</b>}{me.half && <b>Half coins</b>}</p>
+      <p className="kind">{KIND[q.kind]}<span className={'lv l' + q.level}>{LEVEL[q.level]}{`, ${(race.points[q.level - 1] * (me.dbl ? 2 : 1)) / (me.cross?.road ? 2 : 1)} points`}</span>{me.cross?.road === 'detour' && <b>Detour</b>}{me.dbl && <b>Double is on</b>}{me.half && <b>No coins for this one</b>}</p>
       {q.title && <h1>{q.title}</h1>}
+      {paid && <p className="paid" role="status">{paid} You have {me.coins} now.</p>}
       <p className="prompt">{q.prompt}</p>
       <Figure text={q.figure} />
       <Code q={q} />
@@ -487,20 +501,21 @@ function Crossroads({ q, race, me, cross, held, now, send }: { q: Question; race
   const last = q.slot === race.checkpoints;
   if (wait > 0) return <div className="cross wait"><p>Stuck? The Crossroads opens in <b>{clock(wait)}</b></p></div>;
 
-  const poor = me.coins < race.road.clue;
+  const poor = (cost: number) => (me.coins < cost ? `Costs ${cost}, you have ${me.coins}` : '');
+  const bet = Math.min(race.road.gamble, me.coins); // too few coins: it takes what there is, so there is always a way on
   const secs = race.road.pit / 1000;
   const roads = [
     !cross.road && cross.has_clue && !cross.clue && {
-      id: 'clue' as const, name: 'Clue', price: `${race.road.clue} coins`, no: poor ? `You have ${me.coins} coins` : '',
-      does: `A hint for this question. It keeps its full worth: ${half * 2} points.`, act: 'Buy the clue',
+      id: 'clue' as const, name: 'Clue', cost: race.road.clue, price: `${race.road.clue} coins`, no: poor(race.road.clue),
+      does: `A hint for this question. It keeps its full worth: ${half * 2} points.`, act: `Pay ${race.road.clue} coins for the clue`,
     },
     !cross.road && {
-      id: 'detour' as const, name: 'Detour', price: `${half} points`, no: !cross.detours ? 'No detours left' : !cross.has_detour ? 'Closed here' : '',
-      does: `An easy question on something else, for ${half} points and ${race.points[q.level - 1] / 2} coins. This one is gone, you can only gamble on it. ${cross.detours} left in this lap.`, act: 'Take the detour',
+      id: 'detour' as const, name: 'Detour', cost: race.road.detour, price: `${race.road.detour} coins`, no: !cross.detours ? 'No detours left' : !cross.has_detour ? 'Closed here' : poor(race.road.detour),
+      does: `An easy question on something else, for ${half} points and ${race.points[q.level - 1] / 2} coins. This one is gone, you can only gamble on it. ${cross.detours} left in this lap.`, act: `Pay ${race.road.detour} coins for the detour`,
     },
     {
-      id: 'gamble' as const, name: 'Gamble', price: `${half} or 0`, no: '',
-      does: `Four answers${cross.road ? ' to the question you left' : ''}, one try. Right: ${half} points. Wrong: 0 points, ${secs} seconds in the pit, and the question is lost.`, act: 'Show me four answers',
+      id: 'gamble' as const, name: 'Gamble', cost: bet, price: bet === race.road.gamble ? `${bet} coins` : bet ? `Your last ${bet} coins` : 'Free: you have 0', no: '',
+      does: `Four answers${cross.road ? ' to the question you left' : ''}, one try. Right: ${half} points. Wrong: 0 points, ${secs} seconds in the pit, and the question is lost.`, act: bet ? `Pay ${bet} coins for four answers` : 'Show me four answers',
     },
   ].filter((x) => !!x);
   const chosen = roads.find((x) => x.id === road && !x.no);
@@ -516,6 +531,7 @@ function Crossroads({ q, race, me, cross, held, now, send }: { q: Question; race
   return (
     <div className="cross">
       <h2>{cross.road ? 'Still stuck?' : 'The Crossroads'}</h2>
+      <p>You have <b>{me.coins} coins</b>. You pay when you press the button below your choice.</p>
       <div className="roads" role="radiogroup" aria-label="Choose a road">
         {roads.map((x) => (
           <button key={x.id} type="button" role="radio" className={'r-' + x.id} aria-checked={chosen === x} disabled={!!x.no || held || busy} onClick={() => setRoad(x.id)}>
@@ -525,7 +541,7 @@ function Crossroads({ q, race, me, cross, held, now, send }: { q: Question; race
       </div>
       {chosen && !held && (
         <div className="take" ref={take}>
-          <p>{chosen.does}{last && chosen.id !== 'clue' ? ' There is no finish bonus on this road.' : ''}</p>
+          <p>{chosen.does}{last && chosen.id !== 'clue' ? ' There is no finish bonus on this road.' : ''} <b>{chosen.cost ? `You will have ${me.coins - chosen.cost} coins left.` : 'It costs you nothing.'}</b></p>
           <button type="button" disabled={busy} onClick={go}>{chosen.act}</button>
         </div>
       )}
@@ -574,7 +590,7 @@ function Panel({ title, close, children }: { title: string; close: () => void; c
 }
 
 /** The seven cards with their prices. A card that cannot be bought says why. */
-function Shelf({ me, sale = false, note, buy }: { me: Me; sale?: boolean; /** what to know before buying */ note?: (c: Card) => string; buy: (c: Card, price: number) => Promise<void> }) {
+function Shelf({ me, sale = false, note, rising = false, buy }: { me: Me; sale?: boolean; /** say what the next one costs */ rising?: boolean; /** what to know before buying */ note?: (c: Card) => string; buy: (c: Card, price: number) => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const full = me.hand.length >= 2;
   return (
@@ -583,7 +599,7 @@ function Shelf({ me, sale = false, note, buy }: { me: Me; sale?: boolean; /** wh
         const price = sale ? halfPrice(me.prices[c]) : me.prices[c], short = price - me.coins;
         return (
           <li key={c} className={full || short > 0 ? 'no' : ''}>
-            <CardFace card={c} price={price} />
+            <CardFace card={c} price={price} next={rising ? me.prices[c] + 5 : undefined} />
             {note?.(c) && <small className="note">{note(c)}</small>}
             <button type="button" disabled={busy || full || short > 0} aria-label={`Buy ${CARD[c].name} for ${price} coins`}
               onClick={async () => { setBusy(true); await buy(c, price); setBusy(false); }}>
@@ -695,14 +711,15 @@ function Hand({ me, race, car, cars, send }: { me: Me; race: Race; car: Car; car
       <button type="button" className={'shop-open' + (sale ? ' sale' : '')} onClick={() => show('shop')} aria-haspopup="dialog">Card shop <b>{sale ? `Half price ${clock(sale)}` : `${me.coins} coins`}</b></button>
       {open === 'shop' && (
         <Panel title="Card shop" close={() => show(null)}>
-          <p>You pay with coins, your points stay. You have <b>{me.coins} coins</b>.{sale > 0 && <> <b>Half price for {clock(sale)}.</b></>} You can hold 2 cards. Each time you buy the same card again, it costs you 5 coins more.</p>
+          <p>You pay with coins, your points stay. You have <b>{me.coins} coins</b>.{sale > 0 && <> <b>Half price for {clock(sale)}.</b></>} You can hold 2 cards. Each time you buy the same card again in this lap, it costs 5 coins more.</p>
           {said}
-          <Shelf me={me} sale={sale > 0} note={(c) => nobody(c, me, car, cars, now)} buy={(c, price) => go({ do: 'buy', card: c, price, seen: me.hand }, c)} />
+          <Shelf me={me} sale={sale > 0} rising note={(c) => nobody(c, me, car, cars, now)} buy={(c, price) => go({ do: 'buy', card: c, price, seen: me.hand }, c)} />
         </Panel>
       )}
       {card && (
         <Panel key={card} title={CARD[card].attack && !why(card) ? `${CARD[card].name}: who do you hit?` : CARD[card].name} close={() => show(null)}>
-          <p>{CARD[card].does} <span>Cost: {CARD[card].cost[0].toLowerCase() + CARD[card].cost.slice(1)}.</span></p>
+          <p>{CARD[card].does}</p>
+          <p className="minus"><b>Disadvantage</b> {CARD[card].cost}.</p>
           {said}
           {why(card) ? <p className="why">{why(card)}</p> : CARD[card].attack
             ? <Targets card={card} me={me} car={car} cars={cars} now={now} busy={busy} hit={(no) => go({ do: 'play', card, target: no })} />
@@ -752,10 +769,10 @@ const Rules = ({ race, coins }: { race: Race; coins: number }) => (
   <ul className="rules">
     <li><b>Right answer</b> {race.points[0]}, {race.points[1]} or {race.points[2]} points for easy, medium and hard, and as many coins.</li>
     <li><b>Wrong answer</b> 30 seconds in the pit.</li>
-    <li><b>Stuck?</b> After {race.road.wait / 1000} seconds the Crossroads opens. Buy a clue, take a detour or gamble.</li>
+    <li><b>Stuck?</b> After {race.road.wait / 1000} seconds the Crossroads opens. A clue or a detour costs {race.road.clue} coins, a gamble {race.road.gamble}.</li>
     <li><b>Card shop</b> Cards cost {race.prices.boost} coins, and 5 more each time you buy the same one again. You have {coins} to start. Hold two, play one between checkpoints.</li>
     <li><b>Flash sales</b> Twice in a lap, every card at half price for 2 minutes.</li>
-    <li><b>Attacks</b> You choose the team you hit. A hit brings 10 points; if it is stopped, that team gets 5. Every card has its own cost, also when it is blocked.</li>
+    <li><b>Attacks</b> You choose the team you hit. A hit brings 10 points; if a Shield stops it, that team gets 10, with Reverse 5. Every card has a disadvantage: it is written on the card.</li>
     <li><b>First three home</b> +{race.bonus[0]}, +{race.bonus[1]} and +{race.bonus[2]} points. Coins do not count.</li>
   </ul>
 );

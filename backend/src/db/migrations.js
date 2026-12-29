@@ -782,7 +782,7 @@ const MIGRATIONS = [
           add column if not exists last_target_at timestamptz,
           add column if not exists frozen_by      int,                             -- car numbers: a Reverse sends it back
           add column if not exists oil_by         int,
-          add column if not exists half           boolean not null default false   -- the next right answer brings half the coins`);
+          add column if not exists half           boolean not null default false   -- the next right answer brings no coins (first: half of them)`);
     }
   },
   {

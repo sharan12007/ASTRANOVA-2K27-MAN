@@ -159,7 +159,11 @@
 .ss-card{--k:#ff922b;--kt:#2b0d00;display:grid;grid-template-rows:62px auto 1fr auto;gap:5px;width:150px;height:216px;border-radius:16px;padding:10px 12px 12px;background:#fff;color:#22102d;text-align:left;border:4px solid #1d0630;font:13px/1.3 var(--b)}
 .ss-card .sign{display:grid;place-items:center;margin:-10px -12px 0;border-radius:11px 11px 0 0;background:var(--k);color:var(--kt);font:800 30px/1 var(--m);letter-spacing:-.04em}
 .ss-card b{font:17px/1.1 var(--d);padding-top:5px}
-.ss-card .cost{border-top:2px dotted #22102d66;padding-top:6px;font-weight:600;font-size:12px}
+.ss-card .cost{margin:0 -6px -6px;padding:6px 8px 7px;border-radius:9px;background:#ffdfe0;color:#8a0014;font-weight:600;font-size:13px;line-height:1.3}
+.ss-card .cost i{display:block;font:14px/1.2 var(--d)}
+.ss .minus{margin:0;padding:10px 14px;border-radius:12px;background:#ffdfe0;color:#8a0014;font-weight:600}
+.minus b{font:16px/1 var(--d);margin-right:4px}
+.ss .paid{margin:0;padding:8px 14px;border-radius:12px;background:#ffe45c;color:#1d0630;font-weight:700}
 .c-double{--k:#ffd60a;--kt:#3a2b00}.c-shield{--k:#51cf66;--kt:#04280d}.c-reverse{--k:#c0f03c;--kt:#1f2c00}
 .c-freeze{--k:#54c7ff;--kt:#002a40}.c-oil{--k:#a35bff;--kt:#fff}.c-steal{--k:#ff4f8b;--kt:#33000f}
 .hand{grid-area:2/2;align-self:end;position:relative;width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 26px}
@@ -302,6 +306,7 @@
 .shelf .ss-card .sign{font-size:24px}
 .shelf .tag{justify-self:start;background:#1d0630;color:#fff;border-radius:99px;padding:3px 10px;font-weight:700;font-size:13px}
 .shelf .no .ss-card{background:#ddd4e2}
+.shelf .ss-card .does{padding-bottom:3px}
 .find{border:2px solid color-mix(in srgb,var(--ink) 40%,transparent);border-radius:14px;background:transparent;color:var(--ink);padding:10px 14px;font-size:16px;width:100%}
 .panel .targets{flex:0 1 auto;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;padding:3px}
 

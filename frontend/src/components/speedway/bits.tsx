@@ -31,18 +31,19 @@ export const No = ({ no }: { no: number }) => (
 
 /* ---------- cards ---------- */
 
+/** `cost`: the disadvantage, on the card in the shop and again before it is played */
 export const CARD: Record<Card, { name: string; sign: string; does: string; cost: string; attack?: boolean }> = {
-  boost: { name: 'Boost', sign: '++', does: 'Clears your next checkpoint at once.', cost: 'It brings only 5 points and no coins' },
-  double: { name: 'Double', sign: '<<1', does: 'Your next right answer counts twice.', cost: 'A wrong answer loses 10' },
-  shield: { name: 'Shield', sign: '{ }', does: 'Blocks the next attack by itself and brings you 5 points.', cost: 'No attacks while you hold it' },
-  reverse: { name: 'Reverse', sign: '<--', does: 'Frees you at once from a Freeze, oil or a pit stop: 5 points. A Freeze or oil goes back to its sender. Attacks bounce for 2 minutes, 5 points each.', cost: 'Your next right answer brings half the coins' },
-  freeze: { name: 'Freeze', sign: 'zzz', does: '10 points if it hits. A rival cannot answer for 2 minutes.', cost: 'You freeze for 20 seconds', attack: true },
-  oil: { name: 'Oil Slick', sign: '~~~', does: '10 points if it hits. A rival slides off for 45 seconds, and their next wrong answer costs 2 minutes.', cost: '5 coins more', attack: true },
-  steal: { name: 'Steal', sign: 'pop()', does: '10 points if it hits. Takes up to 20 coins and one random card from a rival.', cost: '5 points', attack: true },
+  boost: { name: 'Boost', sign: '++', does: 'Clears your next checkpoint at once.', cost: 'That checkpoint brings only 5 points and no coins' },
+  double: { name: 'Double', sign: '<<1', does: 'Your next right answer brings double points.', cost: 'If you answer wrong first, you lose 10 points' },
+  shield: { name: 'Shield', sign: '{ }', does: 'Blocks the next attack by itself: 10 points for you.', cost: 'You cannot attack while you hold it' },
+  reverse: { name: 'Reverse', sign: '<--', does: 'Frees you at once from a Freeze, oil or a pit stop: 5 points. A Freeze or oil goes back to its sender. Attacks bounce for 2 minutes, 5 points each.', cost: 'You lose 5 points, and your next right answer brings no coins' },
+  freeze: { name: 'Freeze', sign: 'zzz', does: '10 points if it hits. A rival cannot answer for 2 minutes.', cost: 'You freeze for 20 seconds too, even if it is blocked', attack: true },
+  oil: { name: 'Oil Slick', sign: '~~~', does: '10 points if it hits. A rival slides off for 45 seconds, and their next wrong answer costs 2 minutes.', cost: 'You pay 5 more coins when you play it, even if it is blocked', attack: true },
+  steal: { name: 'Steal', sign: 'pop()', does: '10 points if it hits. Takes up to 20 coins and one random card from a rival.', cost: 'You lose 5 points, even if it is blocked', attack: true },
 };
 
-/** `price` puts a price tag on it, for the shop */
-export function CardFace({ card, price }: { card: Card; price?: number }) {
+/** `price` puts a price tag on it, for the shop; `next` is what the same card costs after this one */
+export function CardFace({ card, price, next }: { card: Card; price?: number; next?: number }) {
   const c = CARD[card];
   return (
     <span className={'ss-card c-' + card}>
@@ -50,7 +51,7 @@ export function CardFace({ card, price }: { card: Card; price?: number }) {
       <b>{c.name}</b>
       {price !== undefined && <span className="tag">{price ? price + ' coins' : 'Free'}</span>}
       <span className="does">{c.does}</span>
-      <span className="cost">{price !== undefined ? 'When played: ' + c.cost[0].toLowerCase() + c.cost.slice(1) : c.cost}</span>
+      <span className="cost"><i>Disadvantage</i>{c.cost}.{next ? ` The next ${c.name} costs you ${next} coins.` : ''}</span>
     </span>
   );
 }
