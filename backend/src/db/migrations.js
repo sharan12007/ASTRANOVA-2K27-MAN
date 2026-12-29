@@ -770,6 +770,20 @@ const MIGRATIONS = [
           [q.round_no, q.slot, q.level, q.kind, q.title, q.prompt, q.figure || '', q.code_c || '', q.code_py || '', q.answers, q.clue || '', q.wrong || [], !!q.detour]);
       }
     }
+  },
+  {
+    version: 27,
+    name: 'Syntax Speedway: a slide on oil, Steal takes coins, Reverse sends attacks back, waits that end by themselves',
+    async run(c) {
+      await c.query(`
+        alter table speedway_cars
+          add column if not exists slip_until     timestamptz,                     -- slid off on oil until then
+          add column if not exists loot_until     timestamptz,                     -- safe from Steal until then
+          add column if not exists last_target_at timestamptz,
+          add column if not exists frozen_by      int,                             -- car numbers: a Reverse sends it back
+          add column if not exists oil_by         int,
+          add column if not exists half           boolean not null default false   -- the next right answer brings half the coins`);
+    }
   }
 ];
 

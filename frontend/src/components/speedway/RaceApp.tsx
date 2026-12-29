@@ -5,7 +5,7 @@ import { SITE_ORIGIN } from '@/lib/config';
 import { byPlace, called, clock, halfPrice, inRound, KIND, LEVEL, ROUND_NAME, saleLeft, serverNow, useNow, useRace, type Car, type Card, type Gate, type Me, type Question, type Race, type RaceState } from '@/lib/speedway';
 import { boxPos } from '@/engine/speedway/circuit';
 import { worldOf, WORLDS } from '@/engine/speedway/worlds';
-import type { Mood, World } from '@/engine/speedway/world';
+import type { Mood, Picture, World } from '@/engine/speedway/world';
 import { AmpMap, Bouncy, CARD, CardFace, carState, Countdown, feedText, No, ordinal, Pits, Roll, Sale, Tower } from './bits';
 
 type Send = ReturnType<typeof useRace>['send'];
@@ -18,10 +18,20 @@ const uiVars = (world: number) => {
 
 /* ---------- the 3D track ---------- */
 
+/** How the 3D picture is drawn: the page chooses, or the player. */
+function usePicture() {
+  const [picture, set] = useState<Picture>(() => {
+    try { const v = localStorage.getItem('astra_ss_picture'); return v === 'full' || v === 'smooth' ? v : 'auto'; } catch { return 'auto'; }
+  });
+  return [picture, (v: Picture) => { set(v); try { localStorage.setItem('astra_ss_picture', v); } catch { /* private mode */ } }] as const;
+}
+
 export function useWorld(world: number, scene: Parameters<World['set']>[0]) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const api = useRef<World | null>(null);
   const [flat, setFlat] = useState(false);
+  const [gen, setGen] = useState(0); // a lost picture is built again, on a new canvas
+  const [picture, setPicture] = usePicture();
   const latest = useRef({ world, ...scene });
   const key = JSON.stringify({ world, ...scene });
   useEffect(() => {
@@ -31,10 +41,15 @@ export function useWorld(world: number, scene: Parameters<World['set']>[0]) {
   useEffect(() => {
     let off = false;
     // loaded after the page works, so a slow connection can already read and answer
-    import('@/engine/speedway/world').then(({ createWorld }) => {
+    import('@/engine/speedway/world').then(({ createWorld, machine }) => {
       if (off || !canvas.current) return;
-      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      api.current = createWorld(canvas.current, { calm, clock: serverNow, manual: !!(window as { ssManual?: boolean }).ssManual });
+      const manual = !!(window as { ssManual?: boolean }).ssManual;
+      const kind = machine();
+      if (kind === 'none' || gen > 2) return setFlat(true);
+      setFlat(false);
+      // without a graphics driver the picture stands still and changes only with the race, so typing stays quick
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || (kind === 'soft' && picture !== 'full' && !manual);
+      api.current = createWorld(canvas.current, { calm, clock: serverNow, manual, picture: gen > 1 ? 'smooth' : picture, weak: kind !== 'good' && !manual, lost: () => !off && setGen((g) => g + 1) });
       (window as { ssWorld?: World }).ssWorld = api.current;
       api.current.set(latest.current);
       place();
@@ -60,8 +75,8 @@ export function useWorld(world: number, scene: Parameters<World['set']>[0]) {
       api.current?.destroy();
       api.current = null;
     };
-  }, []);
-  return { canvas, api, flat };
+  }, [gen, picture]);
+  return { canvas, api, flat, canvasKey: `${gen}${picture}`, picture, setPicture };
 }
 
 /* ---------- the page ---------- */
@@ -82,7 +97,7 @@ const STEPS: { t: string; done: (g: Gate | null, signed: boolean) => boolean }[]
 export const onTrack = (race: Race, cars: Car[]) => ({
   race: { status: race.status, starts: race.starts, paused: race.paused },
   cars: cars.filter((c) => inRound(race, c)).sort(byPlace).map((c, i) => ({
-    no: c.no, box: c.box, here: c.here, name: c.name, place: i + 1, cleared: c.cleared, fin: c.fin, pit: c.pit, frozen: c.frozen, rev: c.rev, oil: c.oil, run: c.run,
+    no: c.no, box: c.box, here: c.here, name: c.name, place: i + 1, cleared: c.cleared, fin: c.fin, pit: c.pit, frozen: c.frozen, rev: c.rev, oil: c.oil, slip: c.slip, run: c.run,
   })),
   pits: cars.filter((c) => called(race, c)).map((c) => ({ box: c.box, no: c.no, name: c.name, here: c.here })),
 });
@@ -104,7 +119,7 @@ function Door({ s }: { s: RaceState }) {
     return () => clearInterval(iv);
   }, []);
   const [demo] = useState(() => demoRace(Date.now()));
-  const { canvas, flat } = useWorld(w, { mood: 'idle', no: 27, ...demo });
+  const { canvas, flat, canvasKey } = useWorld(w, { mood: 'idle', no: 27, ...demo });
   const signed = s.view !== 'signed-out';
   const g = s.gate;
   const [email, setEmail] = useState('');
@@ -117,7 +132,7 @@ function Door({ s }: { s: RaceState }) {
   const review = g?.pass === 'review';
   return (
     <div className={'ss ss-door' + (flat ? ' flat' : '')} style={uiVars(w)}>
-      <canvas ref={canvas} className="ss-canvas" aria-hidden="true" />
+      <canvas key={canvasKey} ref={canvas} className="ss-canvas" aria-hidden="true" />
       <main className="door">
         <p className="ss-by"><a href={SITE_ORIGIN}>ASTRANOVA 2K27</a></p>
         <Bouncy as="h1" text="SYNTAX SPEEDWAY" className="logo" />
@@ -179,9 +194,9 @@ function Track({ s, send }: { s: RaceState; send: Send }) {
   const world = !seat || race.status === 'lobby' || race.status === 'closed' ? 0 : worldOf(race.round === 0 ? (seat.fin ? 4 : 0) : seat.cleared, race.round === 0 ? WORLDS.length : race.checkpoints);
 
   const mood: Mood = !seat || !running ? (seat?.fin && race.status !== 'lobby' && race.status !== 'closed' ? 'finish' : 'idle')
-    : seat.fin ? 'finish' : seat.frozen > now ? 'frozen' : seat.pit > now ? 'pit' : 'race';
+    : seat.fin ? 'finish' : seat.frozen > now ? 'frozen' : Math.max(seat.pit, seat.slip) > now ? 'pit' : 'race';
   const road = useMemo(() => onTrack(race, s.cars), [race, s.cars]);
-  const { canvas, api, flat } = useWorld(world, {
+  const { canvas, api, flat, canvasKey, picture, setPicture } = useWorld(world, {
     mood, no: seat?.no || 0, oil: !!seat?.oil, reverse: !!seat && seat.rev > now, double: !!me?.dbl && seat === car, ...road,
   });
 
@@ -227,7 +242,7 @@ function Track({ s, send }: { s: RaceState; send: Send }) {
     }
     const attack = s.feed.filter((x) => x.id > old.feed && x.kind === 'card' && x.target === car.no).pop();
     const mineHit = s.feed.filter((x) => x.id > old.feed && x.kind === 'card' && x.no === car.no && x.target).pop();
-    if (attack) say({ word: attack.effect === 'hit' ? CARD[attack.card!].name.toUpperCase() : attack.effect === 'blocked' ? 'BLOCKED' : 'BOUNCED', sub: feedText(attack, (n) => names.get(n!) || 'A team'), kind: 'hit' }, 2600);
+    if (attack) say({ word: attack.effect === 'hit' ? CARD[attack.card!].name.toUpperCase() : attack.effect === 'blocked' ? 'BLOCKED' : 'BOUNCED', sub: feedText(attack, (n) => names.get(n!) || 'A team'), kind: 'hit' }, attack.card === 'oil' && attack.effect === 'hit' ? 1300 : 2600); // the slide itself is worth seeing
     else if (mineHit) say({ word: mineHit.effect === 'hit' ? 'DIRECT HIT' : mineHit.effect === 'blocked' ? 'BLOCKED' : 'BOUNCED', sub: feedText(mineHit, (n) => names.get(n!) || 'A team'), kind: 'yes' }, 2200);
   }, [car, race.heat, race.round, race.checkpoints, race.prices, s.feed, names, say, api]);
 
@@ -236,8 +251,9 @@ function Track({ s, send }: { s: RaceState; send: Send }) {
 
   return (
     <div className={'ss ss-track m-' + mood + (car?.oil ? ' oiled' : '') + (flat ? ' flat' : '') + ' t-' + tab} style={uiVars(world)}>
-      <canvas ref={canvas} className="ss-canvas" aria-hidden="true" />
+      <canvas key={canvasKey} ref={canvas} className="ss-canvas" aria-hidden="true" />
       <div className="frost" aria-hidden="true" />
+      {car && car.slip > now && <Splat key={car.slip} />}
 
       <header className="hud">
         <div className="hud-me">
@@ -283,6 +299,13 @@ function Track({ s, send }: { s: RaceState; send: Send }) {
           <h2>Live scores <span className={s.live ? 'on' : ''}>{s.live ? 'live' : 'reconnecting'}</span></h2>
           <div className="scroll"><Tower race={race} cars={s.cars} me={car?.no} /></div>
         </div>
+        <label className="picture">Picture
+          <select value={picture} onChange={(e) => setPicture(e.target.value as Picture)}>
+            <option value="auto">Automatic</option>
+            <option value="smooth">Smooth, for slow laptops</option>
+            <option value="full">Full</option>
+          </select>
+        </label>
       </aside>
 
       <Ticker feed={s.feed} names={names} />
@@ -296,6 +319,18 @@ function Track({ s, send }: { s: RaceState; send: Send }) {
     </div>
   );
 }
+
+/** Oil on the windscreen for the first seconds of a slide. */
+const Splat = () => (
+  <svg className="splat" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    {[[40, 3, 4], [56, 1, 5], [47, 11, 2], [66, 9, 2.6], [36, 14, 1.4], [42, 57, 3.4], [66, 55, 4.4], [72, 24, 1.6], [37, 34, 1.8], [60, 49, 1.6]].map(([x, y, r], i) => (
+      <g key={i} style={{ '--i': i } as CSSProperties}>
+        <g className="b"><circle cx={x} cy={y} r={r} /><circle cx={x - r * 0.8} cy={y + r * 0.4} r={r * 0.6} /><circle cx={x + r * 0.9} cy={y + r * 0.2} r={r * 0.55} /><circle cx={x + r * 1.7} cy={y - r * 0.7} r={r * 0.22} /><circle cx={x - r * 1.6} cy={y - r * 0.6} r={r * 0.18} /></g>
+        <rect x={x - r * 0.16} y={y} width={r * 0.32} height={r * 2.6} rx={r * 0.16} />
+      </g>
+    ))}
+  </svg>
+);
 
 /** Reads the 3D car a few times a second, without re-rendering the page. */
 function Speedo({ api }: { api: { current: World | null } }) {
@@ -387,9 +422,10 @@ function Ticket({ q, race, car, me, now, send }: { q: Question; race: Race; car:
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const input = useRef<HTMLInputElement>(null);
-  const until = Math.max(car.pit, car.frozen);
+  const until = Math.max(car.pit, car.frozen, car.slip);
   const held = until > now;
   const frozen = car.frozen > now;
+  const reason = frozen ? 'Your car is frozen' : car.pit > now ? (car.oil ? 'Pit stop on oil' : 'Pit stop') : 'You slid off on oil';
   // the longest wait seen since this hold began, so the ring empties from full
   const [total, setTotal] = useState(1);
   const longest = held ? Math.max(total, until - now) : 1;
@@ -413,13 +449,13 @@ function Ticket({ q, race, car, me, now, send }: { q: Question; race: Race; car:
   }
   return (
     <section className="ticket">
-      <p className="kind">{KIND[q.kind]}<span className={'lv l' + q.level}>{LEVEL[q.level]}{race.round > 0 && `, ${(race.points[q.level - 1] * (me.dbl ? 2 : 1)) / (me.cross?.road ? 2 : 1)} points`}</span>{me.cross?.road === 'detour' && <b>Detour</b>}{me.dbl && <b>Double is on</b>}</p>
+      <p className="kind">{KIND[q.kind]}<span className={'lv l' + q.level}>{LEVEL[q.level]}{race.round > 0 && `, ${(race.points[q.level - 1] * (me.dbl ? 2 : 1)) / (me.cross?.road ? 2 : 1)} points`}</span>{me.cross?.road === 'detour' && <b>Detour</b>}{me.dbl && <b>Double is on</b>}{me.half && race.round > 0 && <b>Half coins</b>}</p>
       {q.title && <h1>{q.title}</h1>}
       <p className="prompt">{q.prompt}</p>
       <Figure text={q.figure} />
       <Code q={q} />
       {me.cross?.clue && !me.cross.road && <p className="clue"><b>Clue</b> {me.cross.clue}</p>}
-      {me.cross?.choices ? <><Gamble q={q} race={race} choices={me.cross.choices} held={held} send={send} />{held && <p className="clue" role="status"><b>{frozen ? 'Frozen by a rival' : 'Pit stop'}</b> {clock(until - now)}</p>}</> : <form onSubmit={submit} className={held ? 'held' + (frozen ? ' ice' : '') : ''}>
+      {me.cross?.choices ? <><Gamble q={q} race={race} choices={me.cross.choices} held={held} send={send} />{held && <p className="clue" role="status"><b>{reason}</b> {clock(until - now)}</p>}</> : <form onSubmit={submit} className={held ? 'held' + (frozen ? ' ice' : '') : ''}>
         <label htmlFor="ss-answer">Your answer</label>
         <div className="line">
           <input id="ss-answer" ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={200} disabled={held}
@@ -428,7 +464,7 @@ function Ticket({ q, race, car, me, now, send }: { q: Question; race: Race; car:
           {held && (
             <div className="hold" role="status" style={{ '--p': (until - now) / longest } as CSSProperties}>
               <b>{clock(until - now)}</b>
-              <span>{frozen ? 'Frozen by a rival' : car.oil ? 'Pit stop on oil' : 'Pit stop'}</span>
+              <span>{reason}</span>
             </div>
           )}
         </div>
@@ -539,7 +575,7 @@ function Panel({ title, close, children }: { title: string; close: () => void; c
 }
 
 /** The seven cards with their prices. A card that cannot be bought says why. */
-function Shelf({ race, me, sale = false, buy }: { race: Race; me: Me; sale?: boolean; buy: (c: Card, price: number) => Promise<void> }) {
+function Shelf({ race, me, sale = false, note, buy }: { race: Race; me: Me; sale?: boolean; /** what to know before buying */ note?: (c: Card) => string; buy: (c: Card, price: number) => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const full = me.hand.length >= 2;
   return (
@@ -549,6 +585,7 @@ function Shelf({ race, me, sale = false, buy }: { race: Race; me: Me; sale?: boo
         return (
           <li key={c} className={full || short > 0 ? 'no' : ''}>
             <CardFace card={c} price={price} />
+            {note?.(c) && <small className="note">{note(c)}</small>}
             <button type="button" disabled={busy || full || short > 0} aria-label={`Buy ${CARD[c].name} for ${price} coins`}
               onClick={async () => { setBusy(true); await buy(c, price); setBusy(false); }}>
               {full ? 'Hand full' : short > 0 ? `${short} more needed` : price ? 'Buy' : 'Take it'}
@@ -560,12 +597,35 @@ function Shelf({ race, me, sale = false, buy }: { race: Race; me: Me; sale?: boo
   );
 }
 
+/** Why this card cannot hit that car now, and when that ends (0 = nobody knows). */
+function blocked(card: Card, c: Car, me: Me, practice: boolean, now: number): [string, number] {
+  if (c.fin && !practice) return ['Finished', 0];
+  const waits: [string, number][] = [];
+  if (me.last_target === c.no && me.again > now) waits.push(['You hit them last time. Again in', me.again]);
+  if (card === 'freeze' && c.thaw > now) waits.push([c.frozen > now ? 'Frozen now. Again in' : 'Safe from Freeze for', c.thaw]);
+  if (card === 'steal' && c.loot > now) waits.push(['Safe from Steal for', c.loot]);
+  const w = waits.sort((a, b) => b[1] - a[1])[0];
+  if (w) return [`${w[0]} ${clock(w[1] - now)}`, w[1]];
+  if (card === 'oil' && c.oil && c.rev <= now) return ['Already on oil', 0];
+  if (card === 'steal' && c.bare && c.rev <= now) return ['No card and no coins', 0];
+  return ['', 0];
+}
+
+/** An attack with nobody to hit: says so, and when the first rival can be hit again. */
+function nobody(card: Card, me: Me, car: Car, cars: Car[], practice: boolean, now: number): string {
+  if (!CARD[card].attack) return '';
+  const all = cars.filter((c) => c.no !== car.no).map((c) => blocked(card, c, me, practice, now));
+  if (all.some(([why]) => !why)) return '';
+  const next = Math.min(...all.map(([, t]) => t || Infinity));
+  return next < Infinity ? `Nobody to hit for ${clock(next - now)}` : all.length ? 'Nobody to hit right now' : 'No rival is on the road';
+}
+
 /** Every team of the race. Nothing is chosen until you choose it, and nothing happens before the button. */
 function Targets({ card, me, car, cars, practice, now, busy, hit }: { card: Card; me: Me; car: Car; cars: Car[]; practice: boolean; now: number; busy: boolean; hit: (no: number) => void }) {
   const [no, setNo] = useState(0);
   const [find, setFind] = useState('');
   const rows = cars.map((c, i) => ({ c, place: i + 1 })).filter(({ c }) => c.no !== car.no).sort((a, b) => a.c.no - b.c.no); // by car number: the list must not move under a finger
-  const cannot = (c: Car) => (c.fin && !practice ? 'Finished' : me.last_target === c.no ? 'You hit them last time' : card === 'freeze' && c.thaw > now ? `Safe from Freeze for ${clock(c.thaw - now)}` : card === 'oil' && c.oil && c.rev <= now ? 'Already on oil' : card === 'steal' && !c.cards && c.rev <= now ? 'No card to steal' : '');
+  const cannot = (c: Car) => blocked(card, c, me, practice, now)[0];
   const shown = rows.filter(({ c }) => !find.trim() || c.name.toLowerCase().includes(find.trim().toLowerCase()) || String(c.no) === find.trim());
   const picked = rows.find(({ c }) => c.no === no && !cannot(c))?.c;
   const verb = { freeze: 'Freeze', oil: 'Oil', steal: 'Steal from' }[card as string];
@@ -573,6 +633,7 @@ function Targets({ card, me, car, cars, practice, now, busy, hit }: { card: Card
     <>
       {rows.length > 12 && <input className="find" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a team by name or number" aria-label="Find a team" />}
       <div className="targets" role="radiogroup" aria-label="Team to hit">
+        {nobody(card, me, car, cars, practice, now) && <p className="why" role="status">{nobody(card, me, car, cars, practice, now)}. Your card stays in your hand.</p>}
         {shown.map(({ c, place }) => (
           <button key={c.no} type="button" role="radio" aria-checked={picked === c} disabled={!!cannot(c)} onClick={() => setNo(c.no)}>
             <No no={c.no} />
@@ -598,10 +659,11 @@ function Hand({ me, race, car, cars, send }: { me: Me; race: Race; car: Car; car
 
   const why = (c: Card): string => {
     if (c === 'shield') return 'Shield works by itself: keep it in your hand.';
-    if (me.played) return 'One card between checkpoints. Clear the next one first.';
+    if (me.played && !practice) return `You played a card on this checkpoint. Clear checkpoint ${car.cleared + 1}, then you can play again.`;
     if (c === 'boost' && !practice && car.cleared >= race.checkpoints - 1) return 'Boost cannot be used on the last checkpoint.';
     if (c === 'boost' && me.boosted) return 'No Boost right after a Boost. Answer this one first.';
-    if (CARD[c].attack && me.hand.includes('shield')) return 'You cannot attack while you hold a Shield.';
+    if (CARD[c].attack && me.hand.includes('shield')) return 'You cannot attack while you hold a Shield. Throw it away, or keep it and wait.';
+    if (c === 'oil' && !practice && me.coins < 5) return `Oil Slick costs 5 coins when you play it, and you have ${me.coins}.`;
     return '';
   };
   async function go(body: unknown, then: Card | null = null) {
@@ -612,14 +674,23 @@ function Hand({ me, race, car, cars, send }: { me: Me; race: Race; car: Car; car
     if (!r.ok) return setNote(sentence(r.data.error));
     setOpen(then);
   }
+  // the same in a few words, on the card itself: a dim card always says why
+  const tag = (c: Card): string => {
+    if (c === 'shield') return 'Works by itself';
+    if (me.played && !practice) return `After checkpoint ${car.cleared + 1}`;
+    if (c === 'boost' && why(c)) return me.boosted ? 'After this answer' : 'Not on the last';
+    if (CARD[c].attack && me.hand.includes('shield')) return 'Not with a Shield';
+    return why(c) ? '5 coins needed' : nobody(c, me, car, cars, practice, now);
+  };
   const show = (x: Card | 'shop' | null) => { setNote(''); setOpen(x); };
   const said = note && <p className="hand-note" role="alert">{note}</p>;
   return (
     <div className="hand">
       <div className="fan">
         {me.hand.map((c, i) => (
-          <button key={c + i} type="button" className={why(c) ? 'dim' : ''} onClick={() => show(c)} aria-haspopup="dialog">
+          <button key={c + i} type="button" className={tag(c) && c !== 'shield' ? 'dim' : ''} onClick={() => show(c)} aria-haspopup="dialog">
             <CardFace card={c} />
+            {tag(c) && <span className="when">{tag(c)}</span>}
           </button>
         ))}
       </div>
@@ -628,7 +699,7 @@ function Hand({ me, race, car, cars, send }: { me: Me; race: Race; car: Car; car
         <Panel title="Card shop" close={() => show(null)}>
           <p>{practice ? 'Every card is free in practice.' : <>You pay with coins, your points stay. You have <b>{me.coins} coins</b>.{sale > 0 && <> <b>Half price for {clock(sale)}.</b></>}</>} You can hold 2 cards.</p>
           {said}
-          <Shelf race={race} me={me} sale={sale > 0} buy={(c, price) => go({ do: 'buy', card: c, price, seen: me.hand }, c)} />
+          <Shelf race={race} me={me} sale={sale > 0} note={(c) => nobody(c, me, car, cars, practice, now)} buy={(c, price) => go({ do: 'buy', card: c, price, seen: me.hand }, c)} />
         </Panel>
       )}
       {card && (
@@ -658,7 +729,7 @@ function Notice({ race, car, me, now, place, cars, send, judge }: { race: Race; 
   else if (race.status === 'lobby') { head = race.round === 0 ? 'Practice first' : race.round === 1 ? 'In the pits' : 'You made the Grand Final'; body = race.round === 0 ? 'One easy question, no points. Try the answer box, the card shop and an attack.' : `${race.checkpoints} checkpoints, ${race.minutes} minutes. All cars start together after 3, 2, 1, and the first question appears at GO.${race.round === 2 ? ' The best of the Qualifying Lap stand in front.' : ''}`; if (!car) head = ROUND_NAME[race.round]; }
   else if (race.status === 'paused') { head = 'Race paused'; body = 'Every clock has stopped. Your question comes back when the race goes on.'; }
   else if (race.status === 'running' && now < race.starts) return null; // the countdown has the screen
-  else if (race.status === 'running' && car?.fin) { head = race.round === 0 ? 'You are ready' : `You finished ${ordinal(car.fin).toLowerCase()}`; body = race.round === 0 ? 'That is how it works. Take a free card from the shop and try it on a rival.' : 'Nobody can touch you now. Watch the rest come home.'; }
+  else if (race.status === 'running' && car?.fin) { head = race.round === 0 ? 'You are ready' : `You finished ${ordinal(car.fin).toLowerCase()}`; body = race.round === 0 ? 'That is how it works. Take free cards from the shop and try them on a rival, as often as you like.' : 'Your race is done and nobody can touch you now. Watch the rest come home.'; }
   else if (race.status === 'finished') {
     if (race.round === 2) { head = place === 1 ? 'You won Syntax Speedway' : car ? `You finished P${place}` : 'Chequered flag'; body = 'The organisers confirm the prizes.'; }
     else if (race.round === 0) { head = 'Practice over'; body = 'The Qualifying Lap is next.'; }

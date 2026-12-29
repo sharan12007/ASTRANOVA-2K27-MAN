@@ -59,8 +59,8 @@ export function BoardApp() {
 }
 
 function PitLane({ race, cars }: { race: Race; cars: Car[] }) {
-  const { canvas } = useWorld(0, { mood: 'idle', no: 0, ...onTrack(race, cars) });
-  return <canvas ref={canvas} className="ss-canvas" aria-hidden="true" />;
+  const { canvas, canvasKey } = useWorld(0, { mood: 'idle', no: 0, ...onTrack(race, cars) });
+  return <canvas key={canvasKey} ref={canvas} className="ss-canvas" aria-hidden="true" />;
 }
 
 const vars = (w: number) => {

@@ -27,11 +27,12 @@ export interface Car {
   cards: number; fin: number; r1: number | null; q: boolean | null; dq: boolean; /** gambles lost in this lap */ lost: number;
   /** nobody can freeze it before this */ thaw: number;
   /** where it is on the road: see engine/speedway/circuit.ts */
-  run?: [number, number, number];
+  run?: [d: number, at: number, nitro: number, end?: number];
+  /** slides on oil until then */ slip: number; /** safe from Steal until then */ loot: number; /** no card and no coins to steal */ bare: boolean;
 }
 export interface FeedItem {
   id: number; at: number; no: number | null; kind: string; card?: Card; target?: number; effect?: 'hit' | 'blocked' | 'bounced';
-  cp?: number; points?: number; pos?: number | null; bonus?: number; road?: 'detour' | 'gamble'; via?: 'boost' | 'detour' | 'gamble' | 'lost'; seconds?: number; count?: number; minutes?: number;
+  cp?: number; points?: number; pos?: number | null; bonus?: number; road?: 'detour' | 'gamble'; via?: 'boost' | 'detour' | 'gamble' | 'lost'; seconds?: number; count?: number; minutes?: number; loot?: number; cards?: number; back?: { card: Card; no: number }[];
 }
 export const KIND = {
   output: 'Predict the output', bug: 'Find the bug', logic: 'Crack the pattern', puzzle: 'Logic puzzle', numbers: 'Quick maths', picture: 'Picture round',
@@ -43,7 +44,7 @@ export interface Question {
   /** a table as plain text, or an SVG picture */ figure: string; c: string; py: string;
 }
 export interface Me {
-  no: number; coins: number; hand: Card[]; dbl: boolean; played: boolean; /** the last checkpoint was a Boost */ boosted: boolean; last_target: number | null;
+  no: number; coins: number; hand: Card[]; dbl: boolean; played: boolean; /** the last checkpoint was a Boost */ boosted: boolean; last_target: number | null; /** the same team can be hit again from then on */ again: number; /** the next right answer brings half the coins */ half: boolean;
   in_round: boolean; shop: boolean; question: Question | null;
   /** the Crossroads of this question: when it opens, the road taken, and what is on offer. `clue` and `choices` only once chosen. */
   cross: { at: number; road: 'detour' | 'gamble' | null; clue: string | null; choices: string[] | null; has_clue: boolean; has_detour: boolean; detours: number } | null;

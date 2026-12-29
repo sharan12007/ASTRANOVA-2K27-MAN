@@ -1,6 +1,6 @@
 /* ==================================================================
    Syntax Speedway race (signed in; the service checks who may do what):
-     GET  /api/speedway/open       (no sign-in) { open }: false during the team test
+     GET  /api/speedway/open       (no sign-in) { open, racing }: open is false during the team test
      GET  /api/speedway/state      my gate; with a place in the race also cars, feed, my hand and question
      GET  /api/speedway/live       the same as a stream, then every change
      POST /api/speedway/answer     { question, heat, answer }

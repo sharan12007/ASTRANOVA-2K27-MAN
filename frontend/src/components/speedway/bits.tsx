@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { byPlace, called, clock, inRound, saleLeft, useNow, type Car, type Card, type FeedItem, type Race } from '@/lib/speedway';
-import { AMP, BACK, gateAt, onMap, roadPos } from '@/engine/speedway/circuit';
+import { AMP, BACK, gateAt, homeSide, isHome, onMap, roadPos, spot, START } from '@/engine/speedway/circuit';
 import { livery, liveryCss, WORLDS, worldOf } from '@/engine/speedway/worlds';
 
 /* ---------- words ---------- */
@@ -35,10 +35,10 @@ export const CARD: Record<Card, { name: string; sign: string; does: string; cost
   boost: { name: 'Boost', sign: '++', does: 'Clears your next checkpoint at once.', cost: 'It brings only 5 points and no coins' },
   double: { name: 'Double', sign: '<<1', does: 'Your next right answer counts twice.', cost: 'A wrong answer loses 10' },
   shield: { name: 'Shield', sign: '{ }', does: 'Blocks the next attack by itself.', cost: 'No attacks while you hold it' },
-  reverse: { name: 'Reverse', sign: '<--', does: 'For 3 minutes, attacks bounce back.', cost: 'Your other card is thrown away' },
+  reverse: { name: 'Reverse', sign: '<--', does: 'Sends a Freeze or oil on you back. Then attacks bounce for 5 minutes, and each one brings you 10 coins.', cost: 'Your next right answer brings half the coins' },
   freeze: { name: 'Freeze', sign: 'zzz', does: 'A rival cannot answer for 2 minutes.', cost: 'You freeze for 30 seconds', attack: true },
-  oil: { name: 'Oil Slick', sign: '~~~', does: 'Their next wrong answer costs 2 minutes.', cost: '5 points', attack: true },
-  steal: { name: 'Steal', sign: 'pop()', does: 'Takes one random card from a rival.', cost: '5 points', attack: true },
+  oil: { name: 'Oil Slick', sign: '~~~', does: 'A rival slides off for 45 seconds. Their next wrong answer costs 2 minutes.', cost: '5 coins more', attack: true },
+  steal: { name: 'Steal', sign: 'pop()', does: 'Takes up to 20 coins and one random card from a rival.', cost: '5 points', attack: true },
 };
 
 /** `price` puts a price tag on it, for the shop */
@@ -62,6 +62,7 @@ export function AmpMap({ race, cars, me, big = false }: { race: Race; cars: Car[
   const now = useNow(250);
   const n = race.checkpoints;
   const mine = cars.find((c) => c.no === me);
+  const flag = onMap(START + 1.5), fa = spot(START).a;
   const shown = now ? cars.filter((c) => inRound(race, c)).sort((a, b) => Number(a.no === me) - Number(b.no === me)) : [];
   return (
     <svg className={'ss-amp' + (big ? ' big' : '')} viewBox="0 0 264 262" role="img" aria-label="Circuit map: where every car is now">
@@ -82,11 +83,20 @@ export function AmpMap({ race, cars, me, big = false }: { race: Race; cars: Car[
           </g>
         );
       })}
+      <g className="line" transform={`translate(${flag.x} ${flag.y}) rotate(${(-fa * 180) / Math.PI})`}>
+        {Array.from({ length: 12 }, (_, i) => <rect key={i} x={-9 + (i % 6) * 3} y={i < 6 ? -3 : 0} width={3} height={3} fill={(i + Math.floor(i / 6)) % 2 ? '#fff' : '#14041d'} />)}
+      </g>
       {shown.map((c) => {
-        const p = onMap(roadPos(c, race, now));
+        const at = roadPos(c, race, now), p = onMap(at);
+        if (isHome(c, race, now)) { // parked beside the road, behind the line
+          const a = spot(at).a, off = Math.sign(homeSide(c.fin)) * (big ? 9 : 8);
+          p.x += Math.cos(a) * off;
+          p.y -= Math.sin(a) * off;
+        }
         const own = c.no === me;
         return (
-          <g key={c.no} className={'dot' + (own ? ' mine' : '')} style={{ transform: `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)` }}>
+          <g key={c.no} className={'dot' + (own ? ' mine' : '') + (c.slip > now ? ' slip' : '')} style={{ transform: `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)` }}>
+            {c.slip > now && <path className="spill" d="M -13 2 C -15 -6 -6 -7 -5 -12 C 0 -16 5 -10 7 -9 C 14 -10 16 -3 12 1 C 15 8 8 9 6 12 C 0 16 -3 10 -7 10 C -14 10 -10 5 -13 2 Z" />}
             <circle r={own ? 9 : big ? 6.4 : 4.8} style={{ fill: livery(c.no).a, stroke: livery(c.no).b }} />
             {(big || own) && <text dy="0.36em" style={{ fontSize: own ? 9 : 6.4 }}>{c.no}</text>}
           </g>
@@ -103,6 +113,7 @@ export function carState(c: Car, now: number): [string, string] {
   if (!c.here && c.q !== false) return ['away', 'NOT HERE YET'];
   if (c.frozen > now) return ['frozen', 'FROZEN ' + clock(c.frozen - now)];
   if (c.pit > now) return ['pit', 'PIT ' + clock(c.pit - now)];
+  if (c.slip > now) return ['oil', 'SLID OFF ' + clock(c.slip - now)];
   if (c.rev > now) return ['rev', 'REVERSE ' + clock(c.rev - now)];
   if (c.oil) return ['oil', 'OIL'];
   return ['', ''];
@@ -197,11 +208,12 @@ export function feedText(f: FeedItem, name: (no: number | null | undefined) => s
     case 'cut': return `Top ${f.count} go to the Grand Final`;
     case 'card': {
       const c = CARD[f.card!];
+      if (f.card === 'reverse' && f.back?.length) return `${who} played Reverse: ${f.back.map((b) => `${CARD[b.card].name} goes back to ${name(b.no)}`).join(', ')}`;
       if (!f.target) return `${who} played ${c.name}`;
       const on = name(f.target);
       if (f.effect === 'blocked') return `${on} blocked ${c.name} from ${who}`;
       if (f.effect === 'bounced') return `${c.name} bounced off ${on}, back to ${who}`;
-      return { freeze: `${who} froze ${on}`, oil: `${who} oiled the road for ${on}`, steal: `${who} stole from ${on}` }[f.card as string] || '';
+      return { freeze: `${who} froze ${on}`, oil: `${who} oiled the road for ${on}`, steal: `${who} stole ${[f.loot ? `${f.loot} coins` : '', f.cards ? 'a card' : ''].filter(Boolean).join(' and ') || 'nothing'} from ${on}` }[f.card as string] || '';
     }
     default: return '';
   }

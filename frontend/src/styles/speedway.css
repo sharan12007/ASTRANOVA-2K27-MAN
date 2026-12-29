@@ -391,3 +391,25 @@
   .shout{animation:none}.gogo,.ss-count .n{animation:none}
 }
 .door-note button{font:inherit;color:inherit;background:none;border:0;padding:6px 0;text-decoration:underline;cursor:pointer}
+
+/* ---- why a card has to wait ---- */
+.fan button{position:relative}
+.fan .when{position:absolute;left:50%;top:-14px;transform:translateX(-50%);max-width:132px;width:max-content;background:#1d0630;color:#fff;border:2px solid #fff;border-radius:10px;padding:2px 8px;font-size:12px;line-height:1.2;font-weight:600;text-align:center}
+.shelf .note{font-size:13px;line-height:1.3;font-weight:600}
+.shelf li:has(.note){grid-template-rows:1fr auto auto}
+.panel .targets .why{grid-column:1/-1;margin:0}
+/* ---- oil ---- */
+.splat{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;animation:splat-go 4.5s ease-in 1s forwards}
+.splat{fill:#120a1c}
+.splat .b{transform-box:fill-box;transform-origin:center;animation:splat-in .28s cubic-bezier(.2,1.7,.5,1) calc(var(--i)*70ms + .9s) both}
+.splat rect{transform-box:fill-box;transform-origin:top;animation:splat-run 3s ease-out calc(var(--i)*70ms + 1.1s) both}
+@keyframes splat-in{from{transform:scale(0)}}
+@keyframes splat-run{from{transform:scaleY(0)}}
+@keyframes splat-go{55%{opacity:1}to{opacity:0}}
+.ss-amp .spill{fill:#120a1c;stroke:#a07be0;stroke-width:1}
+.ss-amp .dot.slip circle{animation:dot-slip .5s linear 6}
+@keyframes dot-slip{25%{transform:translate(3px,1px)}75%{transform:translate(-3px,-1px)}}
+@media (prefers-reduced-motion:reduce){.splat{display:none}.ss-amp .dot.slip circle{animation:none}}
+/* ---- picture quality ---- */
+.picture{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+.picture select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid color-mix(in srgb,var(--ink) 40%,transparent);border-radius:8px;padding:5px 8px;min-height:32px}

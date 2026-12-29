@@ -39,7 +39,12 @@ const PIT_MS = 30 * 1000;
 const OIL_PIT_MS = 120 * 1000;
 const FREEZE_MS = 120 * 1000;
 const FREEZE_SELF_MS = 30 * 1000;
-const REVERSE_MS = 180 * 1000;
+const REVERSE_MS = 5 * 60 * 1000;
+const BOUNCE_COINS = 10;           // a rival whose attack bounces pays this
+const SLIDE_MS = 45 * 1000;        // oil: off the road at once, and the next wrong answer costs OIL_PIT_MS
+const OIL_COINS = 5;
+const LOOT = 20;                   // Steal takes up to this many coins, and a card
+const STEAL_POINTS = 5;
 const POINTS = { 1: 10, 2: 20, 3: 30 };   // a right answer: easy, medium, hard
 const BOOST_POINTS = 5;
 const PRICES = { boost: 15, double: 15, shield: 15, reverse: 15, freeze: 15, oil: 15, steal: 15 }; // coins
@@ -51,8 +56,11 @@ const FINISH_BONUS = [15, 10, 5];
 // Flash sales: half price in the shop. One starts somewhere in each of these parts of the lap; nobody is told before.
 const SALE_MS = 2 * 60 * 1000;
 const SALE_PARTS = [[0.25, 0.45], [0.6, 0.85]];
-// After a Freeze a car can not be frozen again for this long: 49 rivals could hold the leader for the whole lap.
-const THAW_MS = 6 * 60 * 1000;
+// After a Freeze or a Steal a car is safe from that card for a while: 49 rivals could hold the leader for the whole
+// lap. With few rivals the wait is short, or the card could be used only once.
+const safeMs = n => (n <= 8 ? 90 : n <= 20 ? 180 : 360) * 1000;
+// The same team twice in a row: not within this time. It ends by itself, so a race of two or three teams goes on.
+const AGAIN_MS = 3 * 60 * 1000;
 // The Crossroads: for a team that is stuck. It opens ROAD_MS after the question appeared, with three roads:
 //   clue    for coins, the question keeps its full worth
 //   detour  another, easy question for half the points; DETOURS a lap
@@ -191,7 +199,8 @@ const log = (c, race, carNo, kind, data, isPublic = true) => c.query(
 async function finishLap(c, race) {
   await setRace(c, race, { status: 'finished', paused_at: null });
   await c.query(`update speedway_cars set hand = '{}', pit_until = null, frozen_until = null,
-                   reverse_until = null, oil = false, dbl = false, played = false, last_target = null, thaw_until = null`);
+                   reverse_until = null, oil = false, dbl = false, played = false, last_target = null, thaw_until = null,
+                   last_target_at = null, slip_until = null, loot_until = null, half = false, frozen_by = null, oil_by = null`);
   await log(c, race, null, 'flag');
 }
 async function finishIfOver(c, race) {
@@ -300,6 +309,7 @@ async function atQuestion(c, race, entry, b) {
   const now = Date.now();
   if (ms(car.frozen_until) > now) throw new HttpError(409, 'your car is frozen');
   if (ms(car.pit_until) > now) throw new HttpError(409, 'your car is in the pit');
+  if (ms(car.slip_until) > now) throw new HttpError(409, 'your car slid off on oil');
   return { cars, car, main, q };
 }
 
@@ -307,7 +317,7 @@ async function atQuestion(c, race, entry, b) {
 async function toPit(c, race, car, time) {
   const pit = car.oil ? Math.max(OIL_PIT_MS, time) : time;
   const lost = car.dbl && race.round_no ? Math.min(10, car.score) : 0;
-  await setCar(c, car, { pit_until: new Date(Date.now() + pit), oil: false, score: car.score - lost });
+  await setCar(c, car, { pit_until: new Date(Date.now() + pit), oil: false, oil_by: null, score: car.score - lost });
   await log(c, race, car.no, 'pit', { seconds: pit / 1000 });
   return { ok: false, lost, pit: pit / 1000 };
 }
@@ -316,8 +326,9 @@ async function toPit(c, race, car, time) {
 async function rightAnswer(c, race, cars, car, level, via) {
   const worth = via ? POINTS[level] / 2 : POINTS[level];
   const points = worth * (car.dbl ? 2 : 1);
-  await setCar(c, car, { dbl: false });
-  return { ok: true, ...(await clearCheckpoint(c, race, cars, car, { points, coins: worth, via })) };
+  const coins = car.half ? half(worth) : worth; // the price of a Reverse
+  await setCar(c, car, { dbl: false, half: false });
+  return { ok: true, ...(await clearCheckpoint(c, race, cars, car, { points, coins, via })) };
 }
 
 async function answer(req) {
@@ -441,12 +452,14 @@ async function buy(c, race, car, name, shown) {
   return { bought: name, price };
 }
 
+const wait = t => { const s = Math.ceil(t / 1000); return s < 60 ? `${s} seconds` : `${Math.floor(s / 60)} min ${s % 60} s`; };
+
 async function play(c, race, cars, car, name, targetNo) {
   const now = Date.now();
   const practice = race.round_no === 0;
   const last = checkpoints(race.round_no);
   if (car.finish_pos && !practice) throw new HttpError(409, 'your car has finished this lap');
-  if (car.played) throw new HttpError(409, 'one card between checkpoints: clear the next one first');
+  if (car.played && !practice) throw new HttpError(409, 'one card between checkpoints: clear the next one first');
   if (name === 'shield') throw new HttpError(400, 'keep Shield in your hand: it works by itself');
   if (name === 'boost' && !practice && car.cleared >= last - 1) throw new HttpError(409, 'Boost cannot be used on the last checkpoint');
   // a boosted checkpoint brings no card (rule book), so no second Boost out of it: spare coins must not buy a run of checkpoints
@@ -457,11 +470,13 @@ async function play(c, race, cars, car, name, targetNo) {
     target = cars.find(x => x.no === targetNo);
     if (!targetNo) throw new HttpError(400, 'choose the team to hit');
     if (!target || target === car || !inRound(race, target) || (target.finish_pos && !practice)) throw new HttpError(409, 'pick a car that is still racing');
-    if (car.last_target === target.no) throw new HttpError(409, 'you cannot hit the same team twice in a row');
-    if (name === 'freeze' && ms(target.thaw_until) > now) throw new HttpError(409, 'that car was frozen a short time ago: it is safe from Freeze for now');
+    if (!practice && car.last_target === target.no && ms(car.last_target_at) + AGAIN_MS > now) throw new HttpError(409, `you hit that team last time: again in ${wait(ms(car.last_target_at) + AGAIN_MS - now)}, or pick another team`);
+    if (name === 'freeze' && ms(target.thaw_until) > now) throw new HttpError(409, `that car was frozen a short time ago: it is safe from Freeze for ${wait(ms(target.thaw_until) - now)}`);
+    if (name === 'steal' && ms(target.loot_until) > now) throw new HttpError(409, `that team was robbed a short time ago: it is safe from Steal for ${wait(ms(target.loot_until) - now)}`);
+    if (name === 'oil' && !practice && car.coins < OIL_COINS) throw new HttpError(409, `Oil Slick costs ${OIL_COINS} coins when you play it, and you have ${car.coins}`);
     // a card that would do nothing is not lost: somebody was quicker
     if (name === 'oil' && target.oil && ms(target.reverse_until) <= now) throw new HttpError(409, 'that car is already on oil: your card is still in your hand');
-    if (name === 'steal' && !target.hand.length && ms(target.reverse_until) <= now) throw new HttpError(409, 'that team has no card now: yours is still in your hand');
+    if (name === 'steal' && !target.hand.length && !target.coins && ms(target.reverse_until) <= now) throw new HttpError(409, 'that team has no card and no coins now: your card is still in your hand');
   }
   await setCar(c, car, { hand: without(car.hand, name), played: true });
 
@@ -475,38 +490,85 @@ async function play(c, race, cars, car, name, targetNo) {
   } else if (name === 'double') {
     await setCar(c, car, { dbl: true });
   } else if (name === 'reverse') {
-    await setCar(c, car, { reverse_until: new Date(now + REVERSE_MS), hand: [] });
+    await setCar(c, car, { reverse_until: new Date(now + REVERSE_MS), half: true });
+    const back = await sendBack(c, race, cars, car, now);
+    await log(c, race, car.no, 'card', { card: name, back });
+    return { played: name, back };
   } else if (target) {
-    await setCar(c, car, { last_target: target.no });
+    await setCar(c, car, { last_target: target.no, last_target_at: new Date(now) });
     if (name === 'freeze') await setCar(c, car, { frozen_until: new Date(Math.max(ms(car.frozen_until), now + FREEZE_SELF_MS)) });
-    else if (!practice) await setCar(c, car, { score: car.score - 5 });
+    else if (name === 'oil' && !practice) await setCar(c, car, { coins: car.coins - OIL_COINS });
+    const safe = practice ? 0 : safeMs(cars.filter(x => inRound(race, x)).length);
+    let got;
 
     let effect = 'hit';
     if (ms(target.reverse_until) > now) {
       effect = 'bounced';
-      await hit(c, now, name, target, car);
+      got = await hit(c, now, name, target, car, safe);
+      if (!practice) {
+        const pays = Math.min(BOUNCE_COINS, car.coins);
+        await setCar(c, car, { coins: car.coins - pays });
+        await setCar(c, target, { coins: target.coins + pays });
+      }
     } else if (target.hand.includes('shield')) {
       effect = 'blocked';
       await setCar(c, target, { hand: without(target.hand, 'shield') });
     } else {
-      await hit(c, now, name, car, target);
+      got = await hit(c, now, name, car, target, safe);
     }
-    await log(c, race, car.no, 'card', { card: name, target: target.no, effect });
-    return { played: name, effect, target: target.no };
+    if (name === 'steal' && !practice) { // points, and coins for the points a team does not have yet
+      const pays = Math.min(STEAL_POINTS, car.score);
+      await setCar(c, car, { score: car.score - pays, coins: Math.max(0, car.coins - (STEAL_POINTS - pays)) });
+    }
+    await log(c, race, car.no, 'card', { card: name, target: target.no, effect, ...(got || {}) });
+    return { played: name, effect, target: target.no, ...(got || {}) };
   }
   await log(c, race, car.no, 'card', { card: name });
   return { played: name };
 }
 
 // `by` hits `on` (the other way round when a Reverse bounced it)
-async function hit(c, now, name, by, on) {
-  if (name === 'freeze') await setCar(c, on, { frozen_until: new Date(Math.max(ms(on.frozen_until), now + FREEZE_MS)), thaw_until: new Date(now + FREEZE_MS + THAW_MS) });
-  if (name === 'oil') await setCar(c, on, { oil: true });
-  if (name === 'steal' && on.hand.length) {
-    const got = on.hand[crypto.randomInt(on.hand.length)];
-    await setCar(c, on, { hand: without(on.hand, got) });
-    if (by.hand.length < HAND_MAX) await setCar(c, by, { hand: [...by.hand, got] });
+async function hit(c, now, name, by, on, safe) {
+  if (name === 'freeze') await setCar(c, on, { frozen_until: new Date(Math.max(ms(on.frozen_until), now + FREEZE_MS)), thaw_until: new Date(now + FREEZE_MS + safe), frozen_by: by.no });
+  if (name === 'oil') await setCar(c, on, { oil: true, slip_until: new Date(now + SLIDE_MS), oil_by: by.no });
+  if (name === 'steal') {
+    const coins = Math.min(LOOT, on.coins);
+    const card = on.hand.length ? on.hand[crypto.randomInt(on.hand.length)] : null;
+    await setCar(c, on, { coins: on.coins - coins, loot_until: new Date(now + safe), ...(card ? { hand: without(on.hand, card) } : {}) });
+    await setCar(c, by, { coins: by.coins + coins, ...(card && by.hand.length < HAND_MAX ? { hand: [...by.hand, card] } : {}) });
+    return { loot: coins, cards: card ? 1 : 0 };
   }
+}
+
+// Reverse also undoes what holds the car now: a Freeze or oil goes back to the team that sent it, for the time that
+// is left. A team that has finished, is safe or has a Reverse of its own gets nothing back; a Shield stops it.
+async function sendBack(c, race, cars, car, now) {
+  const back = [];
+  const from = no => cars.find(x => x.no === no && x !== car && inRound(race, x) && (!x.finish_pos || race.round_no === 0));
+  const takes = async x => {
+    if (!x || ms(x.reverse_until) > now) return false;
+    if (!x.hand.includes('shield')) return true;
+    await setCar(c, x, { hand: without(x.hand, 'shield') });
+    return false;
+  };
+  if (car.frozen_by && ms(car.frozen_until) > now) {
+    const x = from(car.frozen_by), until = car.frozen_until;
+    if (x && ms(x.thaw_until) <= now && await takes(x)) {
+      const safe = race.round_no ? safeMs(cars.filter(y => inRound(race, y)).length) : 0;
+      await setCar(c, x, { frozen_until: new Date(Math.max(ms(x.frozen_until), ms(until))), thaw_until: new Date(ms(until) + safe), frozen_by: car.no });
+      back.push({ card: 'freeze', no: x.no });
+    }
+    await setCar(c, car, { frozen_until: null, frozen_by: null });
+  }
+  if (car.oil) {
+    const x = from(car.oil_by), until = car.slip_until;
+    if (x && !x.oil && await takes(x)) {
+      await setCar(c, x, { oil: true, oil_by: car.no, ...(ms(until) > now ? { slip_until: until } : {}) });
+      back.push({ card: 'oil', no: x.no });
+    }
+    await setCar(c, car, { oil: false, oil_by: null, slip_until: null });
+  }
+  return back;
 }
 
 /* ---------------- the live picture ---------------- */
@@ -529,7 +591,8 @@ function raceView(r) {
 function carView(x, race) {
   return {
     no: x.no, here: here(race, x), box: x.grid || x.no, name: x.name, cleared: x.cleared, score: x.score, ok: ms(x.last_ok_at), pit: ms(x.pit_until), frozen: ms(x.frozen_until),
-    rev: ms(x.reverse_until), oil: x.oil, cards: x.hand.length, fin: x.finish_pos || 0, r1: x.r1_score, q: x.qualified, dq: x.dq, lost: x.lost, thaw: ms(x.thaw_until)
+    rev: ms(x.reverse_until), oil: x.oil, cards: x.hand.length, fin: x.finish_pos || 0, r1: x.r1_score, q: x.qualified, dq: x.dq, lost: x.lost, thaw: ms(x.thaw_until),
+    slip: ms(x.slip_until), loot: ms(x.loot_until), bare: !x.coins && !x.hand.length
   };
 }
 
@@ -553,7 +616,8 @@ function meView(entryId) {
     }
   }
   return {
-    no: x.no, coins: x.coins, hand: x.hand, dbl: x.dbl, played: x.played, boosted: x.boosted, last_target: x.last_target,
+    no: x.no, coins: x.coins, hand: x.hand, dbl: x.dbl, played: x.played, boosted: x.boosted, half: x.half,
+    last_target: x.last_target, again: x.last_target && race.round_no ? ms(x.last_target_at) + AGAIN_MS : 0,
     in_round: called(race, x), shop: race.shop_open && x.qualified === true && !x.dq && !x.shop_used, question, cross
   };
 }
@@ -660,10 +724,13 @@ const view = entryId => ({ now: Date.now(), ...full(), all: true, me: entryId ? 
 /* ---------------- reading ---------------- */
 
 // For the team page: does its button to the race lead somewhere yet?
-let openAt = { at: 0, open: false };
+let openAt = { at: 0, open: false, racing: false };
 async function isOpen() {
-  if (Date.now() - openAt.at > 10000) openAt = { at: Date.now(), open: !(await db.query('select test from speedway_race where id = 1')).rows[0].test };
-  return { open: openAt.open };
+  if (Date.now() - openAt.at > 10000) {
+    const r = (await db.query('select test, status from speedway_race where id = 1')).rows[0];
+    openAt = { at: Date.now(), open: !r.test, racing: ['running', 'paused'].includes(r.status) };
+  }
+  return { open: openAt.open, racing: openAt.racing }; // racing: not the moment to restart this server
 }
 
 async function enter(req) {
@@ -768,7 +835,8 @@ const ACTIONS = {
     await c.query(
       `update speedway_cars set cleared = 0, pit_until = null, frozen_until = null, reverse_until = null, oil = false,
               dbl = false, played = false, last_target = null, finish_pos = null, question_at = null, bonus = 0, lost = 0,
-              road = null, clue = false, detour_id = null, detours = '{}', choices = null, boosted = false, thaw_until = null
+              road = null, clue = false, detour_id = null, detours = '{}', choices = null, boosted = false, thaw_until = null,
+              last_target_at = null, slip_until = null, loot_until = null, half = false, frozen_by = null, oil_by = null
               ${round < 2 ? `, score = 0, r1_score = null, last_ok_at = null, hand = '{}', qualified = null, shop_used = false, coins = ${START_COINS}, r1_coins = null`
                 : race.round_no === 2 ? ', score = coalesce(r1_score, 0), coins = coalesce(r1_coins, coins), last_ok_at = null' : ''}`);
     await setRace(c, race, {
@@ -823,9 +891,10 @@ const ACTIONS = {
     if (race.status !== 'paused') throw new HttpError(409, 'the race is not paused');
     const at = race.paused_at;
     const gap = Date.now() - ms(at);
-    for (const k of ['pit_until', 'frozen_until', 'reverse_until', 'thaw_until']) {
+    for (const k of ['pit_until', 'frozen_until', 'reverse_until', 'thaw_until', 'slip_until', 'loot_until']) {
       await c.query(`update speedway_cars set ${k} = ${k} + $1 * interval '1 millisecond' where ${k} > $2`, [gap, at]);
     }
+    await c.query(`update speedway_cars set last_target_at = last_target_at + $1 * interval '1 millisecond'`, [gap]);
     // the pause does not count as time on the question
     await c.query(`update speedway_cars set question_at = coalesce(question_at, $2) + $1 * interval '1 millisecond'`, [gap, race.starts_at]);
     await setRace(c, race, { status: 'running', ends_at: new Date(ms(race.ends_at) + gap), paused_at: null,
@@ -909,7 +978,7 @@ const ACTIONS = {
       await setCar(c, car, { pit_until: null });
       await rightAnswer(c, race, cars, car, q ? q.level : 1, null);
     } else if (b.do === 'release') {
-      await setCar(c, car, { pit_until: null, frozen_until: null, oil: false });
+      await setCar(c, car, { pit_until: null, frozen_until: null, slip_until: null, oil: false, frozen_by: null, oil_by: null });
     } else if (b.do === 'dq') {
       await setCar(c, car, { dq: !car.dq });
       await log(c, race, car.no, car.dq ? 'dq' : 'back');

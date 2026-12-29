@@ -12,8 +12,9 @@ import * as THREE from 'three';
 import { FontLoader, type FontData } from 'three/examples/jsm/loaders/FontLoader.js';
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
 import glyphs from './glyphs.json';
-import { BOX, boxPos, boxSide, crossings, driven, gateAt, LAP, N, offRoad, ROAD, roadPos, spot, START, STEP, turn, type RoadCar, type RoadRace, type Spot } from './circuit';
+import { BOX, boxPos, boxSide, crossings, driven, gateAt, homeSide, isHome, LAP, N, offRoad, ROAD, roadPos, spot, START, STEP, turn, type RoadCar, type RoadRace, type Spot } from './circuit';
 import { carFactory, mirrorOf, type CarBody } from './car';
+import { createSpill, type Spill } from './oil';
 import { createStop, type Pose, type Stop } from './patrol';
 import { createPits, type PitBox } from './pits';
 import { CHECKPOINTS, livery, WORLDS, worldOf } from './worlds';
@@ -105,19 +106,41 @@ function nameTexture(place: number, name: string, no: number) {
   return tex;
 }
 
-export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; manual?: boolean; clock: () => number }): World {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  let quality = Math.min(window.devicePixelRatio || 1, 1.5);
+/** 'auto' looks at the machine and then at the frames; the player can also choose. */
+export type Picture = 'auto' | 'full' | 'smooth';
+
+/** What draws the picture. A laptop without a working graphics driver draws 3D with its processor: far too slow. */
+export function machine(): 'none' | 'soft' | 'weak' | 'good' {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) return 'none';
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension('WEBGL_lose_context')?.loseContext(); // only a look: a page may hold few contexts
+  if (/swiftshader|llvmpipe|softpipe|basic render|software/i.test(name)) return 'soft';
+  return /intel.*\b(u?hd|gma|iris)\b(?!.*\bxe\b)|radeon(\(tm\))? (r[2-7]\b|graphics|vega [3-8]\b)|geforce (9[1-4]0m|mx1|[4-8][12]0m)|mali|powervr|adreno.* [3-5]\d\d/i.test(name) || (navigator.hardwareConcurrency || 8) <= 4 ? 'weak' : 'good';
+}
+
+export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; manual?: boolean; clock: () => number; picture?: Picture; weak?: boolean; lost?: () => void }): World {
+  const picture = opts.picture || 'auto';
+  /** 0 everything · 1 fewer triangles, signs and rivals · 2 also half the frames, so the page stays quick */
+  let level = picture === 'smooth' ? 2 : picture === 'auto' && opts.weak ? 1 : 0;
+  // smooth edges cost weak graphics a lot; `high-performance` asks a laptop with two graphics chips for the strong one
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !level, powerPreference: 'high-performance' });
+  // the driver restarted, or the laptop changed its graphics chip: a new picture is built (useWorld)
+  let dead = false;
+  const onLost = (e: Event) => { e.preventDefault(); if (!dead) opts.lost?.(); };
+  canvas.addEventListener('webglcontextlost', onLost);
+  let quality = Math.min(window.devicePixelRatio || 1, level ? 1 : 1.5);
   /** phones and slow machines get cars with fewer triangles */
   const small = window.matchMedia('(pointer: coarse)').matches;
-  const light = () => small || quality < 0.9;
+  const light = () => small || level > 0;
   renderer.setPixelRatio(quality);
   renderer.autoClear = false;
 
   const scene = new THREE.Scene();
   const fog = new THREE.Fog('#ffc247', 70, 195);
   scene.fog = fog;
-  const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 420);
+  const camera = new THREE.PerspectiveCamera(62, 1, 0.7, 420);
   const hemi = new THREE.HemisphereLight('#ffffff', '#7a2a5a', 1.7);
   const sun = new THREE.DirectionalLight('#fff6df', 2.3);
   sun.position.set(-6, 14, 10);
@@ -229,7 +252,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
           vec3 col = mix(road, road * 1.2, band(s, .32));
           col = mix(col, kerb, step(abs(x - 2.15), .1) * band(s, .62) * .85);
           vec3 slick = .55 + .45 * cos(6.2832 * (vec3(0., .33, .67) + r.x * .09 + sin(s * .35 + t) * .22 + t * .25));
-          col = mix(col, slick, oil * .8);
+          col = mix(col, mix(road * .45, slick, .3), oil * .75);
           // the start line: a chequered strip
           float g = s - ${START.toFixed(1)};
           float line = step(0., g) * step(g, 3.);
@@ -327,6 +350,40 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
   const pits = keep(createPits(bent, small));
   scene.add(pits.g);
 
+  /* ---- the finish: a chequered banner over the line ---- */
+  const finish = new THREE.Group();
+  {
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 160;
+    const paint = () => {
+      const g = c.getContext('2d')!;
+      for (let x = 0; x < 26; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#ffffff' : '#14041d'; g.fillRect(x * 40, y * 40, 40, 40); }
+      g.fillStyle = '#e8202e';
+      g.fillRect(272, 0, 480, 160);
+      g.fillStyle = '#ffffff';
+      g.font = '104px Bungee, "Arial Black", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('FINISH', 512, 88);
+      tex.needsUpdate = true;
+    };
+    const tex = keep(new THREE.CanvasTexture(c));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    paint();
+    document.fonts?.load('68px Bungee').then(paint, () => {});
+    const post = keep(bent(new THREE.MeshLambertMaterial({ color: '#f3ecff' })));
+    const cloth = keep(bent(new THREE.MeshBasicMaterial({ map: tex })));
+    const postG = keep(new THREE.BoxGeometry(0.6, 9.6, 0.6)), clothG = keep(new THREE.BoxGeometry(18.4, 2.8, 0.3));
+    for (const x of [-9, 9]) { const m = new THREE.Mesh(postG, post); m.position.set(x, 4.6, 0); m.frustumCulled = false; finish.add(m); }
+    const m = new THREE.Mesh(clothG, cloth);
+    m.position.y = 8.2;
+    m.frustumCulled = false;
+    finish.add(m);
+    stand(finish, START + 1.5);
+    scene.add(finish);
+  }
+
   /* ---- cars ---- */
   const factory = keep(carFactory(bent));
   const white = keep(bent(new THREE.MeshLambertMaterial({ color: '#ffffff' })));
@@ -367,7 +424,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
   mine.body.detail(0);
   paintCar(mine, 1);
   /** rivals drawn at once: on the road the nearest, in the pits everyone the machine can take */
-  const RIVALS = 8;
+  const RIVALS = [8, 6, 4];
   const crowd = () => (light() ? 18 : 59);
   const others: Car[] = [];
   const spare = () => { let o = others.find((c) => !c.no); if (!o) { o = makeCar(); others.push(o); } return o; };
@@ -400,6 +457,41 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
     if (gone > 7 || s.race.status !== 'running') { q.close(); return null; }
     const t = opts.calm ? 60 : (now - q.start) / 1000;
     q.step(t, gone, time);
+    return q.pose(t, gone, lane);
+  }
+  /* ---- oil slicks, for me and the nearest rivals ---- */
+  const spills: Spill[] = [];
+  const SLIDE = 45000;
+  function spillOf(c: Car, r: RoadCar, at: number, now: number, lane: number, dt: number): Pose | null {
+    const until = r.slip || 0;
+    let q = spills.find((x) => x.no === r.no);
+    if (until > now && (!q || q.until !== until)) {
+      if (q && q.until > now) q.start += until - q.until; // a pause moved it
+      else {
+        q ??= spills.find((x) => !x.no);
+        if (!q) {
+          if (spills.length > (r.no === s.no ? 3 : light() ? 0 : 2)) return null;
+          q = keep(createSpill(bent, FALL));
+          scene.add(q.g);
+          spills.push(q);
+        }
+        q.start = until - SLIDE;
+        q.no = r.no;
+        q.open(at, c.seen ? c.x : lane);
+      }
+      q.until = until;
+    }
+    if (!q) return null;
+    if (until < now && until !== q.until) q.until = Math.min(q.until, now);
+    const gone = (now - q.until) / 1000;
+    if (gone > 7 || s.race.status !== 'running') { q.close(); return null; }
+    const t = opts.calm ? 40 : (now - q.start) / 1000;
+    q.step(t, gone, time);
+    if (gone < 0 && !opts.calm) {
+      const on = P.set(c.g.position.x, c.g.position.y + 0.4, c.g.position.z);
+      if (q.splash(t, dt)) { rig.updateMatrixWorld(); throwBits(34, ['#0c0614', '#1d0f33', '#3b1f63', '#7a4cff'], rig.worldToLocal(on), 7, 0.55, 16); }
+      else if (Math.random() < dt * (q.sliding(t) ? 45 : 2)) { rig.updateMatrixWorld(); throwBits(1, q.sliding(t) ? ['#1d0f33', '#ffffff', '#cfc4da'] : ['#cfc4da'], rig.worldToLocal(on), 2.2, 0.9, 1); }
+    }
     return q.pose(t, gone, lane);
   }
   // everything that travels with my car: confetti, smoke, streaks of speed
@@ -513,6 +605,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
     const me = s.cars.find((c) => c.no === s.no);
     const left = s.race.starts - now; // until GO
     const grid = s.race.status === 'lobby' || s.race.status === 'closed' || (s.race.status === 'running' && left > 0);
+    const homeNow = !!me && isHome(me, s.race, now);
     const inPits = s.pits.length > 0 && (grid || (s.race.status === 'running' && left > -14000 && !stops.some((q) => q.no)));
     pits.g.visible = inPits;
     const gone = me ? driven(me, s.race, now) : 0;
@@ -522,10 +615,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
     mine.g.visible = !!me || !s.pits.length;
     for (const q of stops) if (q.no && !s.cars.some((c) => c.no === q.no)) q.close();
     const myAt = me ? roadPos(me, s.race, now) : boxPos(1);
-    const stop = me ? stopOf(mine, me, myAt, now, lane) : null;
+    for (const q of spills) if (q.no && !s.cars.some((c) => c.no === q.no)) q.close();
+    const stop = me ? stopOf(mine, me, myAt, now, lane) || spillOf(mine, me, myAt, now, lane, dt) : null;
+    const lineBefore = gapOf(mine.s, START);
     const move = follow(mine, myAt + (stop?.ds || 0), fresh ? 9 : dt);
+    if (me?.fin && lineBefore < 0 && lineBefore > -60 && gapOf(mine.s, START) >= 0) throwBits(70, ['#ffffff', '#14041d', '#ffd000', '#e8202e', '#5dff8f'], P.set(0, 6, -6), 14, 1.4);
     speed = mine.v;
-    kmh = Math.max(0, Math.min(speed, 45) * 5.6 + Math.max(0, speed - 45) * 0.9);
+    kmh = Math.min(498, Math.max(0, Math.min(speed, 45) * 5.6 + Math.max(0, speed - 45) * 0.9));
     spot(mine.s, here);
     if (fresh) { head = here.a; mine.x = lane = waiting ? back : -4.2; }
 
@@ -548,9 +644,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
       const at = roadPos(c, s.race, now);
       spot(at, there);
       return { c, at, d: Math.hypot(there.x - here.x, there.z - here.z), gap: gapOf(at, mine.s) };
-    }).filter((r) => inPits || (r.d < SEE - 10 && r.gap > -60)).sort((a, b) => a.d - b.d).slice(0, inPits ? crowd() : RIVALS);
+    }).filter((r) => inPits || (r.d < SEE - 10 && r.gap > -60)).sort((a, b) => a.d - b.d).slice(0, inPits ? crowd() : RIVALS[level]);
     for (const o of others) if (o.no && !near.some((r) => r.c.no === o.no)) { o.no = 0; o.seen = false; o.g.visible = o.tag.visible = false; }
-    for (const q of stops) if (q.no && q.no !== s.no && !near.some((r) => r.c.no === q.no)) q.close();
+    for (const q of [...stops, ...spills]) if (q.no && q.no !== s.no && !near.some((r) => r.c.no === q.no)) q.close();
     let names = 0;
     for (const r of near) {
       let o = others.find((c) => c.no === r.c.no);
@@ -562,7 +658,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
         o.g.visible = true;
       }
       const far = driven(r.c, s.race, now);
-      const halt = stopOf(o, r.c, r.at, now, laneOf(r.c.no));
+      const halt = stopOf(o, r.c, r.at, now, laneOf(r.c.no)) || spillOf(o, r.c, r.at, now, laneOf(r.c.no), dt);
       const m = follow(o, r.at + (halt?.ds || 0), dt);
       o.roll = Math.max(0, o.roll - dt / 2.4);
       const stopped = r.c.pit > now, iced = r.c.frozen > now;
@@ -574,6 +670,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
         if (Math.abs(g) < 7.5 && Math.abs(o.x - q.x) < 3 && (q === mine || q.no < o.no)) o.xt = q.x + (o.x > q.x || (o.x === q.x && o.no % 2) ? 3.4 : -3.4);
       }
       if (Math.abs(o.xt) > 5.4) o.xt -= Math.sign(o.xt) * 6.8;
+      if (isHome(r.c, s.race, now)) o.xt = homeSide(r.c.fin);
       const was = o.x;
       o.x = halt ? halt.x : ease(o.x, o.xt, 2.4, dt);
       spot(o.s, there);
@@ -586,8 +683,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
       o.ice.visible = iced;
       o.body.roll(o.roll ? 38 * o.roll * dt : m);
       o.body.steer(there.k * 9);
-      o.body.brake(stopped || iced || (grid && s.race.status === 'running'));
-      o.body.detail(light() ? (r.d < 25 ? 1 : 2) : r.d < 13 ? 0 : r.d < 62 ? 1 : 2);
+      o.body.brake(stopped || iced || (r.c.slip || 0) > now || (grid && s.race.status === 'running'));
+      o.body.detail(light() ? (r.d < (level > 1 ? 12 : 25) ? 1 : 2) : r.d < 13 ? 0 : r.d < 62 ? 1 : 2);
       if (stopped && Math.random() < dt * 9) {
         rig.updateMatrixWorld();
         throwBits(1, ['#ffffff', '#d9cfe0'], rig.worldToLocal(P.set(o.g.position.x, there.y + 1.4, o.g.position.z)), 2, 1.8, -1.5);
@@ -621,10 +718,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
       }
       lane = pick;
     } else lane = back;
+    if (homeNow) lane = homeSide(me!.fin);
     const rolling = Math.min(1, speed / 20);
     const wob = oilK * Math.sin(time * 5) * 1.1 * rolling;
     const was = mine.x;
-    mine.x = ease(mine.x, lane + wob, fresh ? 999 : 2.6 * (waiting ? 1 : rolling), dt);
+    mine.x = ease(mine.x, lane + wob, fresh ? 999 : 2.6 * (waiting || homeNow ? 1 : rolling), dt);
     if (stop) mine.x = stop.x;
     slide = ease(slide, fresh || stop ? 0 : (mine.x - was) / Math.max(dt, 0.001), 9, dt);
     drift = ease(drift, here.k * 15 * rolling, 3.5, dt);
@@ -651,7 +749,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
     land.position.z = Math.round(here.z / GRID) * GRID;
     const lx = -Math.sin(head), lz = -Math.cos(head);
     signs.forEach((m) => (m.count = 0));
-    for (const o of slots) {
+    const thin = [1, 2, 3][level]; // of the big and the small signs every second, or third
+    for (let n = 0; n < slots.length; n++) {
+      const o = slots[n];
+      if (n % thin) continue;
       const dx = o.x - here.x, dz = o.z - here.z;
       const d = Math.hypot(dx, dz), front = dx * lx + dz * lz;
       if (stops.some((q) => q.no && Math.hypot(o.x - q.x, o.z - q.z) < 12 + o.h * 0.5)) continue;
@@ -670,9 +771,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
     }
     signs.forEach((m) => {
       m.visible = m.count > 0;
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      if (!m.count) return;
+      // only what is drawn goes to the graphics chip: the whole buffers are a megabyte in every frame
+      for (const [b, n] of [[m.instanceMatrix, 16], [m.instanceColor, 3]] as const) if (b) { b.clearUpdateRanges(); b.addUpdateRange(0, m.count * n); b.needsUpdate = true; }
     });
+    finish.visible = !inPits && Math.hypot(finish.position.x - here.x, finish.position.z - here.z) < SEE;
     gates.forEach((g) => (g.g.visible = Math.hypot(g.g.position.x - here.x, g.g.position.z - here.z) < SEE && !stops.some((q) => q.no && Math.abs(gapOf(g.s, q.s)) < 16) && !(inPits && g.s > START - 230 && g.s < START + 60)));
     if (gate.g.visible) {
       const past = gapOf(mine.s, gate.s);
@@ -687,6 +790,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
     /* smoke from the tyres in a slide and in the pit, snow when frozen, fireworks at the finish */
     if (Math.abs(drift) > 0.17 && speed > 20 && Math.random() < dt * 40) throwBits(1, ['#ffffff', '#e9dff0'], P.set(mine.x + (Math.random() < 0.5 ? -1.2 : 1.2), 0.3, 2.4), 1.6, 1.5, -1.2);
     if (stop && stop.parked === 1 && time % 1.7 < 0.5 && Math.random() < dt * 40) throwBits(1, ['#ffe45c', '#ffffff', '#ff9a2e'], P.set(mine.x + (Math.random() < 0.5 ? -1.3 : 1.3), 0.5, 1.9), 3, 0.35, 7); // sparks of the mechanics
+    if (s.oil && !stop && speed > 15 && Math.random() < dt * 14) throwBits(1, ['#0c0614', '#3b1f63'], P.set(mine.x + (Math.random() < 0.5 ? -0.9 : 0.9), 0.35, 2.3), 1.4, 0.8, 9);
     if (s.mood === 'frozen' && Math.random() < dt * 30) throwBits(1, ['#ffffff', '#bfe9ff'], P.set((Math.random() - 0.5) * 18, 9, -8 + Math.random() * 10), 0.6, 0.6, 1.6);
     if (s.mood === 'finish' && Math.random() < dt * 1.5) throwBits(26, WORLDS[Math.floor(Math.random() * 5)].flora[0][1], P.set((Math.random() - 0.5) * 22, 6 + Math.random() * 5, -16), 9, 1.3);
     for (let i = 0; i < BITS; i++) {
@@ -721,14 +825,14 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
     fy = ease(fy, fyT, fresh ? 999 : 6, dt);
     head += turn(spot(mine.s + 7, ahead).a - head) * (1 - Math.exp(-3.4 * dt));
     const still = s.mood === 'idle' || s.mood === 'finish';
-    const orbit = s.mood === 'idle' ? Math.sin(time * 0.22) * 5.5 : s.mood === 'finish' ? Math.sin(time * 0.35) * 7 : 0;
-    cam.x = ease(cam.x, orbit + mine.x * 0.72, fresh ? 999 : 2.2, dt);
+    const orbit = s.mood === 'idle' ? Math.sin(time * 0.22) * 5.5 : s.mood === 'finish' ? Math.sin(time * 0.35) * (homeNow ? 4 : 7) : 0;
+    cam.x = ease(cam.x, orbit + mine.x * (homeNow ? 1 : 0.72), fresh ? 999 : 2.2, dt);
     cam.y = ease(cam.y, still ? 2.3 : surging > 0 ? 2.3 : 3.05, 1.8, dt);
     cam.z = ease(cam.z, still ? 8.6 : surging > 0 ? 7.2 : 8.7, 1.8, dt);
     const shake = surging > 1 ? 0.07 : spinning > 0.6 ? 0.1 : 0;
     const local = (v: THREE.Vector3, x: number, y: number, z: number) => v.set(x, y, z).applyAxisAngle(up, head).add(rig.position);
     local(eye, cam.x + (Math.random() - 0.5) * shake, cam.y + (Math.random() - 0.5) * shake, cam.z);
-    local(aim, mine.x * 0.85, 1.35, -7);
+    local(aim, mine.x * (homeNow ? 1 : 0.85), 1.35, -7);
     if (stop) { // from the road side, with the countdown over the shop in view
       const sd = Math.sign(mine.x) || 1;
       eye.lerp(local(pitEye, mine.x - sd * (6 + Math.sin(time * 0.35) * 1.2), 3.4, 19), stop.parked);
@@ -796,22 +900,29 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
   ro.observe(canvas);
 
   /* ---- the clock: full speed when the machine can, fewer pixels when it cannot ---- */
-  let raf = 0, last = 0, slow = 0, frames = 0;
+  let raf = 0, last = 0, slow = 0, frames = 0, drawn = 0;
   const loop = (t: number) => {
     raf = requestAnimationFrame(loop);
-    if (document.hidden) { last = 0; return; }
+    if (document.hidden) { last = drawn = 0; return; }
     const dt = last ? (t - last) / 1000 : 0.016;
     last = t;
     frames++;
-    if (frames > 30) slow = slow * 0.95 + dt * 0.05;
-    if (slow > 0.03 && frames > 120 && quality > 0.5) {
-      quality = Math.max(0.5, quality * 0.75);
+    if (dt < 0.5) slow = frames > 20 ? slow * 0.95 + dt * 0.05 : dt;
+    // First fewer pixels, but never so few that it looks broken; then fewer things; then every second frame.
+    if (picture !== 'full' && slow > 0.026 && frames > 90) {
+      const sharp = Math.min(1, window.devicePixelRatio || 1) * 0.75;
+      if (quality > 1) quality = 1;
+      else if (level < 1) level = 1;
+      else if (quality > sharp) quality = sharp;
+      else if (level < 2) level = 2;
       renderer.setPixelRatio(quality);
       size();
       frames = 0;
-      slow = 0;
     }
-    step(Math.min(dt, 0.1));
+    if (level > 1 && t - drawn < 30) return; // about 30 pictures a second
+    const gap = drawn ? (t - drawn) / 1000 : 0.016;
+    drawn = t;
+    step(Math.min(gap, 0.1));
   };
   // reduced motion: settle on the new picture at once, then stand still
   const still = () => { fresh = true; [mine, ...others].forEach((c) => (c.seen = false)); step(0.001); };
@@ -852,6 +963,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { calm?: boolean; m
     kmh: () => kmh,
     step,
     destroy() {
+      dead = true;
+      canvas.removeEventListener('webglcontextlost', onLost);
       cancelAnimationFrame(raf);
       ro.disconnect();
       [mine, ...others].forEach((c) => { c.tag.material.map?.dispose(); });

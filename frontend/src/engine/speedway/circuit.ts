@@ -87,7 +87,8 @@ export const gateAt = (i: number, n: number) => (i / n) * 816.2 * SCALE;
 export interface RoadCar {
   no: number; /** its pit box, from 1 */ box: number; /** its team has come */ here: boolean; cleared: number; fin: number; pit: number; frozen: number;
   /** the last time its driving changed: distance then, server time, 1 = left with nitro */
-  run?: [number, number, number];
+  run?: [d: number, at: number, nitro: number, /** a finished car stops here */ end?: number];
+  /** it slides on oil until then */ slip?: number;
 }
 export interface RoadRace { status: string; starts: number; paused: number }
 
@@ -96,17 +97,25 @@ export interface RoadRace { status: string; starts: number; paused: number }
  * stops it. backend/src/services/speedway.road.js has the same sums: change both.
  */
 export function driven(c: RoadCar, race: RoadRace, now: number): number {
-  const [d, at, nitro] = c.run || [0, 0, 0];
+  const [d, at, nitro, end] = c.run || [0, 0, 0];
   if (!c.here || race.status === 'closed' || race.status === 'lobby' || !race.starts) return 0;
   const t = race.status === 'paused' ? race.paused : now;
-  const from = Math.max(at, c.pit, c.frozen, race.starts);
+  const from = Math.max(at, c.pit, c.frozen, c.slip || 0, race.starts);
   const x = Math.max(0, t - from) / 1000;
-  const v = c.fin ? 26 : 33 + c.cleared * 0.43 + ((c.no * 7) % 11) * 0.3;
+  if (end !== undefined) { // home: a last dash to its place behind the finish line, braking all the way
+    const k = Math.min(1, x / Math.max(3.5, Math.min(13, (end - d) / 60)));
+    return d + (end - d) * (1 - (1 - k) * (1 - k));
+  }
+  const v = 33 + c.cleared * 0.43 + ((c.no * 7) % 11) * 0.3;
   return d + v * x
     + 9 * (Math.sin(x * 0.21 + c.no) - Math.sin(c.no))
     - (from > at ? v * 1.4 * (1 - Math.exp(-x / 1.4)) : 0)
     + (nitro && from === at ? 130 * (1 - Math.exp(-x / 1.1)) : 0);
 }
+/** Behind the finish line the cars stop on both sides of the road, the first one nearest to the line. */
+export const homeSide = (fin: number) => (fin % 2 ? 6 : -6);
+/** Is this car home, or on its last metres? */
+export const isHome = (c: RoadCar, race: RoadRace, now: number) => !!c.fin && c.run?.[3] !== undefined && c.run[3] - driven(c, race, now) < 45;
 /** The pit boxes stand behind the start line in two rows: odd numbers on the left, even ones on the right. */
 export const BOX = 8;
 export const boxPos = (box: number) => START - 7 - Math.floor((box - 1) / 2) * BOX;
