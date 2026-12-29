@@ -283,7 +283,7 @@ function Track({ s, send }: { s: RaceState; send: Send }) {
         {question ? (
           <Ticket key={question.id} q={question} race={race} car={car!} me={me!} now={now} send={send} />
         ) : (
-          <Notice race={race} car={car} me={me} now={now} place={place} cars={s.cars} send={send} judge={!!s.gate?.judge} />
+          <Notice race={race} car={car} me={me} now={now} place={place} cars={s.cars} send={send} admin={!!s.gate?.admin} />
         )}
       </main>
 
@@ -721,7 +721,7 @@ function Hand({ me, race, car, cars, send }: { me: Me; race: Race; car: Car; car
 
 /* ---------- between laps ---------- */
 
-function Notice({ race, car, me, now, place, cars, send, judge }: { race: Race; car: Car | null; me: Me | null; now: number; place: number; cars: Car[]; send: Send; judge: boolean }) {
+function Notice({ race, car, me, now, place, cars, send, admin }: { race: Race; car: Car | null; me: Me | null; now: number; place: number; cars: Car[]; send: Send; admin: boolean }) {
   let head = '', body = '';
   if (race.status === 'closed') { head = 'The track is not open yet'; body = 'Stay on this page. Your car rolls into its pit box when the organisers open it.'; }
   else if (car?.dq) { head = 'Your car is out'; body = 'Please talk to the organisers.'; }
@@ -746,7 +746,7 @@ function Notice({ race, car, me, now, place, cars, send, judge }: { race: Race; 
       {race.shop && me?.shop && car && <PitShop race={race} me={me} send={send} />}
       {race.shop && car?.q && !me?.shop && <p className="prompt">Your Pit Shop card is in your hand for the final.</p>}
       {race.status === 'lobby' && car && me?.in_round && <Rules race={race} coins={me.coins} />}
-      {!car && <p className="staff-links"><a href="/speedway-board">Big screen</a>{judge && <a href="/speedway-control">Race control</a>}</p>}
+      {!car && <p className="staff-links"><a href="/speedway-board">Big screen</a>{admin && <a href="/speedway-control">Race control</a>}</p>}
     </section>
   );
 }

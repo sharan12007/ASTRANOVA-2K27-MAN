@@ -49,7 +49,7 @@ export interface Me {
   /** the Crossroads of this question: when it opens, the road taken, and what is on offer. `clue` and `choices` only once chosen. */
   cross: { at: number; road: 'detour' | 'gamble' | null; clue: string | null; choices: string[] | null; has_clue: boolean; has_detour: boolean; detours: number } | null;
 }
-export interface Gate { pass: 'approved' | 'review' | 'none'; team: string | null; registered: boolean; /** the organisers still test the race */ closed: boolean; staff: boolean; judge: boolean }
+export interface Gate { pass: 'approved' | 'review' | 'none'; team: string | null; registered: boolean; /** the organisers still test the race */ closed: boolean; staff: boolean; admin: boolean }
 export interface RaceState {
   view: 'loading' | 'signed-out' | 'gate' | 'in' | 'error';
   error: string;

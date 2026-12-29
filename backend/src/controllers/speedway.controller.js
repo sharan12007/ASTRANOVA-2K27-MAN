@@ -6,7 +6,7 @@
      POST /api/speedway/answer     { question, heat, answer }
      POST /api/speedway/road       { question, heat, go: clue|detour|gamble } or { question, heat, pick }: the Crossroads
      POST /api/speedway/card       { do: buy|play|drop, card, target }
-   Organisers (admins and the event's coordinators):
+   Admins only:
      GET  /api/speedway/control    everything, with the questions and their answers
      POST /api/speedway/control    { action: open|start|hold|pause|resume|extend|end|cut|shop|sale|car|reset|testers|test, … }
      POST /api/speedway/questions  save, move or delete a question, or load a file of them

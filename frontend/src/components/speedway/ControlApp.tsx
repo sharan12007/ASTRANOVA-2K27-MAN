@@ -16,7 +16,8 @@ interface Control { race: Race; cars: Car[]; questions: Q[]; tries: Try[]; watch
 export function ControlApp() {
   const { s } = useRace();
   const [d, setD] = useState<Control | null>(null);
-  const [no, setNo] = useState('');
+  const [no, setNo] = useState<'' | 'signed-out' | 'admins'>('');
+  const [me, setMe] = useState('');
   const [msg, setMsg] = useState<{ text: string; bad?: boolean }>({ text: '' });
   const [ask, setAsk] = useState<{ text: string; path: 'control' | 'questions'; body: Data; away: number[] } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,10 +25,11 @@ export function ControlApp() {
   const now = useNow(500);
 
   const load = useCallback(async () => {
-    if (!(await getUser())) return setNo('signed-out');
+    const user = await getUser();
+    if (!user) return setNo('signed-out');
     const r = await call<Data>('/api/speedway/control');
     if (r.ok) { setD(r.data as Control); setNo(''); }
-    else if (r.status === 403 || r.status === 401) setNo(r.status === 401 ? 'signed-out' : String(r.data.error));
+    else if (r.status === 403 || r.status === 401) { setD(null); setMe(user.email || ''); setNo(r.status === 401 ? 'signed-out' : 'admins'); }
     else setMsg({ text: String(r.data.error), bad: true });
   }, []);
   useEffect(() => { const t = setTimeout(load, 0); const stop = keepStaffSignedIn(); return () => { clearTimeout(t); stop(); }; }, [load]);
@@ -56,12 +58,12 @@ export function ControlApp() {
     return (
       <div className="rc rc-no">
         <h1>Race control</h1>
-        <p>{no === 'signed-out' ? 'Sign in with your organiser account.' : no[0].toUpperCase() + no.slice(1) + '.'}</p>
-        <button className="go" type="button" onClick={() => signIn('speedway-control.html')}>Sign in with Google</button>
+        {no === 'signed-out' ? <p>Admins only. Sign in with an admin account.</p> : <p><b>Admins only.</b> {me ? `${me} is not an admin address.` : 'This is not an admin address.'}</p>}
+        <button className="go" type="button" onClick={() => signIn('speedway-control.html')}>{no === 'signed-out' ? 'Sign in with Google' : 'Use another account'}</button>
       </div>
     );
   }
-  if (!d) return <div className="rc rc-no"><h1>Race control</h1><p>Loading the race…</p></div>;
+  if (!d) return <div className="rc rc-no"><h1>Race control</h1><p>{msg.text || 'Loading the race…'}</p></div>;
 
   const race = d.race;
   const running = race.status === 'running';

@@ -129,14 +129,14 @@ async function entryGate(email) {
   return { pass: review ? 'review' : 'none', team, registered: false, entry: null };
 }
 
-// → { user, staff: may see the board, judge: may run the race, gate }
+// → { user, staff: may see the board, admin: may run the race, gate }
 async function whoIs(req) {
   const user = await auth.requireUser(req);
   const [st, g] = await Promise.all([staffSvc.staffOf(user.email), gate(user.email)]);
-  return { user, staff: !!st && staffSvc.canEvent(st, EVENT), judge: !!st && staffSvc.canJudge(st, EVENT), gate: g };
+  return { user, staff: !!st && staffSvc.canEvent(st, EVENT), admin: !!st && st.role === 'admin', gate: g };
 }
 
-const gateView = w => ({ pass: w.gate.pass, team: w.gate.team, registered: w.gate.registered, closed: !!w.gate.closed, staff: w.staff, judge: w.judge });
+const gateView = w => ({ pass: w.gate.pass, team: w.gate.team, registered: w.gate.registered, closed: !!w.gate.closed, staff: w.staff, admin: w.admin });
 
 async function requireRacer(req) {
   const user = await auth.requireUser(req);
@@ -147,9 +147,11 @@ async function requireRacer(req) {
   return { user, entry: g.entry };
 }
 
-async function requireJudge(req) {
-  const { user, staff } = await staffSvc.requireStaff(req);
-  if (!staffSvc.canJudge(staff, EVENT)) throw new HttpError(403, 'only admins and the coordinators of Syntax Speedway can run the race');
+// Race control, with the questions and answers, is for admin addresses alone: no coordinator, no player.
+async function requireAdmin(req) {
+  const user = await auth.requireUser(req);
+  const staff = await staffSvc.staffOf(user.email);
+  if (!staff || staff.role !== 'admin') throw new HttpError(403, 'admins only');
   return user;
 }
 
@@ -777,7 +779,7 @@ async function stream(req, res) {
 const cutSize = n => (n <= 8 ? n : n <= 15 ? 6 : n <= 30 ? 8 : 10);
 
 async function control(req) {
-  await requireJudge(req);
+  await requireAdmin(req);
   await refresh();
   const [questions, tries, entered] = await Promise.all([
     db.query('select * from speedway_questions order by round_no, detour, slot nulls last, id'),
@@ -1027,7 +1029,7 @@ const ACTIONS = {
 };
 
 async function act(req) {
-  const user = await requireJudge(req);
+  const user = await requireAdmin(req);
   const b = req.body || {};
   const fn = Object.prototype.hasOwnProperty.call(ACTIONS, b.action) ? ACTIONS[b.action] : null;
   if (!fn) throw new HttpError(400, 'action: unknown');
@@ -1078,7 +1080,7 @@ const insertQuestion = (c, row) => c.query(
 // { id?, round_no, slot|null, … } saves · { id, slot } alone moves (the question it replaces becomes a spare) · { id, remove: true } deletes
 // { load: [question, …] } puts a whole file in place of the questions of the laps it covers
 async function saveQuestion(req) {
-  const user = await requireJudge(req);
+  const user = await requireAdmin(req);
   const b = req.body || {};
   if (b.load) return loadQuestions(req, user, b);
   const id = b.id ? Number(b.id) : null;
