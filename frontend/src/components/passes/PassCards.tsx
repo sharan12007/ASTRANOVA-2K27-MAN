@@ -138,7 +138,7 @@ export function PassCards() {
                 <div className="t-top">
                   <span>ADMIT ONE TEAM</span>
                   <span>
-                    {p.id === 'hackathon' ? '3 + 9 JAN 2027' : isWorkshop(p.id) ? '9 JAN 2027' : '8–9 JAN 2027'}
+                    {p.id === 'hackathon' ? '8 JAN 2027' : isWorkshop(p.id) ? '9 JAN 2027' : '8–9 JAN 2027'}
                   </span>
                 </div>
                 <h2>{p.title}</h2>

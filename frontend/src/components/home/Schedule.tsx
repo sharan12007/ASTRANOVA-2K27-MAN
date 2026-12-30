@@ -15,7 +15,7 @@ export function Schedule() {
         </div>
         <div className="days tabs" role="tablist" aria-label="Choose a day" data-fx="pop">
           {SCHEDULE.map((d, i) => (
-            <button className="tab" role="tab" aria-selected={i === 1} data-d={d.id} key={d.id}>
+            <button className="tab" role="tab" aria-selected={i === 0} data-d={d.id} key={d.id}>
               {d.tab}
             </button>
           ))}
@@ -61,7 +61,7 @@ export function Schedule() {
                   data-p={d.id}
                   data-t={tr.id}
                   aria-label={`${d.tab} · ${tr.tab}`}
-                  hidden={!(i === 1 && j === 0)}
+                  hidden={!(i === 0 && j === 0)}
                   key={`${d.id}-${tr.id}`}
                 >
                   {d.tracks[tr.id].map((n) =>

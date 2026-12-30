@@ -114,8 +114,7 @@ export default function AboutPage() {
               <h3>HACKATHON</h3>
               <p>Build a working prototype for a real problem.</p>
               <ul>
-                <li>Round 1 online, 3 January</li>
-                <li>Top 10 teams: final on campus, 9 January</li>
+                <li>One round: 8 hours on 8 January</li>
                 <li>Teams of 3 or 4</li>
                 <li>Domains: {HACK_DOMAINS.join(', ')}</li>
               </ul>
@@ -152,21 +151,17 @@ export default function AboutPage() {
           </p>
           <div className="days">
             <div className="day">
-              <b>PRE · 03 JAN</b>
-              <span>Hackathon Round 1, online. Shortlisted teams go to the offline final.</span>
-            </div>
-            <div className="day">
               <b>DAY 01 · 08 JAN</b>
               <span>
-                Check-in and inauguration, Paper Presentation, Competitive Programming Round 1, Craziest Website Wins,
-                Syntax Speedway, Bomb Diffuse, Anime Quiz, Carrom, Sync And Conquer and IPL Auction.
+                Check-in and inauguration, the Hackathon, Paper Presentation, Competitive Programming Round 1, Craziest
+                Website Wins, Syntax Speedway, Bomb Diffuse, Anime Quiz, Carrom, Sync And Conquer and IPL Auction.
               </span>
             </div>
             <div className="day">
               <b>DAY 02 · 09 JAN</b>
               <span>
                 Competitive Programming Round 2, Capture The Flag, Imposter: Code, Comic Code, the Workshops, Escape Room,
-                Guess The Object, Blindfold Maze, the Hackathon final and the valedictory at 4:15 PM.
+                Guess The Object, Blindfold Maze and the valedictory at 4:15 PM.
               </span>
             </div>
           </div>

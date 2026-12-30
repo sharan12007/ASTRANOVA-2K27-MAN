@@ -80,8 +80,8 @@ export const PASSES: Pass[] = [
     code: 'HK',
     price: '₹249',
     formId: '11Py2aBLPlqkejWUTbQAUDy8ig7g3Lke8k4QgD1DtjsI',
-    blurb: 'Round 1 online on 3 January. Top 10 teams play the final on campus on 9 January.',
-    events: ['HACKATHON · ROUND 1 ONLINE', 'HACKATHON · FINAL ON CAMPUS'],
+    blurb: 'One round: 8 hours on 8 January. Pick a problem statement and build a working prototype.',
+    events: ['HACKATHON · ONE 8-HOUR ROUND'],
   },
   {
     id: 'flagship',

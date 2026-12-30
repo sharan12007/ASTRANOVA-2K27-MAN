@@ -47,6 +47,10 @@ function whenText(ts: string | null | undefined, online?: boolean) {
   const dn = /^8 Jan/.test(d) ? 'DAY 1 · ' : /^9 Jan/.test(d) ? 'DAY 2 · ' : '';
   return (dn + d + ' · ' + time(ts)).toUpperCase() + (online ? ' · ONLINE' : '');
 }
+/** An event's day and time. The Hackathon is one 8-hour round on Day 1; the database still holds its old rounds,
+    which set the timer of the hackathon site, so they are not shown here. */
+const eventWhen = (e: Data, at: string | null) =>
+  e.id === 'hackathon' ? 'DAY 1 · 8 JAN · 8 HOURS' : whenText(at, (e.rounds as Data[])[0]?.online);
 /** The screenshot is made smaller in the browser (at most 1600 px, JPEG) so it uploads fast. */
 function shrink(file: File): Promise<string> {
   return new Promise((ok, bad) => {
@@ -1034,7 +1038,7 @@ export function TeamApp() {
           {(v.passes as Data[]).some((x) => x.id === 'hackathon') && (
             <p className="no-print">
               <a className="pbtn mint" href={HACKATHON_URL}>
-                ▶ HACKATHON ROUND 1 · SUBMIT
+                ▶ HACKATHON · SUBMIT
               </a>
             </p>
           )}
@@ -1460,7 +1464,7 @@ export function TeamApp() {
                   <ol>
                     {mySched.map(({ e, en, at }) => (
                       <li key={en.id} className={justReg === e.id ? 'new' : ''}>
-                        <b>{whenText(at, (e.rounds as Data[])[0]?.online)}</b>
+                        <b>{eventWhen(e, at)}</b>
                         <span className="st">{e.title}{e.entries.length > 1 ? ' · ENTRY ' + en.label : ''}</span>
                         <small>
                           {roomOf(e.id)}
@@ -1534,7 +1538,6 @@ export function TeamApp() {
     const pn = pickNote[ev.id];
     const passIds = passesFor(ev);
     const goHere = go && go.ev === ev.id;
-    const started = (ev.rounds as Data[])[0];
     const seats = ev.capacity ? Math.max(0, ev.capacity - (ev.taken || 0)) : null;
     return (
       <section className={'ev evcard' + (goHere ? ' go' : '') + (st.ok ? ' okc' : '')} data-ev={ev.id} key={ev.id}>
@@ -1546,7 +1549,7 @@ export function TeamApp() {
         </h3>
         <ul className="meta">
           <li>{ev.max_size === 1 ? 'SOLO' : 'TEAM OF ' + (ev.min_size === ev.max_size ? ev.min_size : ev.min_size + '–' + ev.max_size)}</li>
-          <li>{whenText(evStart(ev), started?.online)}</li>
+          <li>{eventWhen(ev, evStart(ev))}</li>
           <li>{passIds.length ? passIds.map(passTitle).join(' / ') : 'PASS'}</li>
           <li className={seats === 0 ? 'x' : ''}>{seats === null ? 'SEATS: OPEN' : 'SEATS ' + seats + '/' + ev.capacity + ' LEFT'}</li>
         </ul>

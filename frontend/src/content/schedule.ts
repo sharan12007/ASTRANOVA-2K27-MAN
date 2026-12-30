@@ -34,28 +34,6 @@ const n = (time: string, title: string, text: string, evd?: string, boss?: boole
 export const SCHEDULE: ScheduleDay[] = [
   {
     id: '1',
-    tab: 'PRE · 03 JAN',
-    tracks: {
-      tech: [
-        n(
-          'ONLINE · 03 JAN 2027',
-          'HACKATHON · ROUND 1',
-          'Pick a problem statement from our sponsors and the organising team and build a working prototype from anywhere. The top 10 teams reach the offline final on Day 2.',
-          'hackathon',
-          true,
-        ),
-      ],
-      non: [
-        n(
-          'DAY 01 · 08 JAN 2027',
-          'NON-TECH EVENTS START ON DAY 01',
-          'There are no non-technical events before the symposium. Pick Day 01 or Day 02 above to see them.',
-        ),
-      ],
-    },
-  },
-  {
-    id: '2',
     tab: 'DAY 01 · 08 JAN',
     tracks: {
       tech: [
@@ -65,6 +43,13 @@ export const SCHEDULE: ScheduleDay[] = [
           'Participants are allowed in only during this check-in window. Check-in is strict so every event starts on time and everyone can attend the valedictory.',
         ),
         n('9:15-10:00 AM', 'INAUGURATION', 'Opening ceremony for all participants.'),
+        n(
+          '8 HOURS · START TIME TO BE ANNOUNCED',
+          'HACKATHON',
+          'One round only. Pick a problem statement from our sponsors and the organising team and build a working prototype in 8 hours.',
+          'hackathon',
+          true,
+        ),
         n(
           'FROM 10:00 AM',
           'PAPER PRESENTATION',
@@ -137,7 +122,7 @@ export const SCHEDULE: ScheduleDay[] = [
     },
   },
   {
-    id: '3',
+    id: '2',
     tab: 'DAY 02 · 09 JAN',
     tracks: {
       tech: [
@@ -145,13 +130,6 @@ export const SCHEDULE: ScheduleDay[] = [
           '8:30-10:00 AM',
           'CHECK-IN',
           'Check-in desk for Day 02 participants.',
-        ),
-        n(
-          '9:00 AM-5:30 PM',
-          'HACKATHON · OFFLINE FINAL',
-          'Top 10 teams. Intermediate review 12:00-1:00 PM, final review 4:30-5:30 PM. Hackathon results are released after the final review, based on the review.',
-          'hackathon',
-          true,
         ),
         n(
           '10:00-11:15 AM',

@@ -61,7 +61,7 @@ p{margin:0 0 14px}
 .track li::before{content:"▸ ";color:var(--mint)}
 
 /* days */
-.days{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.days{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
 .day{border-left:3px solid var(--mint);padding:4px 0 4px 16px}
 .day b{display:block;font:10px var(--px);letter-spacing:.1em;color:var(--mint);margin-bottom:10px}
 .day span{color:var(--silver2);font-size:15px}

@@ -54,16 +54,12 @@ const WORKSHOP_RULES = ['Both workshops run at the same time, so each person can
 export const HACK_DOMAINS = ['AI & Machine Learning', 'Web3 & Blockchain', 'Full Stack & Cloud', 'Cybersecurity', 'FinTech'];
 export const EVENTS: AstraEvent[] = [
   {id:'hackathon', prize:[15000, 10000, 5000], c:'hack', feat:'hack', i:'bolt', t:'HACKATHON',
-   d:'Pick a sponsor problem statement and build a working prototype online. The top 10 teams battle it out on campus.',
-   team:'TEAM 3–4', foot:'TEAM 3–4 · TOP 10 → FINAL', when:'R1: 03 JAN 2027 (ONLINE) · FINAL: 09 JAN 2027',
-   about:['The ASTRANOVA 2K27 Hackathon runs in two rounds: an online opening round that teams join from anywhere, and an offline final on campus for the ten strongest teams.'],
+   d:'Pick a sponsor problem statement and build a working prototype in 8 hours. One round, one day.',
+   team:'TEAM 3–4', foot:'TEAM 3–4 · 8 HOURS', when:'DAY 1 · 08 JAN 2027 · 8 HOURS', format:'ONE ROUND',
+   about:['The ASTRANOVA 2K27 Hackathon is a single 8-hour round on 8 January 2027. Teams select a problem statement from a curated set provided by our sponsors and the organising team, and build a working prototype or solution before time runs out.'],
    domains: HACK_DOMAINS,
-   rounds:[
-     {n:'ROUND 1 · ONLINE', when:'PRE‑EVENT · 03 JAN 2027', p:'Teams select a problem statement from a curated set provided by our sponsors and the organising team, and develop a working prototype or solution within the given duration. Submissions are evaluated on innovation, technical feasibility and real‑world impact.'},
-     {n:'ROUND 2 · OFFLINE FINAL', when:'DAY 2 · 09 JAN 2027 · 9:00 AM-5:30 PM', p:'Held on campus for the top 10 teams from Round 1. Teams receive a new problem statement on the day and build a complete solution within the event duration. Mentors are available to guide teams, and the final solutions are presented to a jury panel.'}
-   ],
-   rules:['Problem statements are contributed by our sponsors and the organising team.', 'Teams of 3 or 4 members (a captain and 2 or 3 members).', 'The top 10 teams from Round 1 qualify for the offline final.', 'A new problem statement is released on the day of the final.', 'Mentors guide the teams during the final round.'],
-   judge:'Round 1: innovation, technical feasibility and real‑world impact. Final: judged by a jury on innovation, implementation and presentation.'},
+   rules:['Only one round: 8 hours on 8 January 2027. The start time will be announced.', 'Problem statements are contributed by our sponsors and the organising team.', 'Teams of 3 or 4 members (a captain and 2 or 3 members).', 'Mentors guide the teams during the hackathon.'],
+   judge:'Judged by a jury on innovation, technical feasibility, real‑world impact, implementation and presentation.'},
 
   {id:'flagship', prize:[8000, 6000], c:'flag', feat:'flag', i:'crown', t:'SURVIVAL SYNDICATE',
    d:'Survive The Oxygen Rush, then unmask the secret Imposter team in a 2-hour game of trust, strategy and betrayal.',

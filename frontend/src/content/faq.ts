@@ -16,7 +16,7 @@ export const FAQS: Faq[] = [
   {
     q: 'WHEN AND WHERE IS IT?',
     a: [
-      'Day 1 is on 8 January 2027 and Day 2 on 9 January 2027, at Coimbatore Institute of Technology, Coimbatore. Hackathon Round 1 runs online on 3 January 2027, so you can take part from anywhere.',
+      'Day 1 is on 8 January 2027 and Day 2 on 9 January 2027, at Coimbatore Institute of Technology, Coimbatore. The Hackathon is on Day 1, 8 January.',
     ],
   },
   {
@@ -56,7 +56,7 @@ export const FAQS: Faq[] = [
   {
     q: 'HOW DOES THE HACKATHON WORK?',
     a: [
-      'Round 1 is online on 3 January: pick a problem statement from our sponsors and the organising team and build a working prototype. The top 10 teams come to campus on 9 January for the final, where they get a new problem statement, mentors to guide them, and a jury to present to.',
+      'There is only one round: 8 hours on 8 January. Pick a problem statement from our sponsors and the organising team, build a working prototype with mentors to guide you, and present it to a jury. The start time will be announced.',
       'Domains: ' + HACK_DOMAINS.join(', ') + '.',
     ],
   },
