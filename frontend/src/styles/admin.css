@@ -9,8 +9,8 @@
 .scroll{overflow-x:auto}
 
 .seg{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
-.seg button{font:9px var(--px);letter-spacing:.08em;background:none;border:3px solid var(--line);color:var(--silver2);padding:12px 14px;cursor:pointer;min-height:44px}
-.seg button:hover{border-color:var(--mint);color:var(--mint)}
+.seg button,.seg .seg-file{font:9px var(--px);letter-spacing:.08em;background:none;border:3px solid var(--line);color:var(--silver2);padding:12px 14px;cursor:pointer;min-height:44px}
+.seg button:hover,.seg .seg-file:hover,.seg .seg-file:focus-within{border-color:var(--mint);color:var(--mint)}
 .seg button.on{background:var(--mint);border-color:var(--mint);color:var(--bg)}
 .seg button.on.red{background:var(--red);border-color:var(--red)}
 .hk-links a{word-break:break-all}
@@ -33,3 +33,8 @@ tr.tm-open td{border-bottom:0}
 .tmem .hint{display:block}
 .tmem-pass{display:flex;flex-wrap:wrap;gap:6px}
 .tmem-pass .tag{white-space:normal;line-height:1.6}
+.seg .seg-file{position:relative;display:inline-flex;align-items:center;overflow:hidden}
+.seg .seg-file input{position:absolute;inset:0;opacity:0;cursor:pointer;padding:0}
+.hk-place{border:2px solid var(--line);padding:12px;margin:10px 0}
+.hk-place select{margin-top:8px;width:100%}
+.hk-place p{margin:8px 0 0}

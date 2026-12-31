@@ -44,7 +44,7 @@ export const SCHEDULE: ScheduleDay[] = [
         ),
         n('9:15-10:00 AM', 'INAUGURATION', 'Opening ceremony for all participants.'),
         n(
-          '8 HOURS · START TIME TO BE ANNOUNCED',
+          '9:00 AM-5:00 PM',
           'HACKATHON',
           'One round only. Pick a problem statement from our sponsors and the organising team and build a working prototype in 8 hours.',
           'hackathon',

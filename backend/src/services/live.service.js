@@ -37,7 +37,7 @@ const MAX_CLIENTS = Math.max(Number(process.env.LIVE_MAX_CLIENTS) || 6000, 100);
 // Changes every page may hear about (prices, rounds published, UPI id, the arcade board).
 const PUBLIC = new Set(['app_settings', 'pass_types', 'events', 'pass_events', 'event_rounds', 'arcade_scores']);
 // Only for staff pages (the hackathon switches; the hackathon site reads them itself).
-const STAFF_ONLY = new Set(['hackathon_state']);
+const STAFF_ONLY = new Set(['hackathon_state', 'hackathon_statements', 'hackathon_winners']);
 
 const clients = new Set(); // { res, email, uid, staff, teams:Set, ready:Promise }
 let listener = null;

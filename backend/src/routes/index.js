@@ -89,6 +89,10 @@ router.get('/admin/export.csv', admin.exportCsv);
 router.get('/admin/event-teams', admin.eventTeamLists);
 router.get('/admin/hackathon', admin.hackathonView);
 router.post('/admin/hackathon', admin.hackathonAct);
+router.post('/admin/hackathon/statements', admin.statementAdd);          // { file_name, file (base64), title, theme, sponsor }
+router.post('/admin/hackathon/statements/:id', admin.statementEdit);     // the same; without a file, only the words change
+router.delete('/admin/hackathon/statements/:id', admin.statementRemove);
+router.get('/admin/hackathon/statements/:id/file', admin.statementFile);
 router.get('/admin/registrations', regs.adminList);
 router.post('/admin/registrations/:id/approve', regs.approve);
 router.post('/admin/registrations/:id/reject', regs.reject);

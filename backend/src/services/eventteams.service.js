@@ -131,4 +131,28 @@ async function lists() {
   return { updated_at: new Date().toISOString(), lists: out };
 }
 
-module.exports = { lists: cached('event_teams', lists), SKIP_PASSES };
+// For the admin page only: also the teams whose payment for the event is still under review (l.waiting_teams).
+async function adminLists() {
+  const out = await lists();
+  const { rows } = await db.query(
+    `select pe.event_id, t.id as team_id, t.form_team_id, coalesce(nullif(t.name, ''), '(no name yet)') as team_name,
+            string_agg(distinct pt.title, ' + ') as pass_title,
+            (select count(*)::int from team_people x where x.team_id = t.id and x.status = 'accepted') as members,
+            max(coalesce(tp.full_name, pa.full_name, '')) as bought_by, max(coalesce(tp.phone, pa.phone, '')) as phone,
+            max(tp.email) as email, max(coalesce(tp.college, pa.college, '')) as college
+       from orders o join pass_events pe on pe.pass_id = o.pass_id
+       join pass_types pt on pt.id = o.pass_id
+       join teams t on t.id = o.team_id
+       join team_people tp on tp.team_id = t.id and tp.role = 'captain' and tp.status = 'accepted'
+       left join participants pa on pa.user_id = tp.user_id
+      where o.status = 'review'
+      group by pe.event_id, t.id order by lower(t.name), t.id`);
+  for (const l of out.lists) {
+    const have = new Set(l.teams.map(t => t.team_id));
+    l.waiting_teams = rows.filter(r => r.event_id === l.id && !have.has(r.team_id))
+      .map(({ event_id: _, ...r }) => ({ ...r, status: 'Under review', registered: false, entries: [], players: 0, player_names: '', paid_members: 0 }));
+  }
+  return out;
+}
+
+module.exports = { lists: cached('event_teams', lists), adminLists: cached('event_teams_admin', adminLists), SKIP_PASSES };

@@ -56,7 +56,7 @@ export const FAQS: Faq[] = [
   {
     q: 'HOW DOES THE HACKATHON WORK?',
     a: [
-      'There is only one round: 8 hours on 8 January. Pick a problem statement from our sponsors and the organising team, build a working prototype with mentors to guide you, and present it to a jury. The start time will be announced.',
+      'There is only one round: 8 January, 9:00 AM to 5:00 PM. Pick a problem statement from our sponsors and the organising team, build a working prototype with mentors to guide you, and present it to a jury. Problem statements are released between 9:00 and 9:15 AM that day.',
       'Domains: ' + HACK_DOMAINS.join(', ') + '.',
     ],
   },

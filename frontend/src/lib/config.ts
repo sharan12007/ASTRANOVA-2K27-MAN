@@ -46,6 +46,6 @@ export const siteOrigin = () => (typeof window !== 'undefined' ? window.location
 /** Syntax Speedway has an address of its own (server.mjs) */
 export const onRaceSite = () => typeof window !== 'undefined' && window.location.hostname.startsWith('syntaxspeedway.');
 
-/** Hackathon Round 1 submission site (its own service). Shown only to Hackathon Pass teams. */
+/** Hackathon submission site (its own service). Shown only to Hackathon Pass teams. */
 export const HACKATHON_URL =
   asUrl(process.env.NEXT_PUBLIC_HACKATHON_URL) || 'https://astrahack-27-master-production.up.railway.app';

@@ -6,7 +6,11 @@ import { blob, call, token, type Data } from '@/lib/api';
 import { getConfig } from '@/lib/config';
 import { useLive } from '@/lib/live';
 import { dateTime, isHttp, NO_MSG, rupees, upper, type Msg } from '@/lib/ui';
+import { HackathonStatements } from './HackathonStatements';
+import { HackathonTeams } from './HackathonTeams';
+import { HackathonWinners } from './HackathonWinners';
 import { Pager, usePager } from './Pager';
+import { ShowTabs } from './ShowTabs';
 import { MsgLine, SignedAs } from './StaffHeader';
 
 const Link = ({ u, t }: { u: unknown; t: string }) =>
@@ -33,11 +37,6 @@ const REG_TAG: Record<string, React.ReactNode> = {
   pending: <span className="tag wait">⏳ PENDING</span>,
   approved: <span className="tag ok">✓ APPROVED</span>,
   rejected: <span className="tag bad">✕ REJECTED</span>,
-};
-const HK_RES: Record<string, React.ReactNode> = {
-  qualified: <span className="tag ok">QUALIFIED</span>,
-  not_qualified: <span className="tag">NOT QUALIFIED</span>,
-  disqualified: <span className="tag bad">DISQUALIFIED</span>,
 };
 const TM_TAG: Record<string, React.ReactNode> = {
   approved: <span className="tag ok">✓ APPROVED</span>,
@@ -98,6 +97,7 @@ export function AdminApp() {
   }, []);
 
   const on = view === 'main';
+  const evPager = usePager((ov?.events as Data[]) || []);
   useLive(['teams', 'team_people', 'orders', 'payments', 'gate_checkins', 'entries', 'staff', 'events', 'app_settings'], loadOverview, undefined, on);
 
   if (view === 'loading')
@@ -133,6 +133,7 @@ export function AdminApp() {
                 [ov.teams, 'TEAMS'],
                 [ov.people, 'PEOPLE'],
                 [ov.paid_orders, 'PAID PASSES'],
+                [ov.paid_people, 'PARTICIPANTS PAID'],
                 [rupees(ov.collected), 'COLLECTED'],
                 [ov.gate_day1, 'GATE DAY 1'],
                 [ov.gate_day2, 'GATE DAY 2'],
@@ -143,7 +144,7 @@ export function AdminApp() {
           TEAMS PER EVENT
         </p>
         <div className="stats">
-          {(ov?.events || []).map((e: Data) => (
+          {evPager.rows.map((e) => (
             <Stat
               key={e.id || e.title}
               v={e.teams + (e.capacity ? '/' + e.capacity : '')}
@@ -151,6 +152,7 @@ export function AdminApp() {
             />
           ))}
         </div>
+        <Pager p={evPager} label="Events" />
       </div>
       <SitePayments on={on} />
       <FormRegistrations on={on} />
@@ -290,6 +292,7 @@ function SitePayments({ on }: { on: boolean }) {
       !s ||
       has(s, [p.id, p.team_name, p.team_id, p.utr, p.amount, p.created_by, p.captain?.name, p.captain?.phone, ...(p.emails || [])]),
   );
+  const pager = usePager(shown, status + '|' + s);
   const tab = (st: string, label: string, n?: unknown) => (
     <button className={'pbtn' + (status === st ? ' mint' : '')} type="button" onClick={() => setStatus(st)}>
       {label} {n !== undefined && <span>{'· ' + n}</span>}
@@ -369,7 +372,7 @@ function SitePayments({ on }: { on: boolean }) {
         ) : !shown.length ? (
           <p className="hint">NOTHING HERE.</p>
         ) : (
-          shown.map((p) => {
+          pager.rows.map((p) => {
             const cap = p.captain || {};
             return (
               <div className="box" style={{ boxShadow: 'none', margin: 0 }} key={p.id}>
@@ -497,6 +500,7 @@ function SitePayments({ on }: { on: boolean }) {
           })
         )}
       </div>
+      <Pager p={pager} label="Payments" />
     </div>
   );
 }
@@ -565,6 +569,7 @@ function FormRegistrations({ on }: { on: boolean }) {
         ...((r.people as Data[]) || []).flatMap((p) => [p.name, p.email, p.phone]),
       ]),
   );
+  const pager = usePager(shown, status + '|' + s);
   const tab = (st: string, label: string, n?: unknown) => (
     <button className={'pbtn' + (status === st ? ' mint' : '')} type="button" onClick={() => setStatus(st)}>
       {label} {n !== undefined && <span>{'· ' + n}</span>}
@@ -601,7 +606,7 @@ function FormRegistrations({ on }: { on: boolean }) {
         ) : !shown.length ? (
           <p className="hint">NOTHING HERE.</p>
         ) : (
-          shown.map((r) => {
+          pager.rows.map((r) => {
             const people = (r.people as Data[]) || [];
             const lineup = Object.entries((r.lineup as Record<string, string[]>) || {});
             return (
@@ -731,6 +736,7 @@ function FormRegistrations({ on }: { on: boolean }) {
           })
         )}
       </div>
+      <Pager p={pager} label="Registrations" />
     </div>
   );
 }
@@ -741,7 +747,7 @@ function EventTeams({ on }: { on: boolean }) {
   const [at, setAt] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const [ev, setEv] = useState('');
-  const [showMode, setShowMode] = useState('all');
+  const [showMode, setShowMode] = useState('approved');
   const [q, setQ] = useState('');
 
   const load = useCallback(async () => {
@@ -760,8 +766,10 @@ function EventTeams({ on }: { on: boolean }) {
   const lists = ET || [];
   const l: Data = lists.find((x) => x.id === ev) || lists[0] || { teams: [] };
   const s = q.trim().toLowerCase();
-  const shown: Data[] = (l.teams as Data[])
-    .filter((t) => showMode === 'all' || (showMode === 'reg' ? t.registered : !t.registered))
+  const waiting = (l.waiting_teams || []) as Data[];
+  const base = showMode === 'review' ? waiting : showMode === 'all' ? [...(l.teams as Data[]), ...waiting] : (l.teams as Data[]);
+  const shown: Data[] = base
+    .filter((t) => (showMode === 'reg' ? t.registered : showMode === 'not' ? !t.registered : true))
     .filter((t) => !s || has(s, [t.team_name, t.form_team_id, t.team_id, t.bought_by, t.phone, t.email, t.player_names]));
   const pager = usePager(shown, [l.id, showMode, s].join('|'));
   const n = l.teams ? l.teams.length : 0;
@@ -781,28 +789,28 @@ function EventTeams({ on }: { on: boolean }) {
       const safe = /^[=+\-@]/.test(st) ? "'" + st : st;
       return /[",\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
     };
-    const head = ['event', 'sheet_team_id', 'team', 'registered', 'entries', 'players', 'player_names', 'paid_members', 'members', 'captain', 'mobile', 'email', 'college', 'pass', 'approved_by', 'approved_on', 'site_team_id'];
+    const head = ['event', 'sheet_team_id', 'team', 'registered', 'entries', 'players', 'player_names', 'paid_members', 'members', 'captain', 'mobile', 'email', 'college', 'pass', 'payment', 'approved_by', 'approved_on', 'site_team_id'];
     const lines = [head.join(',')].concat(
       shown.map((t) =>
         [l.title, t.form_team_id, t.team_name, t.registered ? 'yes' : 'no', t.entries.length, t.players, t.player_names,
-          t.paid_members, t.members, t.bought_by, t.phone, t.email, t.college, t.pass_title, t.verified_by,
+          t.paid_members, t.members, t.bought_by, t.phone, t.email, t.college, t.pass_title, t.status, t.verified_by,
           t.verified_at ? dateTime(t.verified_at) : '', t.team_id].map(cell).join(','),
       ),
     );
     saveFile(
       URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })),
-      'astranova-approved-' + String(l.id || 'event').replace(/[^a-z0-9-]+/gi, '-') + '.csv',
+      'astranova-' + showMode + '-' + String(l.id || 'event').replace(/[^a-z0-9-]+/gi, '-') + '.csv',
     );
   }
 
   return (
     <div className="box">
-      <p className="kicker">{'// TEAMS PER EVENT · APPROVED PASSES'}</p>
+      <p className="kicker">{'// TEAMS PER EVENT'}</p>
       <p className="hint">
         Every team whose payment for a pass covering the event is APPROVED: one row per team. REGISTERED shows who plays (each
-        entry with its players); NOT REGISTERED YET means the captain has not pressed REGISTER for it. Teams still under review
-        are only counted, rejected ones drop off. Updates by itself the moment anything changes. The Google Sheet gets the same
-        lists, one tab per event. Hackathon is not here.
+        entry with its players); NOT REGISTERED YET means the captain has not pressed REGISTER for it. ALL TEAMS adds the ones
+        whose payment is still under review; rejected ones drop off. Updates by itself the moment anything changes. The Google
+        Sheet gets the approved teams, one tab per event. The Hackathon has its own box below.
       </p>
       <div className="row" style={{ margin: '0 0 12px' }}>
         <select style={{ flex: '1 1 260px' }} aria-label="Event" value={l.id || ''} onChange={(e) => setEv(e.target.value)}>
@@ -815,11 +823,6 @@ function EventTeams({ on }: { on: boolean }) {
               ))}
             </optgroup>
           ))}
-        </select>
-        <select style={{ flex: '0 1 210px' }} aria-label="Show" value={showMode} onChange={(e) => setShowMode(e.target.value)}>
-          <option value="all">ALL APPROVED TEAMS</option>
-          <option value="reg">REGISTERED ONLY</option>
-          <option value="not">NOT REGISTERED YET</option>
         </select>
         <input
           type="search"
@@ -835,6 +838,18 @@ function EventTeams({ on }: { on: boolean }) {
           ⬇ THIS LIST (CSV)
         </button>
       </div>
+      <ShowTabs
+        label="Show teams of this event"
+        value={showMode}
+        set={setShowMode}
+        items={[
+          ['all', 'ALL TEAMS', n + waiting.length],
+          ['approved', 'APPROVED', n],
+          ['reg', 'REGISTERED', l.registered || 0],
+          ['not', 'NOT REGISTERED YET', n - (l.registered || 0)],
+          ['review', 'UNDER REVIEW', waiting.length],
+        ]}
+      />
       <div className="etstats">
         {l.title && (
           <>
@@ -898,7 +913,9 @@ function EventTeams({ on }: { on: boolean }) {
                     </span>
                   </td>
                   <td>
-                    {t.registered ? (
+                    {t.status === 'Under review' ? (
+                      '—'
+                    ) : t.registered ? (
                       (t.entries as Data[]).map((e, j) => (
                         <span className="etent" key={j}>
                           {t.entries.length > 1 ? <span className="tag">ENTRY {e.label}</span> : <span className="tag ok">✓</span>}{' '}
@@ -930,7 +947,7 @@ function EventTeams({ on }: { on: boolean }) {
                   </td>
                   <td>{t.pass_title}</td>
                   <td>
-                    <span className="tag ok">✓ APPROVED</span>
+                    {t.status === 'Under review' ? TM_TAG.review : TM_TAG.approved}
                     <br />
                     <span className="hint">
                       {t.verified_by || ''}
@@ -947,7 +964,7 @@ function EventTeams({ on }: { on: boolean }) {
             ) : (
               <tr>
                 <td colSpan={7} className="hint">
-                  {n ? 'NO TEAM MATCHES.' : 'NO TEAM HAS AN APPROVED PASS FOR THIS EVENT YET.'}
+                  {base.length ? 'NO TEAM MATCHES.' : 'NO TEAMS HERE YET.'}
                 </td>
               </tr>
             )}
@@ -960,7 +977,7 @@ function EventTeams({ on }: { on: boolean }) {
   );
 }
 
-/* ---------------- Hackathon Round 1 ---------------- */
+/* ---------------- Hackathon ---------------- */
 function Hackathon({ on }: { on: boolean }) {
   const [d, setD] = useState<Data | null>(null);
   const [err, setErr] = useState('');
@@ -976,7 +993,7 @@ function Hackathon({ on }: { on: boolean }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads from the API; state is set after it answers
     if (on) load();
   }, [on, load]);
-  useLive(['hackathon_state', 'hackathon_submissions', 'event_rounds', 'entry_rounds', 'orders', 'payments'], load, undefined, on);
+  useLive(['hackathon_state', 'hackathon_statements', 'hackathon_submissions', 'hackathon_winners', 'event_rounds', 'entries', 'orders', 'payments', 'teams', 'team_people'], load, undefined, on);
 
   async function act(action: string, value: unknown, okText: string) {
     const r = await call('/api/admin/hackathon', { method: 'POST', body: { action, value } });
@@ -985,9 +1002,7 @@ function Hackathon({ on }: { on: boolean }) {
     setD(r.data);
   }
 
-  const pager = usePager((d?.submissions as Data[]) || []);
   const r: Data = d?.round || {};
-  const pub = !!r.published_at;
   const seg = (key: string, items: [string, string, boolean?][]) => (
     <div className="seg">
       {items.map(([v, label, red]) => {
@@ -1008,7 +1023,7 @@ function Hackathon({ on }: { on: boolean }) {
 
   return (
     <div className="box">
-      <p className="kicker">{'// HACKATHON · ROUND 1 (ONLINE)'}</p>
+      <p className="kicker">{'// HACKATHON · 8 JANUARY'}</p>
       <p className="hint">
         {err ||
           (d
@@ -1023,7 +1038,6 @@ function Hackathon({ on }: { on: boolean }) {
               [d.teams_with_pass, 'TEAMS WITH PASS'],
               [d.submitted, 'SUBMITTED'],
               [d.waiting_for_sheet, 'WAITING FOR SHEET'],
-              [d.qualified + (r.max_qualifiers ? ' / ' + r.max_qualifiers : ''), 'QUALIFIED'],
             ] as [unknown, string][]
           ).map(([v, l]) => <Stat key={l} v={v} l={l} />)}
       </div>
@@ -1049,48 +1063,12 @@ function Hackathon({ on }: { on: boolean }) {
       <p className="section-title" style={{ marginTop: 22 }}>
         PROBLEM STATEMENTS
       </p>
-      {seg('statements_mode', [
-        ['auto', 'WITH SUBMISSIONS'],
-        ['released', 'RELEASE NOW'],
-        ['hidden', 'HIDE', true],
-      ])}
-      <p className="hint">
-        {d
-          ? ({
-              auto: "Shown on the hackathon site when submissions open. They come from the sheet's Problem Statements tab (SAMPLE ones until it has rows).",
-              released: 'RELEASED: everyone on the hackathon site can see them now.',
-              hidden: 'HIDDEN: nobody sees them, even while submissions are open.',
-            } as Record<string, string>)[d.statements_mode]
-          : ''}
-      </p>
+      {d && <HackathonStatements d={d} setD={setD} act={act} />}
 
       <p className="section-title" style={{ marginTop: 22 }}>
-        QUALIFIERS FOR THE FINAL
+        WINNERS · 1ST, 2ND AND 3RD PLACE
       </p>
-      <p className="hint">
-        {d
-          ? 'Mark QUALIFIED teams on the results page (Hackathon · Round 1), then release them here. ' +
-            (pub
-              ? 'RELEASED ' + dateTime(r.published_at) + ': teams see their result on the hackathon site and their team page.'
-              : 'Not released yet: teams do not see any result.')
-          : ''}
-      </p>
-      <div className="seg">
-        <a className="pbtn" href="/results?pick=hackathon%7C1">
-          MARK QUALIFIERS ▶
-        </a>
-        <button
-          type="button"
-          className={pub ? 'on red' : ''}
-          onClick={() => {
-            const turnOn = !pub;
-            if (turnOn && !confirm('Release the Round 1 qualifiers? Every team will see QUALIFIED or NOT QUALIFIED.')) return;
-            act('publish', turnOn, turnOn ? '✓ QUALIFIERS RELEASED' : '✓ QUALIFIERS HIDDEN');
-          }}
-        >
-          {d ? (pub ? 'HIDE QUALIFIERS' : 'RELEASE QUALIFIERS') : ''}
-        </button>
-      </div>
+      {d && <HackathonWinners d={d} act={act} />}
 
       <p className="section-title" style={{ marginTop: 22 }}>
         GOOGLE SHEET
@@ -1112,61 +1090,9 @@ function Hackathon({ on }: { on: boolean }) {
       <MsgLine m={m} />
 
       <p className="section-title" style={{ marginTop: 22 }}>
-        SUBMITTED TEAMS
+        TEAMS
       </p>
-      <div className="scroll">
-        <table className="list">
-          <thead>
-            <tr>
-              <th>TEAM</th>
-              <th>PROJECT</th>
-              <th>LINKS</th>
-              <th>SAVED</th>
-              <th>RESULT</th>
-            </tr>
-          </thead>
-          <tbody>
-            {d && d.submissions.length ? (
-              pager.rows.map((s, i) => (
-                <tr key={s.team_id || i}>
-                  <td>
-                    {s.team_name}
-                    <br />
-                    <span className="hint">
-                      {s.captain || ''} · {s.captain_phone || ''}
-                      <br />
-                      {s.captain_email}
-                    </span>
-                  </td>
-                  <td>
-                    {s.project_title}
-                    <br />
-                    <span className="hint">
-                      {s.statement_id} · {s.statement_title}
-                    </span>
-                  </td>
-                  <td className="hk-links">
-                    <Link u={s.live_url} t="LIVE" /> · <Link u={s.repo_url} t="GITHUB" /> · <Link u={s.ppt_url} t="PPT" />
-                  </td>
-                  <td>
-                    {dateTime(s.updated_at)}
-                    <br />
-                    {s.in_sheet ? <span className="tag ok">IN SHEET</span> : <span className="tag wait">SHEET PENDING</span>}
-                  </td>
-                  <td>{HK_RES[s.result] || '—'}</td>
-                </tr>
-              ))
-            ) : d ? (
-              <tr>
-                <td colSpan={5} className="hint">
-                  No submissions yet.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
-      <Pager p={pager} label="Submitted teams" />
+      {d && <HackathonTeams teams={d.teams as Data[]} />}
     </div>
   );
 }
@@ -1192,6 +1118,10 @@ function StaffAccess({ on, events }: { on: boolean; events: Data[] }) {
   }, [on, load]);
   useLive(['staff'], load, undefined, on);
 
+  // the main admins (set on the server) first, then everyone added here
+  const pager = usePager<Data>(
+    d ? [...(d.admins_from_env as string[]).map((e) => ({ email: e, env: true })), ...(d.staff as Data[])] : [],
+  );
   const title = (id: string) => (id === 'gate' ? 'GATE' : events.find((e) => e.id === id)?.title || id);
   const admin = role === 'admin';
 
@@ -1292,17 +1222,15 @@ function StaffAccess({ on, events }: { on: boolean; events: Data[] }) {
             </tr>
           </thead>
           <tbody>
-            {d &&
-              (d.admins_from_env as string[]).map((e) => (
-                <tr key={'env' + e}>
-                  <td>{e}</td>
+            {pager.rows.map((s) =>
+              s.env ? (
+                <tr key={'env' + s.email}>
+                  <td>{s.email}</td>
                   <td>ADMIN</td>
                   <td>ALL (MAIN ADMIN)</td>
                   <td></td>
                 </tr>
-              ))}
-            {d &&
-              (d.staff as Data[]).map((s) => (
+              ) : (
                 <tr key={s.email}>
                   <td>{s.email}</td>
                   <td>{String(s.role).toUpperCase()}</td>
@@ -1333,10 +1261,12 @@ function StaffAccess({ on, events }: { on: boolean; events: Data[] }) {
                     </button>
                   </td>
                 </tr>
-              ))}
+              ),
+            )}
           </tbody>
         </table>
       </div>
+      <Pager p={pager} label="Staff" />
     </div>
   );
 }
@@ -1403,7 +1333,8 @@ function Teams({ on, events }: { on: boolean; events: Data[] }) {
   }
 
   const s = q.trim().toLowerCase();
-  const list = TM.filter((t) => showMode === 'all' || t.status === showMode)
+  const isReg = (t: Data) => ((t.registered_events as string[]) || []).length > 0;
+  const list = TM.filter((t) => showMode === 'all' || (showMode === 'reg' ? isReg(t) : t.status === showMode))
     // an event chosen: only the teams registered for it
     .filter((t) => !csvEvent || ((t.registered_events as string[]) || []).includes(csvEvent))
     .filter((t) => !s || has(s, [t.name, t.id, t.form_team_id, t.captain, t.captain_phone, t.captain_email]));
@@ -1413,27 +1344,19 @@ function Teams({ on, events }: { on: boolean; events: Data[] }) {
   return (
     <div className="box">
       <p className="kicker">{'// TEAMS'}</p>
-      <div className="etstats">
-        <span className="ok">
-          <b>{TMC.approved}</b> APPROVED
-        </span>
-        <span className="wait">
-          <b>{TMC.review}</b> UNDER REVIEW
-        </span>
-        <span>
-          <b>{TMC.unpaid}</b> NOT PAID YET
-        </span>
-        <span>
-          <b>{TM.length}</b> TEAMS IN ALL
-        </span>
-      </div>
+      <ShowTabs
+        label="Show teams"
+        value={showMode}
+        set={setShowMode}
+        items={[
+          ['all', 'ALL TEAMS', TM.length],
+          ['approved', 'APPROVED', TMC.approved],
+          ['reg', 'REGISTERED FOR AN EVENT', TM.filter(isReg).length],
+          ['review', 'UNDER REVIEW', TMC.review],
+          ['unpaid', 'NOT PAID YET', TMC.unpaid],
+        ]}
+      />
       <div className="row" style={{ margin: '0 0 12px' }}>
-        <select style={{ flex: '0 1 220px' }} aria-label="Show teams" value={showMode} onChange={(e) => setShowMode(e.target.value)}>
-          <option value="approved">APPROVED TEAMS</option>
-          <option value="review">PAYMENT UNDER REVIEW</option>
-          <option value="unpaid">NOT PAID YET</option>
-          <option value="all">ALL TEAMS</option>
-        </select>
         <input
           type="search"
           value={q}

@@ -22,6 +22,10 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
+// The problem statements the admin uploads (up to 10 MB each, sent as base64).
+const fileJson = express.json({ limit: '14mb' });
+app.use((req, res, next) => (
+  req.method === 'POST' && /^\/api\/admin\/hackathon\/statements(\/[^/]+)?$/.test(req.path) ? fileJson(req, res, next) : next()));
 // A bigger body only where it is needed: a bank statement, a file of race questions, and the payment screenshot from the team page.
 const bigJson = express.json({ limit: '4mb' });
 app.use((req, res, next) => (
@@ -36,6 +40,7 @@ app.use((req, res) => res.status(404).json({ error: 'not found' }));
 // Every error leaves as { error: "..." } with the right status.
 app.use((err, req, res, next) => {
   if (err && err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid JSON body' });
+  if (err && err.type === 'entity.too.large') return res.status(413).json({ error: 'this file is too big' });
   const status = err instanceof HttpError ? err.status : 500;
   if (status === 500 && !(err instanceof HttpError)) console.error('[server] unexpected error:', err && err.message);
   const body = { error: status === 500 && !(err instanceof HttpError) ? 'server error' : err.message };

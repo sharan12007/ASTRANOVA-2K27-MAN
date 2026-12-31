@@ -55,10 +55,10 @@ export const HACK_DOMAINS = ['AI & Machine Learning', 'Web3 & Blockchain', 'Full
 export const EVENTS: AstraEvent[] = [
   {id:'hackathon', prize:[15000, 10000, 5000], c:'hack', feat:'hack', i:'bolt', t:'HACKATHON',
    d:'Pick a sponsor problem statement and build a working prototype in 8 hours. One round, one day.',
-   team:'TEAM 3–4', foot:'TEAM 3–4 · 8 HOURS', when:'DAY 1 · 08 JAN 2027 · 8 HOURS', format:'ONE ROUND',
+   team:'TEAM 3–4', foot:'TEAM 3–4 · 8 HOURS', when:'DAY 1 · 08 JAN 2027 · 9:00 AM-5:00 PM', format:'ONE ROUND',
    about:['The ASTRANOVA 2K27 Hackathon is a single 8-hour round on 8 January 2027. Teams select a problem statement from a curated set provided by our sponsors and the organising team, and build a working prototype or solution before time runs out.'],
    domains: HACK_DOMAINS,
-   rules:['Only one round: 8 hours on 8 January 2027. The start time will be announced.', 'Problem statements are contributed by our sponsors and the organising team.', 'Teams of 3 or 4 members (a captain and 2 or 3 members).', 'Mentors guide the teams during the hackathon.'],
+   rules:['Only one round: 8 January 2027, 9:00 AM to 5:00 PM.', 'Problem statements are released between 9:00 and 9:15 AM on the day.', 'Problem statements are contributed by our sponsors and the organising team.', 'Teams of 3 or 4 members (a captain and 2 or 3 members).', 'Mentors guide the teams during the hackathon.'],
    judge:'Judged by a jury on innovation, technical feasibility, real‑world impact, implementation and presentation.'},
 
   {id:'flagship', prize:[8000, 6000], c:'flag', feat:'flag', i:'crown', t:'SURVIVAL SYNDICATE',

@@ -4,7 +4,7 @@
  * (Event ids are the ones in events.ts, e.g. 'escape-room', 'hackathon'.)
  */
 export const ROOMS: Record<string, string> = {
-  hackathon: 'START TIME AND VENUE TO BE ANNOUNCED',
+  hackathon: 'VENUE TO BE ANNOUNCED',
 };
 
 export const roomOf = (eventId: string) => ROOMS[eventId] || 'ROOM TO BE ANNOUNCED';

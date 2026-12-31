@@ -409,15 +409,6 @@ async function resultsList(eventId, roundNo) {
       where e.event_id = $1 ${playedOnly}
       order by t.name, e.label`, [eventId, roundNo]);
   const qualified = rows.filter(r => r.result === 'qualified').length;
-  if (eventId === 'hackathon') {
-    // what each team sent on the hackathon site (Round 1)
-    const subs = await db.query(
-      `select team_id, statement_id, statement_title, project_title, live_url, repo_url, ppt_url, updated_at
-         from hackathon_submissions where team_id = any($1)`, [rows.map(r => r.team_id)]).catch(() => ({ rows: [] }));
-    const by = {};
-    subs.rows.forEach(s => { by[s.team_id] = s; });
-    rows.forEach(r => { r.submission = by[r.team_id] || null; });
-  }
   return {
     event: { id: eventId, title: round.event_title },
     round: { round_no: round.round_no, name: round.name, online: round.online, max_qualifiers: round.max_qualifiers, published_at: round.published_at },

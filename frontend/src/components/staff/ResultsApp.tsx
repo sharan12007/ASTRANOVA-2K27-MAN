@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getUser } from '@/lib/auth';
 import { call, type Data } from '@/lib/api';
 import { useLive } from '@/lib/live';
-import { dateTime, isHttp, NO_MSG, storeGet, storeSet, time, upper, type Msg } from '@/lib/ui';
+import { dateTime, NO_MSG, storeGet, storeSet, time, upper, type Msg } from '@/lib/ui';
 import { Pager, usePager } from './Pager';
 import { MsgLine, SignedAs } from './StaffHeader';
 
@@ -56,7 +56,7 @@ export function ResultsApp() {
         setNoMsg(upper(r.data.error));
         return setView('no');
       }
-      const events = (r.data.events as Data[]).filter((e) => e.can_judge);
+      const events = (r.data.events as Data[]).filter((e) => e.can_judge && e.id !== 'hackathon'); // its winners are announced on the admin page
       if (!events.length) {
         setNoMsg(
           r.data.role === 'coordinator'
@@ -82,7 +82,7 @@ export function ResultsApp() {
   }, [load]);
 
   // A check-in on the scanner, another coordinator's mark, a publish: shown at once.
-  useLive(['entry_rounds', 'entries', 'entry_members', 'event_rounds', 'hackathon_submissions', 'teams', 'team_people'], load, undefined, view === 'main');
+  useLive(['entry_rounds', 'entries', 'entry_members', 'event_rounds', 'teams', 'team_people'], load, undefined, view === 'main');
 
   async function setResult(entryId: string, result: string) {
     const p = pick;
@@ -110,7 +110,7 @@ export function ResultsApp() {
   const shown = entries.filter(
     (e) =>
       !s ||
-      [e.team_name, e.team_id, e.submission?.project_title, ...(e.members as string[])].some((v) =>
+      [e.team_name, e.team_id, ...(e.members as string[])].some((v) =>
         String(v ?? '').toLowerCase().includes(s),
       ),
   );
@@ -186,7 +186,7 @@ export function ResultsApp() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           aria-label="Search teams"
-          placeholder="Search team, Team ID, player or project"
+          placeholder="Search team, Team ID or player"
           style={{ margin: '0 0 14px' }}
         />
         <table className="list">
@@ -216,35 +216,6 @@ export function ResultsApp() {
                       {n}
                     </span>
                   ))}
-                  {e.submission ? (
-                    <>
-                      <br />
-                      <span className="hint">
-                        {e.submission.project_title} ·{' '}
-                        {(
-                          [
-                            ['LIVE', e.submission.live_url],
-                            ['GITHUB', e.submission.repo_url],
-                            ['PPT', e.submission.ppt_url],
-                          ] as [string, string][]
-                        )
-                          .filter((x) => isHttp(x[1]))
-                          .map((x, i) => (
-                            <span key={x[0]}>
-                              {i > 0 && ' · '}
-                              <a href={x[1]} target="_blank" rel="noopener noreferrer">
-                                {x[0]}
-                              </a>
-                            </span>
-                          ))}
-                      </span>
-                    </>
-                  ) : e.submission === null ? (
-                    <>
-                      <br />
-                      <span className="tag wait">NOT SUBMITTED</span>
-                    </>
-                  ) : null}
                 </td>
                 <td>{e.checked_in_at ? time(e.checked_in_at) : '—'}</td>
                 <td>

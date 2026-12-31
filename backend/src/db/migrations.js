@@ -793,6 +793,50 @@ const MIGRATIONS = [
       await c.query(`delete from speedway_questions where round_no = 0`);
       await c.query(`update speedway_race set status = 'closed', starts_at = null, ends_at = null, paused_at = null, rehearsal = false where round_no = 0`);
     }
+  },
+  {
+    version: 29,
+    name: 'the Hackathon is one round, 8 Jan 9 AM to 5 PM; problem statement files an admin publishes; 1st, 2nd and 3rd place instead of qualifiers',
+    async run(c) {
+      await c.query(
+        `update event_rounds set name = 'HACKATHON', starts_at = $1, ends_at = $2, online = false, max_qualifiers = null, published_at = null
+          where event_id = 'hackathon' and round_no = 1`, [T('08', '09:00'), T('08', '17:00')]);
+      await c.query(`delete from event_rounds where event_id = 'hackathon' and round_no > 1`);
+      // The hackathon site makes these tables too, so either service may start first.
+      await c.query(`
+        create table if not exists hackathon_statements (
+          id           text primary key,                -- PS-01, PS-02…
+          title        text not null,
+          theme        text not null default '',
+          sponsor      text not null default '',
+          description  text not null default '',
+          file_name    text not null,
+          file_type    text not null,
+          file_size    integer not null,
+          created_by   text not null,
+          created_at   timestamptz not null default now(),
+          updated_at   timestamptz not null default now()
+        );
+        -- The file itself apart, so lists and live updates never carry it.
+        create table if not exists hackathon_statement_files (
+          statement_id  text primary key references hackathon_statements (id) on delete cascade,
+          data          bytea not null
+        );
+        -- The winners; teams and visitors see them once hackathon_state 'winners_at' is set (ANNOUNCE).
+        create table if not exists hackathon_winners (
+          place       int primary key check (place between 1 and 3),
+          team_id     text not null unique references teams (id) on delete cascade,
+          updated_at  timestamptz not null default now()
+        );
+        drop trigger if exists astra_live on hackathon_winners;
+        create trigger astra_live after insert or update or delete on hackathon_winners
+          for each row execute function astra_live_notify();
+        drop trigger if exists astra_live on hackathon_statements;
+        create trigger astra_live after insert or update or delete on hackathon_statements
+          for each row execute function astra_live_notify();
+        insert into hackathon_state (key, value) values ('submit_mode', 'auto'), ('statements_mode', 'hidden')
+          on conflict (key) do update set value = excluded.value, updated_at = now();`);
+    }
   }
 ];
 

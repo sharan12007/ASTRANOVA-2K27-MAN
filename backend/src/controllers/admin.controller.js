@@ -9,14 +9,16 @@
    GET    /api/admin/teams            every team, captain contact, its members, planner progress
    GET    /api/admin/export.csv?event_id=   team lists per event (for the desk)
    GET    /api/admin/event-teams            payment-verified teams for every event (a pass puts a team in all its events)
-   GET    /api/admin/hackathon              Hackathon Round 1: switches, counts, submissions
-   POST   /api/admin/hackathon              { action: submit_mode|statements_mode|sync|publish, value }
+   GET    /api/admin/hackathon              Hackathon: switches, counts, teams with what they submitted, winners
+   POST   /api/admin/hackathon/statements   upload a problem statement file; /:id edit; DELETE /:id; GET /:id/file
+   POST   /api/admin/hackathon              { action: submit_mode|statements_mode|winner_1|winner_2|winner_3|announce|sync, value }
    ================================================================== */
 const db = require('../db');
 const staffSvc = require('../services/staff.service');
 const teams = require('../services/teams.service');
 const { HttpError } = require('../utils/errors');
 const hackathon = require('../services/hackathon.service');
+const statements = require('../services/statements.service');
 const { wrap: cachedRead } = require('../services/cache');
 const eventTeams = require('../services/eventteams.service');
 
@@ -35,6 +37,7 @@ const overview = wrap(async (req, res) => {
                      where exists (select 1 from team_people cp where cp.team_id = t.id and cp.role = 'captain' and cp.status = 'accepted')`),
     people: await q(`select count(distinct email)::int as n from team_people where status = 'accepted'`),
     paid_orders: await q(`select count(*)::int as n from orders where status = 'paid'`),
+    paid_people: await q(`select count(distinct email)::int as n from team_people where status = 'accepted' and paid`),
     collected: (await db.query(`select coalesce(sum(amount), 0)::text as v from orders where status = 'paid'`)).rows[0].v,
     gate_day1: await q(`select count(*)::int as n from gate_checkins where day = 'day1'`),
     gate_day2: await q(`select count(*)::int as n from gate_checkins where day = 'day2'`),
@@ -200,7 +203,7 @@ const exportCsv = wrap(async (req, res) => {
 const eventTeamLists = wrap(async (req, res) => {
   await staffSvc.requireAdmin(req);
   res.set('Cache-Control', 'no-store');
-  res.json(await eventTeams.lists());
+  res.json(await eventTeams.adminLists());
 });
 
 const hackathonView = wrap(async (req, res) => {
@@ -220,4 +223,25 @@ const hackathonAct = wrap(async (req, res) => {
   res.json(await hackathon.summary());
 });
 
-module.exports = { overview, listStaff, saveStaff, deleteStaff, teamList, exportCsv, eventTeamLists, hackathonView, hackathonAct };
+// After every change the page gets the whole hackathon box back.
+const statementChange = (action, fn) => wrap(async (req, res) => {
+  const ctx = await staffSvc.requireAdmin(req);
+  const details = await fn(req, ctx.user.email);
+  await staffSvc.audit(ctx.user.email, 'hackathon:' + action, details);
+  res.set('Cache-Control', 'no-store');
+  res.json(await hackathon.summary());
+});
+const statementAdd = statementChange('statement_add', (req, email) => statements.add(req.body, email));
+const statementEdit = statementChange('statement_edit', req => statements.edit(String(req.params.id), req.body));
+const statementRemove = statementChange('statement_remove', req => statements.remove(String(req.params.id)));
+
+const statementFile = wrap(async (req, res) => {
+  await staffSvc.requireAdmin(req);
+  const f = await statements.file(String(req.params.id));
+  res.set('Cache-Control', 'no-store');
+  res.set('Content-Type', f.file_type);
+  res.send(f.data);
+});
+
+module.exports = { overview, listStaff, saveStaff, deleteStaff, teamList, exportCsv, eventTeamLists, hackathonView, hackathonAct,
+  statementAdd, statementEdit, statementRemove, statementFile };
