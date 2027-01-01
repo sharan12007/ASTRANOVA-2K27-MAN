@@ -837,6 +837,18 @@ const MIGRATIONS = [
         insert into hackathon_state (key, value) values ('submit_mode', 'auto'), ('statements_mode', 'hidden')
           on conflict (key) do update set value = excluded.value, updated_at = now();`);
     }
+  },
+  {
+    version: 30,
+    name: 'registration for everything, the Hackathon included, closes on 7 January 2027, 11:59 PM IST',
+    async run(c) {
+      const at = '2027-01-07T23:59:00+05:30';
+      await c.query(`update pass_types set sale_until = $1 where id = 'hackathon'`, [at]);
+      await c.query(`update events set register_until = $1 where id = 'hackathon'`, [at]);
+      await c.query(
+        `insert into app_settings (key, value) values ('planner_lock_at', $1)
+         on conflict (key) do update set value = excluded.value`, [at]);
+    }
   }
 ];
 
