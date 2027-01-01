@@ -657,7 +657,8 @@ export function TeamApp() {
     .map((p) => ({ title: p.title as string, who: p.individual && !t.solo ? (p.holders as string[]).map(nameOf).join(', ') : '' }));
   const invitedN = invited().length;
   const toTeam = !!t.solo;
-  const toSolo = !t.solo && accepted().length === 1 && !invitedN && !hasPasses;
+  // also after paying: someone who chose PLAY WITH A TEAM by mistake can then accept another team's request (their passes move with them)
+  const toSolo = !t.solo && accepted().length === 1 && !invitedN;
   const mine = me();
   const canLeave = !!mine && !t.locked && !mine.paid && !mine.in_review;
   const nc = nextCaptain();
@@ -868,7 +869,9 @@ export function TeamApp() {
                   ? hasPasses
                     ? 'You can switch, but your passes are already bought: only someone who holds the same passes could join.'
                     : 'Invite friends to open every pass (3 or 4 people).'
-                  : 'No team step; only passes with an event one person can play.'}
+                  : hasPasses
+                    ? 'Press this if you want to join another team: its captain can then invite you, and your passes stay with you.'
+                    : 'No team step; only passes with an event one person can play.'}
               </span>
             </div>
           )}
