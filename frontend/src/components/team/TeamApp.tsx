@@ -861,7 +861,7 @@ export function TeamApp() {
 
           {canEdit() && (toTeam || toSolo) && (
             <div className="leaverow no-print">
-              <button className="small-btn" type="button" disabled={busy === 'mode'} onClick={switchMode}>
+              <button className="pbtn" type="button" disabled={busy === 'mode'} onClick={switchMode}>
                 {toTeam ? 'PLAY WITH A TEAM INSTEAD' : 'PLAY ALONE INSTEAD'}
               </button>
               <span className="hint">
@@ -875,7 +875,7 @@ export function TeamApp() {
               </span>
             </div>
           )}
-          {mine && !t.locked && (
+          {mine && !t.locked && !(toSolo && mine.paid) && (
             <div className="leaverow no-print">
               {canLeave && (
                 <button className="small-btn danger" type="button" disabled={busy === 'leave'} onClick={leave}>
