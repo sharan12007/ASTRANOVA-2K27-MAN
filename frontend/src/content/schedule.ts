@@ -29,7 +29,7 @@ const n = (time: string, title: string, text: string, evd?: string, boss?: boole
 
 /**
  * Timetable from the official ASTRANOVA 2K27 event timetable (all times IST, rooms to be announced).
- * Each day has a tech timeline and a non-tech timeline. `evd` opens that event's briefing.
+ * Each day has a tech timeline and a non-tech timeline; the flagship event is in both. `evd` opens that event's briefing.
  */
 export const SCHEDULE: ScheduleDay[] = [
   {
@@ -49,6 +49,12 @@ export const SCHEDULE: ScheduleDay[] = [
           'One round only. Pick a problem statement from our sponsors and the organising team and build a working prototype in 8 hours.',
           'hackathon',
           true,
+        ),
+        n(
+          '10:00 AM-12:30 PM',
+          'SURVIVAL SYNDICATE · ROUND 1, SESSION 1',
+          'The Oxygen Rush: a survival race. The top 6 teams reach the final on Day 02.',
+          'flagship',
         ),
         n(
           'FROM 10:00 AM',
@@ -71,6 +77,12 @@ export const SCHEDULE: ScheduleDay[] = [
         ),
         n('12:05-12:35 PM', 'LUNCH BREAK', '30 minutes.'),
         n('12:35-2:05 PM', 'SYNTAX SPEEDWAY · ROUND 1', 'Qualifying Lap. The Day 01 main event.', 'syntax-speedway'),
+        n(
+          '2:00-4:30 PM',
+          'SURVIVAL SYNDICATE · ROUND 1, SESSION 2',
+          'The Oxygen Rush, second session.',
+          'flagship',
+        ),
         n('2:15-3:45 PM', 'SYNTAX SPEEDWAY · GRAND FINAL', 'Grand Final Lap, then results.', 'syntax-speedway', true),
         n('2:15-2:54 PM', 'BOMB DIFFUSE · ROUND 1', 'Briefing, then Bombs 1 and 2.', 'bomb-diffuse'),
         n('3:05-3:45 PM', 'BOMB DIFFUSE · ROUND 2', 'Bombs 3 and 4, then results.', 'bomb-diffuse', true),
@@ -82,6 +94,12 @@ export const SCHEDULE: ScheduleDay[] = [
           'Participants are allowed in only during this check-in window. Check-in is strict so every event starts on time and everyone can attend the valedictory.',
         ),
         n('9:15-10:00 AM', 'INAUGURATION', 'Opening ceremony for all participants.'),
+        n(
+          '10:00 AM-12:30 PM',
+          'SURVIVAL SYNDICATE · ROUND 1, SESSION 1',
+          'The Oxygen Rush: a survival race. The top 6 teams reach the final on Day 02.',
+          'flagship',
+        ),
         n(
           '10:00 AM-12:00 PM',
           'ANIME QUIZ',
@@ -104,6 +122,12 @@ export const SCHEDULE: ScheduleDay[] = [
           true,
         ),
         n('1:30-2:10 PM', 'IPL AUCTION · ROUND 1', 'Quiz in the auditorium.', 'ipl-auction'),
+        n(
+          '2:00-4:30 PM',
+          'SURVIVAL SYNDICATE · ROUND 1, SESSION 2',
+          'The Oxygen Rush, second session.',
+          'flagship',
+        ),
         n(
           '2:00-4:00 PM',
           'SYNC AND CONQUER',
@@ -149,6 +173,13 @@ export const SCHEDULE: ScheduleDay[] = [
         n('11:55 AM-1:10 PM', 'IMPOSTER: CODE · ROUNDS 1-3', '25 minutes each.', 'imposter-the-code'),
         n('1:10-1:40 PM', 'LUNCH BREAK', '30 minutes.'),
         n(
+          '1:30-4:15 PM',
+          'SURVIVAL SYNDICATE · ROUND 2 (FINAL)',
+          'Predator’s Pursuit: 6 teams, one secret Imposter, then the winners.',
+          'flagship',
+          true,
+        ),
+        n(
           '1:40-2:30 PM',
           'IMPOSTER: CODE · ROUNDS 4-5',
           '25 minutes each, only if the team count needs them.',
@@ -191,6 +222,13 @@ export const SCHEDULE: ScheduleDay[] = [
           true,
         ),
         n('1:10-1:40 PM', 'LUNCH BREAK', '30 minutes.'),
+        n(
+          '1:30-4:15 PM',
+          'SURVIVAL SYNDICATE · ROUND 2 (FINAL)',
+          'Predator’s Pursuit: 6 teams, one secret Imposter, then the winners.',
+          'flagship',
+          true,
+        ),
         n('1:30-4:00 PM', 'ESCAPE ROOM · SESSION 2', '10 teams, then results.', 'escape-room', true),
         n(
           '2:00-4:00 PM',
