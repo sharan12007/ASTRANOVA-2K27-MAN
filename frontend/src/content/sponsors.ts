@@ -1,24 +1,47 @@
 import { mailLinks } from '@/lib/mail';
 
 /**
- * Sponsor slots shown as holographic profile cards.
- * Put a real logo URL in `logo` and it replaces the placeholder.
+ * Confirmed sponsors, shown as cards under the Become a Sponsor button.
+ * Details are as each sponsor gave them; leave out what a sponsor has not given and its row is not shown.
+ * Logos live in `public/img/sponsors/`.
  */
 export interface Sponsor {
-  tier: string;
   name: string;
-  handle: string;
-  status: string;
-  logo: string;
+  /** What they do, in their own words. */
+  line: string;
+  logo: { src: string; width: number; height: number };
+  address?: string[];
+  phones?: string[];
+  emails?: string[];
+  /** Web addresses without https:// */
+  sites?: string[];
 }
 
 export const SPONSORS: Sponsor[] = [
-  { tier: 'TITLE SPONSOR', name: 'YOUR BRAND', handle: 'yourbrand', status: 'SLOT OPEN', logo: '' },
-  { tier: 'HACKATHON PARTNER', name: 'YOUR BRAND', handle: 'yourbrand', status: 'SLOT OPEN', logo: '' },
-  { tier: 'PRIZE PARTNER', name: 'YOUR BRAND', handle: 'yourbrand', status: 'SLOT OPEN', logo: '' },
-  { tier: 'WORKSHOP PARTNER', name: 'YOUR BRAND', handle: 'yourbrand', status: 'SLOT OPEN', logo: '' },
-  { tier: 'BRAND PARTNER', name: 'YOUR BRAND', handle: 'yourbrand', status: 'SLOT OPEN', logo: '' },
-  { tier: 'YOUR LOGO HERE', name: 'BECOME A SPONSOR', handle: 'astranova2k27', status: 'NOW ACCEPTING', logo: '' },
+  {
+    name: 'Rhythm Car Decors',
+    line: 'Car Decors | Alignment | Body Shop | Service Station',
+    logo: { src: '/img/sponsors/rhythm.webp', width: 720, height: 299 },
+    address: ['No.93-1/2, Vidhya Nagar,', 'Near Bharat Petrol Punk,', 'Perundurai Road, Thindal Medu,', 'Erode - 638 009.'],
+    emails: ['erodebranch@rhythmgroup.in'],
+    sites: ['www.rhythmgroup.in', 'www.webastosunroof.in'],
+  },
+  {
+    name: 'Dare2Roam Holidays',
+    line: 'We take care of your trip',
+    logo: { src: '/img/sponsors/dare2roam.webp', width: 760, height: 625 },
+    address: ['818, VKK Menon Rd, Siddhapudur,', 'New Siddhapudur, Coimbatore,', 'Tamil Nadu 641044'],
+    phones: ['+91 83000 82588', '+91 63824 47297', '+91 63827 22325'],
+    emails: ['d2rholidays@gmail.com', 'ops.dare2roamholidays@gmail.com'],
+    sites: ['www.d2rholidays.com'],
+  },
+  {
+    name: 'Data & AI Pros',
+    line: 'Structured, mentor-led training for real careers in Data & AI',
+    logo: { src: '/img/sponsors/data-ai-pros.webp', width: 640, height: 528 },
+    emails: ['chozhan@data-and-ai.pro'],
+    sites: ['data-and-ai.pro'],
+  },
 ];
 
 /** Mailbox that sponsor enquiries go to. */
