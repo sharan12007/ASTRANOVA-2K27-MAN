@@ -14,7 +14,6 @@ import { initEvents } from './events';
 import { initSchedule } from './schedule';
 import { initFaq } from './faq';
 import { initSplitWords } from './split-words';
-import { initSponsors } from './sponsors';
 import { initReveals } from './reveals';
 import { initZones } from './zones';
 import { initHeroPixel } from './hero-pixel';
@@ -48,7 +47,6 @@ export function initHome(){
   initSchedule(ctx);
   initFaq(ctx);
   initSplitWords(ctx);
-  initSponsors(ctx);
   initReveals(ctx);
   initZones(ctx);
   initHeroPixel(ctx);

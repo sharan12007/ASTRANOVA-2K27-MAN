@@ -27,7 +27,7 @@ deploys as **one service**.
   MISSION START / MISSION COMPLETE animations), ticker, Player Briefing (CRT warp background), Choose your mission
   (10 tech + 7 non-tech events with briefings), arcade game, schedule (PRE / DAY 01 / DAY 02, each with TECH and
   NON-TECH timelines; strict Day 1 check-in; valedictory 4:15 PM), all-access pass + registration, Our sponsors
-  (holo cards + Become a Sponsor paper-plane button), FAQ, footer with Neon Glyphs background and queries@ email.
+  (sponsor cards with logo and contact details + Become a Sponsor paper-plane button), FAQ, footer with Neon Glyphs background and queries@ email.
 - **About** (`/about.html`), **Crew** (`/committee.html`, 3D ID cards), **Contact us** (`/contact.html`, for
   participants), **Profile** (`/profile.html`, Google sign-in), **Privacy Policy** (`/privacy-policy/`).
 - **Email:** every email link opens Gmail compose on computers and the mail app on phones (`src/lib/mail.ts`).

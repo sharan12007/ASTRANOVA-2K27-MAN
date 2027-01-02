@@ -1,6 +1,7 @@
 import { BecomeSponsor } from './BecomeSponsor';
+import { SponsorCards } from './SponsorCards';
 
-/** Power-ups: the sponsor pitch and the Become a Sponsor button. */
+/** Power-ups: the sponsor pitch, the Become a Sponsor button and the sponsors' cards. */
 export function Sponsors() {
   return (
     <section className="sec" id="sponsors" style={{ paddingTop: 0 }}>
@@ -16,6 +17,7 @@ export function Sponsors() {
             channels. Reach a large, diverse pool of motivated students from across Tamil Nadu.
           </p>
           <BecomeSponsor />
+          <SponsorCards />
         </div>
       </div>
     </section>
