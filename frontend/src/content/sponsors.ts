@@ -12,9 +12,10 @@ export interface Sponsor {
   logo: { src: string; width: number; height: number };
   address?: string[];
   phones?: string[];
-  emails?: string[];
-  /** Web addresses without https:// */
-  sites?: string[];
+  /** The first one is where the CONTACT button writes. */
+  emails: [string, ...string[]];
+  /** Web addresses without https://. The first one is also shown beside the CONTACT button. */
+  sites: [string, ...string[]];
 }
 
 export const SPONSORS: Sponsor[] = [
