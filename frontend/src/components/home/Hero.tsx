@@ -1,5 +1,4 @@
 import { TICKER } from '@/content/ticker';
-import { OfferDrop } from './OfferDrop';
 
 const COUNTDOWN = [
   ['cdD', 'DAYS'],
@@ -56,7 +55,6 @@ export function Hero() {
             </a>
           </div>
         </div>
-        <OfferDrop />
       </div>
       <div className="hud">
         <div className="wrap">
