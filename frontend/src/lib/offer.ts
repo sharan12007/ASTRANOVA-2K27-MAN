@@ -19,8 +19,6 @@ export interface OfferInfo {
   passes: string[] | null;
   ends_at: string;
   ends_in_ms: number;
-  /** the end by this device's clock (set by takeOffer) */
-  until?: number;
 }
 export interface OfferState {
   offer: OfferInfo | null;
@@ -58,7 +56,7 @@ export function takeOffer(d: { offer?: OfferInfo | null; passes?: ApiPass[] } | 
   d.passes.forEach((p) => {
     prices[p.id] = { now: Number(p.amount), list: Number(p.list_amount ?? p.amount) };
   });
-  set({ offer: { ...o, until: Date.now() + o.ends_in_ms }, prices });
+  set({ offer: o, prices });
   // counted by the server's clock, not the visitor's
   timer = setTimeout(() => set(NONE), Math.min(o.ends_in_ms, 2 ** 31 - 1));
 }
