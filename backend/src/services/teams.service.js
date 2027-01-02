@@ -202,7 +202,7 @@ async function listInvites(email) {
             -- (an individual pass such as a workshop pass is not shared: the person need not hold it)
             (select count(*)::int from pass_types pt
               where pt.id in (select pass_id from orders o where o.team_id = t.id and o.status in ${LIVE} and o.${NOT_INDIVIDUAL})) as passes_due,
-            (select coalesce(json_agg(pt.amount), '[]') from pass_types pt
+            (select coalesce(json_agg(json_build_object('id', pt.id, 'amount', pt.amount)), '[]') from pass_types pt
               where pt.id in (select pass_id from orders o where o.team_id = t.id and o.status in ${LIVE} and o.${NOT_INDIVIDUAL})) as due_amount,
             tp.invited_at
        from team_people tp
@@ -218,7 +218,7 @@ async function listInvites(email) {
     passesDueMany(rows.map(r => r.team_id)), personPassesRaw(email), personReviewPassesRaw(email), passTitles()]);
   for (const r of rows) {
     const { missing, extra, reviewing, payAfter, closedPass } = compareWith(dueBy.get(r.team_id) || emptyDue(), raw, review, titles);
-    r.due_amount = r.due_amount.reduce((s, a) => s + priceNow(a), 0).toFixed(2);
+    r.due_amount = r.due_amount.reduce((s, a) => s + priceNow(a.id, a.amount), 0).toFixed(2);
     r.missing_passes = listOf(missing);
     r.extra_passes = listOf(extra);
     // every missing pass is already bought by this person, its payment still under review
@@ -264,9 +264,9 @@ function dueOf(rows) {
     pass_ids: rows.map(r => r.id),
     titles: rows.map(r => r.title),
     team_only: rows.filter(r => r.team_only).map(r => ({ id: r.id, title: r.title, on_sale: r.on_sale })),
-    amounts: rows.map(r => priceNow(r.amount)), // the price today (early bird offer included)
+    amounts: rows.map(r => priceNow(r.id, r.amount)), // the price today (a running offer included)
     count: rows.length,
-    per_person: rows.reduce((s, r) => s + priceNow(r.amount), 0)
+    per_person: rows.reduce((s, r) => s + priceNow(r.id, r.amount), 0)
   };
 }
 const emptyDue = () => dueOf([]);

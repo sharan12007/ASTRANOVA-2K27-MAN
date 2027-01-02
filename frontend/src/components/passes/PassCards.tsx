@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { getConfig } from '@/lib/config';
 import { getClient, onUserChange } from '@/lib/auth';
 import { useLive } from '@/lib/live';
-import { takeOffer, useOffer } from '@/lib/offer';
+import { passPrice, takeOffer, useOffer } from '@/lib/offer';
 import { OfferBar, PassPrice } from './Offer';
 import { PASSES, PASS_RULES, isWorkshop, type Pass } from '@/content/passes';
 
@@ -40,7 +40,7 @@ export function PassCards() {
   const [open, setOpen] = useState<Set<string> | null>(null); // null: not known yet, show every pass
   const [sizes, setSizes] = useState<Map<string, [number, number]> | null>(null); // the team sizes each pass is open to
   const [mine, setMine] = useState<Mine | null>(null);
-  const { offer } = useOffer();
+  const offers = useOffer();
 
   const [signedIn, setSignedIn] = useState(false);
   const scrolled = useRef(false);
@@ -153,7 +153,7 @@ export function PassCards() {
                     <li key={e}>{e}</li>
                   ))}
                 </ul>
-                {offer && <span className="eb-tag">{offer.label}</span>}
+                {passPrice(p.id, offers).was && <span className="eb-tag">{offers.offer?.label}</span>}
                 <div className="t-price">
                   <PassPrice id={p.id} />
                   <small>/ {PASS_RULES.per}</small>

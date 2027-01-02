@@ -1,4 +1,4 @@
-/* early bird offer: struck-out original price, label and bar */
+/* offers: struck-out original price, label and bar */
 .was{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--red,#ff6b7a);text-decoration-thickness:2px;text-shadow:none;margin-right:.5em}
 .t-price .was{font-size:.65em}
 .sr-off{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

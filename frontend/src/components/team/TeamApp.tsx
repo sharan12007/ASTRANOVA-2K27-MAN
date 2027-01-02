@@ -188,7 +188,7 @@ export function TeamApp() {
   // Live: seats taken by other teams, a pass's sale closing
   useLive(['entries', 'pass_types', 'pass_events', 'events', 'event_rounds'], loadPasses, undefined, view === 'team');
 
-  // The early bird price ends (or the time to pay at it runs out) while this page is open: load the prices again.
+  // The offer price ends (or the time to pay at it runs out) while this page is open: load the prices again.
   useEffect(() => {
     const ms = [T?.offer?.ends_in_ms, ...((T?.payments as Data[]) || []).map((p) => p.hold_in_ms)].filter((x) => x > 0);
     if (!ms.length) return;
@@ -1192,7 +1192,7 @@ export function TeamApp() {
                 <dd className="evlist">{evTitles.join(' · ')}</dd>
               </>
             )}
-            <dt>TOTAL{offer ? ' · ' + offer.label : ''}</dt>
+            <dt>TOTAL{offer && pickedNow.some((id) => wasOf(opts.find((x) => x.id === id))) ? ' · ' + offer.label : ''}</dt>
             <dd className="tot">
               {rupees(per)} × {n} = <b>{rupees(total)}</b>
             </dd>
@@ -1339,18 +1339,18 @@ export function TeamApp() {
           </p>
         ) : p.expired ? (
           <p className="warnbar" style={{ margin: 0 }}>
-            {what}. The early bird offer has ended, so this amount can no longer be paid. Already paid it? Send the UTR
-            and the screenshot below. Not paid yet? Make a new payment at the original price.
+            {what}. The offer has ended, so this amount can no longer be paid. Already paid it? Send the UTR
+            and the screenshot below. Not paid yet? Make a new payment at today’s price.
           </p>
         ) : (
           <p className="hint" style={{ margin: 0, textAlign: 'center' }}>
             {what}. Pay this exact amount, paise included: it tells the organisers which payment is yours.
-            {p.early_bird && p.hold_until ? ' Early bird price: pay before ' + dateTime(p.hold_until) + '.' : ''}
+            {p.hold_until ? ' Offer price: pay before ' + dateTime(p.hold_until) + '.' : ''}
           </p>
         )}
         {lower && !p.too_small && !p.replaced && (
           <p className="warnbar" style={{ margin: 0 }}>
-            Early bird offer: this now costs {rupees(p.price_now * p.emails.length)} instead of{' '}
+            {offer?.label || 'PRICE CHANGE'}: this now costs {rupees(p.price_now * p.emails.length)} instead of{' '}
             {rupees(p.per_person * p.emails.length)}. If you have not paid yet, switch to the offer price. If you
             already paid, send the UTR and the screenshot below.
           </p>
