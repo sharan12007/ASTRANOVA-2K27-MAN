@@ -663,17 +663,19 @@ footer{isolation:isolate}
 .spon-cta-note{font-family:var(--vt);font-size:19px;letter-spacing:.06em;color:var(--silver2)}
 .spon-cta-note a{color:var(--mint)}
 .copy-mail a{color:var(--mint)}
-/* sponsor cards: logo on a white plate (the logos are drawn for white), details below */
-.sp-grid{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px;margin-top:40px}
-.sp-card{display:flex;flex-direction:column;min-width:0;background:var(--panel);border:3px solid var(--line);transition:border-color .15s steps(2),box-shadow .15s steps(2)}
-.sp-card:hover,.sp-card:focus-within{border-color:var(--mint2);box-shadow:6px 6px 0 var(--mint4),0 18px 50px -10px #4ef0b455}
-.sp-logo{display:grid;place-items:center;height:210px;padding:20px;background:#fff;border-bottom:3px solid var(--mint2)}
-.sp-logo img{width:100%;height:170px;object-fit:contain}
-.sp-body{padding:22px}
-.sp-body h3{font-family:var(--px);font-size:13px;font-weight:400;line-height:1.6;letter-spacing:.04em;color:var(--silver)}
-.sp-line{margin-top:6px;font-family:var(--vt);font-size:20px;line-height:1.15;color:var(--mint)}
-.sp-row{margin-top:16px;padding-top:14px;border-top:2px dashed var(--line)}
-.sp-row dt{margin-bottom:6px;font-family:var(--px);font-size:8.5px;letter-spacing:.14em;color:var(--muted)}
+/* confirmed sponsors on the holo cards: the logo sits on a white plate (the logos are drawn for white) */
+.spons{list-style:none;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.spons .pc{max-width:360px}
+.spons .pc__body{height:100%}
+.spons .pc__tile{aspect-ratio:1}
+.spons .pc__logo{padding-bottom:27%}
+.spons .pc__logo img{width:74%;max-width:none;height:auto;max-height:none;aspect-ratio:3/2;padding:14px;background:#fff;border-radius:4px;box-shadow:0 0 0 3px var(--mint2),0 14px 30px -10px #000,0 0 40px -8px #4ef0b488}
+.spons .pc__title{font-size:19px}
+.spons .pc__holo{opacity:calc(var(--pc-holo) * var(--pc-holo-gain) * (.8 + .2 * var(--pc-active)))}
+.spons .pc__scrim{background:linear-gradient(to top,rgba(4,7,10,.94) 0%,rgba(4,7,10,.9) 24%,rgba(4,7,10,.45) 33%,transparent 42%)}
+.pc__details{padding:0 10px 10px}
+.sp-row{margin-top:12px;padding-top:12px;border-top:2px dashed var(--line)}
+.sp-row dt{margin-bottom:5px;font-family:var(--px);font-size:8.5px;letter-spacing:.14em;color:var(--muted)}
 .sp-row dd{font-size:16px;line-height:1.5;color:var(--silver2);overflow-wrap:anywhere}
 .sp-row a{display:inline-block;padding:2px 0;color:var(--silver)}
 .sp-row a:hover,.sp-row a:focus-visible{color:var(--mint);text-decoration:underline;text-underline-offset:3px}
