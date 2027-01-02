@@ -17,11 +17,11 @@ export interface Sponsor {
 
 export const SPONSORS: Sponsor[] = [
   {
-    name: 'Rhythm Car Decors',
-    line: 'Thindal Medu, Erode',
-    logo: { src: '/img/sponsors/rhythm.webp', width: 720, height: 299 },
-    site: 'rhythmgroup.in',
-    email: 'erodebranch@rhythmgroup.in',
+    name: 'Meticulo.AI',
+    line: 'Data & AI consulting',
+    logo: { src: '/img/sponsors/meticulo.webp', width: 640, height: 528 },
+    site: 'meticulo.ai',
+    email: 'chozhan@data-and-ai.pro',
   },
   {
     name: 'Dare2Roam Holidays',
@@ -31,11 +31,11 @@ export const SPONSORS: Sponsor[] = [
     email: 'd2rholidays@gmail.com',
   },
   {
-    name: 'Meticulo.AI',
-    line: 'Data & AI consulting',
-    logo: { src: '/img/sponsors/meticulo.webp', width: 640, height: 528 },
-    site: 'meticulo.ai',
-    email: 'chozhan@data-and-ai.pro',
+    name: 'Rhythm Car Decors',
+    line: 'Thindal Medu, Erode',
+    logo: { src: '/img/sponsors/rhythm.webp', width: 720, height: 299 },
+    site: 'rhythmgroup.in',
+    email: 'erodebranch@rhythmgroup.in',
   },
 ];
 
