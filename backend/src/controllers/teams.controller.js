@@ -71,7 +71,7 @@ async function fullView(id, m) {
     out.pass_options = options;
     return out;
   });
-  // counted at every request, never kept: how long the early bird price still runs
+  // counted at every request, never kept: how long the offer price still runs
   v.offer = offerNow();
   v.payments.forEach(p => { if (p.hold_until && !p.expired) p.hold_in_ms = new Date(p.hold_until).getTime() - Date.now(); });
   return v;

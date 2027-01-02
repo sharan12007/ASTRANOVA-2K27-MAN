@@ -2,7 +2,7 @@
  * The passes and their Google Forms (manual registration: UPI payment + form, checked by the organisers).
  *
  * EDIT HERE ONLY:
- *   price    the ORIGINAL fee PER PERSON (the early bird offer comes off it by itself: src/lib/offer.ts) (also change perPerson in the forms script and the
+ *   price    the ORIGINAL fee PER PERSON (an offer comes off it by itself: backend/src/services/pricing.js) (also change perPerson in the forms script and the
  *            amount in the database's pass_types table)
  *   formId   the id from the form's link: https://docs.google.com/forms/d/<formId>/edit
  *

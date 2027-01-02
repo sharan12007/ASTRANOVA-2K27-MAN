@@ -214,7 +214,7 @@ async function nextDeadline(snap) {
   const tag = TIME_TABLES.map(t => snap[t] || '0').join(',');
   if (deadlineMemo && deadlineMemo.tag === tag && deadlineMemo.until > now) return deadlineMemo.next;
   const db = require('../db');
-  // the early bird offer's end is not in a table
+  // the offers' ends are not in a table
   let next = Math.min(Infinity, ...require('./pricing').deadlines().filter(t => t > now));
   try {
     const { rows } = await als.exit(() => db.query(`

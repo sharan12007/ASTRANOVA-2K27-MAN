@@ -1,6 +1,6 @@
 'use client';
 /**
- * The early bird offer (backend/src/services/pricing.js). The server decides whether it runs and what
+ * The offer that runs now, if any (backend/src/services/pricing.js). The server decides whether it runs and what
  * each pass costs; the site only shows it. The built pages hold the ORIGINAL prices (content/passes.ts),
  * so an expired offer price can never stay in a saved page or a search result. When the offer ends, open
  * pages go back to the original prices by themselves.
@@ -13,8 +13,10 @@ import { passById } from '@/content/passes';
 /** As the API sends it: `offer` in GET /api/passes and in the team page's answer. null = no offer now. */
 export interface OfferInfo {
   label: string;
-  /** rupees less on every pass, per person */
+  /** rupees less per pass and person */
   off: number;
+  /** the passes it covers (ids); null = every pass */
+  passes: string[] | null;
   ends_at: string;
   ends_in_ms: number;
 }
