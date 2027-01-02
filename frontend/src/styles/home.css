@@ -673,12 +673,8 @@ footer{isolation:isolate}
 .spons .pc__title{font-size:19px}
 .spons .pc__holo{opacity:calc(var(--pc-holo) * var(--pc-holo-gain) * (.8 + .2 * var(--pc-active)))}
 .spons .pc__scrim{background:linear-gradient(to top,rgba(4,7,10,.94) 0%,rgba(4,7,10,.9) 24%,rgba(4,7,10,.45) 33%,transparent 42%)}
-.pc__details{padding:0 10px 10px}
-.sp-row{margin-top:12px;padding-top:12px;border-top:2px dashed var(--line)}
-.sp-row dt{margin-bottom:5px;font-family:var(--px);font-size:8.5px;letter-spacing:.14em;color:var(--muted)}
-.sp-row dd{font-size:16px;line-height:1.5;color:var(--silver2);overflow-wrap:anywhere}
-.sp-row a{display:inline-block;padding:2px 0;color:var(--silver)}
-.sp-row a:hover,.sp-row a:focus-visible{color:var(--mint);text-decoration:underline;text-underline-offset:3px}
+.spons a.pc__handle{flex:1;min-width:0;padding:6px 0}
+.spons a.pc__handle:hover,.spons a.pc__handle:focus-visible{color:var(--mint);text-decoration:underline;text-underline-offset:3px}
 
 /* ==================================================================
    Dec 2026 updates
