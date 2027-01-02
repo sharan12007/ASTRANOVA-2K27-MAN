@@ -1,19 +1,6 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 import { SPONSORS } from '@/content/sponsors';
 import { mailAnchor } from '@/lib/mail';
-
-/** One labelled row of a card; nothing is shown when the sponsor has not given that detail. */
-function Row({ label, items }: { label: string; items?: ReactNode[] }) {
-  if (!items?.length) return null;
-  return (
-    <div className="sp-row">
-      <dt>{label}</dt>
-      {items.map((item, i) => (
-        <dd key={i}>{item}</dd>
-      ))}
-    </div>
-  );
-}
 
 /** Foil pattern (the Astranova four-point star) and film grain, as in the original component. */
 const svg = (body: string) => `url("data:image/svg+xml,${encodeURIComponent(body)}")`;
@@ -28,8 +15,8 @@ const FOIL = {
 } as CSSProperties;
 
 /**
- * Confirmed sponsors as React Bits ProfileCards: foil tile with the logo, then the website and CONTACT button, then the
- * address and contact details. `engine/home/sponsors.js` drives the tilt and the light.
+ * Confirmed sponsors as React Bits ProfileCards: foil tile with the logo, name and place, then the website and
+ * CONTACT button. `engine/home/sponsors.js` drives the tilt and the light.
  */
 export function SponsorCards() {
   return (
@@ -54,44 +41,16 @@ export function SponsorCards() {
               <span className="pc__tile-rim" />
             </div>
             <div className="pc__footer">
-              <div className="pc__meta">
-                <span className="pc__handle">{s.sites[0].replace('www.', '')}</span>
-                <span className="pc__status">SPONSOR</span>
-              </div>
-              <a className="pc__contact" aria-label={`Email ${s.name}`} {...mailAnchor(s.emails[0])}>
+              <a className="pc__handle" href={`https://${s.site}`} target="_blank" rel="noopener">
+                {s.site}
+              </a>
+              <a className="pc__contact" aria-label={`Email ${s.name}`} {...mailAnchor(s.email)}>
                 <svg viewBox="0 0 16 12" width="14" height="11" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="M1 1h14v10H1zM1 2l7 5 7-5" />
                 </svg>
                 CONTACT
               </a>
             </div>
-            <dl className="pc__details">
-              <Row label="ADDRESS" items={s.address} />
-              <Row
-                label="PHONE"
-                items={s.phones?.map(p => (
-                  <a key={p} href={`tel:${p.replace(/\s/g, '')}`}>
-                    {p}
-                  </a>
-                ))}
-              />
-              <Row
-                label="EMAIL"
-                items={s.emails.map(e => (
-                  <a key={e} {...mailAnchor(e)}>
-                    {e}
-                  </a>
-                ))}
-              />
-              <Row
-                label="WEBSITE"
-                items={s.sites.map(w => (
-                  <a key={w} href={`https://${w}`} target="_blank" rel="noopener">
-                    {w}
-                  </a>
-                ))}
-              />
-            </dl>
             <span className="pc__glare" />
             <span className="pc__shade" />
             <span className="pc__rim" />
